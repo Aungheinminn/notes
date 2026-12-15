@@ -1,0 +1,219 @@
+package com.aungheinmin.notes.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aungheinmin.notes.R
+import com.aungheinmin.notes.data.DEFAULT_FOLDER_ID
+import com.aungheinmin.notes.data.FolderSummary
+import com.aungheinmin.notes.data.NotesRepository
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FoldersScreen(
+    repository: NotesRepository,
+    onOpenFolder: (Long?) -> Unit,
+    onOpenRecentlyDeleted: () -> Unit,
+    onNewNote: () -> Unit,
+) {
+    val folders by remember { repository.folderSummaries() }.collectAsStateWithLifecycle(emptyList())
+    val total by remember { repository.noteCount() }.collectAsStateWithLifecycle(0)
+    val deletedCount by remember { repository.deletedCount() }.collectAsStateWithLifecycle(0)
+
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf<Long?>(null) }
+    var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
+    var menuFor by remember { mutableStateOf<Long?>(null) }
+
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            LargeTopAppBar(
+                title = { Text(stringResource(R.string.folders)) },
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.background,
+                ),
+            )
+        },
+        bottomBar = {
+            ListBottomBar(
+                label = "",
+                onCompose = onNewNote,
+                leading = {
+                    IconButton(onClick = { creating = true }) {
+                        Icon(
+                            NotesIcons.NewFolder,
+                            contentDescription = stringResource(R.string.new_folder),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(bottom = 16.dp),
+        ) {
+            val rows = 1 + folders.size
+            item(key = "all") {
+                FolderRow(
+                    index = 0,
+                    count = rows,
+                    icon = NotesIcons.Folder,
+                    name = stringResource(R.string.all_notes),
+                    noteCount = total,
+                    onClick = { onOpenFolder(null) },
+                )
+            }
+            itemsIndexed(folders, key = { _, folder -> folder.id }) { i, folder ->
+                Box {
+                    FolderRow(
+                        index = i + 1,
+                        count = rows,
+                        icon = NotesIcons.Folder,
+                        name = folder.name,
+                        noteCount = folder.noteCount,
+                        onClick = { onOpenFolder(folder.id) },
+                        onLongClick = { menuFor = folder.id },
+                    )
+                    DropdownMenu(expanded = menuFor == folder.id, onDismissRequest = { menuFor = null }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.rename)) },
+                            onClick = { menuFor = null; renaming = folder.id },
+                        )
+                        if (folder.id != DEFAULT_FOLDER_ID) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.delete_folder)) },
+                                onClick = { menuFor = null; deleting = folder.id },
+                            )
+                        }
+                    }
+                }
+            }
+            if (deletedCount > 0) {
+                item(key = "deleted") {
+                    Box(Modifier.padding(top = 20.dp)) {
+                        FolderRow(
+                            index = 0,
+                            count = 1,
+                            icon = Icons.Outlined.Delete,
+                            name = stringResource(R.string.recently_deleted),
+                            noteCount = deletedCount,
+                            onClick = onOpenRecentlyDeleted,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (creating) {
+        FolderNameDialog(
+            title = stringResource(R.string.new_folder),
+            confirmLabel = stringResource(R.string.create),
+            onDismiss = { creating = false },
+            onConfirm = { name ->
+                creating = false
+                repository.scope.launch { repository.createFolder(name) }
+            },
+        )
+    }
+
+    folders.find { it.id == renaming }?.let { folder ->
+        FolderNameDialog(
+            title = stringResource(R.string.rename_folder),
+            confirmLabel = stringResource(R.string.save),
+            initial = folder.name,
+            onDismiss = { renaming = null },
+            onConfirm = { name ->
+                renaming = null
+                repository.scope.launch { repository.renameFolder(folder.id, name) }
+            },
+        )
+    }
+
+    folders.find { it.id == deleting }?.let { folder -> DeleteFolderDialog(folder, repository) { deleting = null } }
+}
+
+@Composable
+private fun DeleteFolderDialog(folder: FolderSummary, repository: NotesRepository, onDone: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(stringResource(R.string.delete_folder_title, folder.name)) },
+        text = { Text(stringResource(R.string.delete_folder_message)) },
+        confirmButton = {
+            TextButton(onClick = {
+                onDone()
+                repository.scope.launch { repository.deleteFolder(folder.id) }
+            }) {
+                Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun FolderRow(
+    index: Int,
+    count: Int,
+    icon: ImageVector,
+    name: String,
+    noteCount: Int,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+) {
+    GroupedRow(index = index, count = count, onClick = onClick, onLongClick = onLongClick) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Text(
+            name,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(noteCount.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}

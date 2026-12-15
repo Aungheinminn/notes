@@ -1,0 +1,69 @@
+package com.aungheinmin.notes.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface NoteDao {
+    /** [folderId] null means every folder. [pattern] is already escaped for LIKE with a backslash. */
+    @Query(
+        """
+        SELECT * FROM notes
+        WHERE deletedAt IS NULL
+          AND (:folderId IS NULL OR folderId = :folderId)
+          AND body LIKE '%' || :pattern || '%' ESCAPE '\'
+        ORDER BY pinned DESC, updatedAt DESC, id DESC
+        """
+    )
+    fun observeNotes(folderId: Long?, pattern: String): Flow<List<Note>>
+
+    @Query("SELECT COUNT(*) FROM notes WHERE deletedAt IS NULL")
+    fun observeCount(): Flow<Int>
+
+    @Query("SELECT * FROM notes WHERE id = :id")
+    fun observe(id: Long): Flow<Note?>
+
+    @Query("SELECT * FROM notes WHERE id = :id")
+    suspend fun get(id: Long): Note?
+
+    @Insert
+    suspend fun insert(note: Note): Long
+
+    /** Leaves updatedAt alone when nothing changed, so opening a note doesn't move it to the top. */
+    @Query("UPDATE notes SET body = :body, updatedAt = :at WHERE id = :id AND body != :body")
+    suspend fun updateBody(id: Long, body: String, at: Long)
+
+    @Query("UPDATE notes SET pinned = :pinned WHERE id = :id")
+    suspend fun setPinned(id: Long, pinned: Boolean)
+
+    @Query("UPDATE notes SET folderId = :folderId WHERE id IN (:ids)")
+    suspend fun move(ids: List<Long>, folderId: Long)
+
+    /** For notes left empty, which skip Recently deleted. */
+    @Query("DELETE FROM notes WHERE id = :id")
+    suspend fun discard(id: Long)
+
+    @Query("SELECT * FROM notes WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC, id DESC")
+    fun observeDeleted(): Flow<List<Note>>
+
+    @Query("SELECT COUNT(*) FROM notes WHERE deletedAt IS NOT NULL")
+    fun observeDeletedCount(): Flow<Int>
+
+    @Query("UPDATE notes SET deletedAt = :at WHERE id IN (:ids)")
+    suspend fun markDeleted(ids: List<Long>, at: Long)
+
+    @Query("UPDATE notes SET deletedAt = NULL WHERE id IN (:ids)")
+    suspend fun restore(ids: List<Long>)
+
+    /** Only touches notes already in Recently deleted, so a stale id can never remove a live note. */
+    @Query("DELETE FROM notes WHERE id IN (:ids) AND deletedAt IS NOT NULL")
+    suspend fun deleteForever(ids: List<Long>)
+
+    @Query("DELETE FROM notes WHERE deletedAt IS NOT NULL")
+    suspend fun emptyDeleted()
+
+    @Query("DELETE FROM notes WHERE deletedAt < :cutoff")
+    suspend fun purgeDeletedBefore(cutoff: Long)
+}

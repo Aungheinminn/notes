@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check no signing key is committed
+        run: |
+          if git ls-files | grep -E '(^|/)release-key/|\.(p12|jks|keystore|pk8|pem)$' | grep -vx 'app/debug.keystore'; then
+            echo "::error::Signing key files are committed. Remove them and rotate the key."
+            exit 1
+          fi
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+      - run: ./gradlew testDebugUnitTest assembleDebug
+      - name: Check the Room schema is committed
+        run: |
+          # Migrations are written against these files, so a schema change must land with the code that made it.
+          git add --intent-to-add app/schemas
+          git diff --exit-code app/schemas
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: room-schemas
+          path: app/schemas
+      - uses: actions/upload-artifact@v7
+        with:
+          name: notes-debug-apk
+          path: app/build/outputs/apk/debug/*.apk

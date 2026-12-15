@@ -1,0 +1,12 @@
+#!/bin/sh
+# Rejects signing keys even when they were staged with `git add -f`.
+# app/debug.keystore is public on purpose and stays allowed.
+blocked=$(git diff --cached --name-only --diff-filter=ACMR |
+  grep -E '(^|/)release-key/|\.(p12|jks|keystore|pk8|pem)$' |
+  grep -vx 'app/debug.keystore')
+if [ -n "$blocked" ]; then
+  echo "Refusing to commit signing key files:" >&2
+  echo "$blocked" | sed 's/^/  /' >&2
+  echo "Unstage them with: git restore --staged <file>" >&2
+  exit 1
+fi

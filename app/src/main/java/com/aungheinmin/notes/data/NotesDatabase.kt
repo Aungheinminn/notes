@@ -1,0 +1,28 @@
+package com.aungheinmin.notes.data
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+@Database(entities = [Folder::class, Note::class], version = 1, exportSchema = true)
+abstract class NotesDatabase : RoomDatabase() {
+    abstract fun noteDao(): NoteDao
+    abstract fun folderDao(): FolderDao
+
+    companion object {
+        const val NAME = "notes.db"
+
+        private val seedOnCreate = object : Callback() {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                db.execSQL("INSERT INTO folders (id, name) VALUES ($DEFAULT_FOLDER_ID, 'Notes')")
+            }
+        }
+
+        fun create(context: Context): NotesDatabase =
+            Room.databaseBuilder(context, NotesDatabase::class.java, NAME)
+                .addCallback(seedOnCreate)
+                .build()
+    }
+}

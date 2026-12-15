@@ -1,0 +1,54 @@
+<resources>
+    <string name="app_name">Notes</string>
+
+    <string name="folders">Folders</string>
+    <string name="all_notes">All Notes</string>
+    <string name="recently_deleted">Recently Deleted</string>
+    <string name="new_folder">New Folder</string>
+    <string name="new_note">New Note</string>
+    <string name="folder_name">Name</string>
+    <string name="rename_folder">Rename Folder</string>
+    <string name="rename">Rename</string>
+    <string name="delete_folder">Delete Folder</string>
+    <string name="delete_folder_title">Delete “%1$s”?</string>
+    <string name="delete_folder_message">Its notes will move to Recently Deleted.</string>
+
+    <string name="search">Search</string>
+    <string name="pinned">Pinned</string>
+    <string name="notes">Notes</string>
+    <string name="no_notes">No Notes</string>
+    <string name="no_results">No Results</string>
+    <string name="no_additional_text">No additional text</string>
+    <string name="yesterday">Yesterday</string>
+
+    <string name="pin">Pin</string>
+    <string name="unpin">Unpin</string>
+    <string name="move">Move</string>
+    <string name="move_to">Move to</string>
+    <string name="delete">Delete</string>
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="create">Create</string>
+    <string name="save">Save</string>
+    <string name="clear">Clear</string>
+    <string name="done">Done</string>
+
+    <string name="restore">Restore</string>
+    <string name="delete_forever">Delete Forever</string>
+    <string name="empty">Empty</string>
+    <string name="recently_deleted_hint">Notes are removed for good after %1$d days.</string>
+    <string name="empty_recently_deleted_message">This can’t be undone.</string>
+
+    <plurals name="note_count">
+        <item quantity="one">%d Note</item>
+        <item quantity="other">%d Notes</item>
+    </plurals>
+    <plurals name="days_left">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="empty_recently_deleted_title">
+        <item quantity="one">Delete %d note forever?</item>
+        <item quantity="other">Delete %d notes forever?</item>
+    </plurals>
+</resources>
