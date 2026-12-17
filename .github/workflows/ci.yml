@@ -26,6 +26,12 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v5
+      # Robolectric downloads its Android runtime from Maven Central during tests, and that download fails now and
+      # then. PR runs can't save the Gradle cache, so keep the runtime in its own cache that every branch can restore.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
       - run: ./gradlew testDebugUnitTest assembleDebug
       - name: Check the Room schema is committed
         run: |

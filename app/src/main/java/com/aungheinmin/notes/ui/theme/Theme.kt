@@ -9,8 +9,7 @@ import androidx.compose.ui.graphics.Color
 import com.aungheinmin.notes.data.ThemeMode
 
 private val LightScheme = lightColorScheme(
-    // Darker than the dark-theme gold so gold text stays readable on white.
-    primary = Color(0xFFA67C00),
+    primary = Color(0xFF205EA6),
     onPrimary = Color.White,
     // Lists sit on white cards (surfaceContainer) over a gray background.
     background = Color(0xFFF2F2F7),
@@ -28,7 +27,8 @@ private val LightScheme = lightColorScheme(
 )
 
 private val DarkScheme = darkColorScheme(
-    primary = Color(0xFFFFD60A),
+    // A step lighter than the light-mode blue so it stays readable on the near-black cards.
+    primary = Color(0xFF66A0C8),
     onPrimary = Color.Black,
     background = Color.Black,
     onBackground = Color(0xFFF2F2F7),

@@ -17,7 +17,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,6 +68,7 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle as DateTextStyle
 
 private val GroupRadius = 12.dp
+private val BottomControlSize = 44.dp
 
 private fun groupShape(index: Int, count: Int): Shape {
     val top = if (index == 0) GroupRadius else 0.dp
@@ -172,17 +175,19 @@ fun SearchBottomBar(
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
-            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // The pill and the compose button share one height so they line up as a pair.
         val pill = Modifier
             .weight(1f)
+            .height(BottomControlSize)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
         if (onSearchClick != null) {
             Row(
-                pill.clickable(onClick = onSearchClick).padding(horizontal = 14.dp, vertical = 10.dp),
+                pill.clickable(onClick = onSearchClick).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SearchPlaceholder()
@@ -197,7 +202,7 @@ fun SearchBottomBar(
                 modifier = if (searchFocus != null) pill.focusRequester(searchFocus) else pill,
                 decorationBox = { field ->
                     Row(
-                        Modifier.padding(start = 14.dp, end = 4.dp).heightIn(min = 44.dp),
+                        Modifier.fillMaxHeight().padding(start = 14.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         SearchIcon()
@@ -225,8 +230,20 @@ fun SearchBottomBar(
                 },
             )
         }
-        IconButton(onClick = onCompose) {
-            Icon(NotesIcons.Compose, contentDescription = stringResource(R.string.new_note), tint = MaterialTheme.colorScheme.primary)
+        Box(
+            Modifier
+                .size(BottomControlSize)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clickable(onClick = onCompose),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                NotesIcons.Compose,
+                contentDescription = stringResource(R.string.new_note),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
