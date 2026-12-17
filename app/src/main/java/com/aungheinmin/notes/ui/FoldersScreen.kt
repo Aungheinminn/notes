@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,6 +48,8 @@ fun FoldersScreen(
     onOpenFolder: (Long?) -> Unit,
     onOpenRecentlyDeleted: () -> Unit,
     onNewNote: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onSearch: () -> Unit,
 ) {
     val folders by remember { repository.folderSummaries() }.collectAsStateWithLifecycle(emptyList())
     val total by remember { repository.noteCount() }.collectAsStateWithLifecycle(0)
@@ -64,6 +67,22 @@ fun FoldersScreen(
         topBar = {
             LargeTopAppBar(
                 title = { Text(stringResource(R.string.folders)) },
+                actions = {
+                    IconButton(onClick = { creating = true }) {
+                        Icon(
+                            NotesIcons.NewFolder,
+                            contentDescription = stringResource(R.string.new_folder),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(
+                            Icons.Outlined.Settings,
+                            contentDescription = stringResource(R.string.settings),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                },
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
@@ -72,19 +91,7 @@ fun FoldersScreen(
             )
         },
         bottomBar = {
-            ListBottomBar(
-                label = "",
-                onCompose = onNewNote,
-                leading = {
-                    IconButton(onClick = { creating = true }) {
-                        Icon(
-                            NotesIcons.NewFolder,
-                            contentDescription = stringResource(R.string.new_folder),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                },
-            )
+            SearchBottomBar(query = "", onQueryChange = {}, onCompose = onNewNote, onSearchClick = onSearch)
         },
     ) { padding ->
         LazyColumn(

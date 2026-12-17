@@ -3,23 +3,39 @@ package com.aungheinmin.notes.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,10 +55,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.aungheinmin.notes.R
 import com.aungheinmin.notes.data.NoteDate
+import com.aungheinmin.notes.data.SectionLabel
 import com.aungheinmin.notes.data.noteDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -56,7 +73,10 @@ private fun groupShape(index: Int, count: Int): Shape {
     return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
 }
 
-/** One row of a rounded card that spans [count] consecutive list items, like an iOS inset grouped list. */
+/**
+ * One row of a rounded card that spans [count] consecutive list items, like an iOS inset grouped list.
+ * [onSwipeDelete] lets the row be swiped from the end to delete it.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GroupedRow(
@@ -64,27 +84,63 @@ fun GroupedRow(
     count: Int,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    onSwipeDelete: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     Column(
         Modifier
             .padding(horizontal = 16.dp)
-            .clip(groupShape(index, count))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .clip(groupShape(index, count)),
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 52.dp)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            content = content,
-        )
-        if (index < count - 1) {
-            HorizontalDivider(Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        val row = @Composable {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                    .heightIn(min = 52.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                content = content,
+            )
         }
+        if (onSwipeDelete != null) SwipeToDelete(onSwipeDelete) { row() } else row()
+        if (index < count - 1) {
+            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
+                HorizontalDivider(Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {
+    val state = rememberSwipeToDismissBoxState()
+    val latestOnDelete by rememberUpdatedState(onDelete)
+    LaunchedEffect(state.currentValue) {
+        if (state.currentValue == SwipeToDismissBoxValue.EndToStart) latestOnDelete()
+    }
+    SwipeToDismissBox(
+        state = state,
+        enableDismissFromStartToEnd = false,
+        backgroundContent = {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.error)
+                    .padding(end = 20.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Icon(
+                    Icons.Outlined.Delete,
+                    contentDescription = stringResource(R.string.delete),
+                    tint = MaterialTheme.colorScheme.onError,
+                )
+            }
+        },
+    ) {
+        content()
     }
 }
 
@@ -98,29 +154,117 @@ fun SectionHeader(text: String) {
     )
 }
 
-/** The bottom toolbar on list screens: a count in the middle and the compose button on the right. */
+/**
+ * The bottom toolbar on list screens: a search pill and the compose button. The pill is a live search field, or,
+ * with [onSearchClick], a button that opens search elsewhere. It rides above the keyboard while typing.
+ */
 @Composable
-fun ListBottomBar(
-    label: String,
-    onCompose: (() -> Unit)?,
-    leading: (@Composable () -> Unit)? = null,
+fun SearchBottomBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onCompose: () -> Unit,
+    modifier: Modifier = Modifier,
+    onSearchClick: (() -> Unit)? = null,
+    searchFocus: FocusRequester? = null,
 ) {
-    BottomAppBar(containerColor = MaterialTheme.colorScheme.background) {
-        if (leading != null) leading() else Spacer(Modifier.size(48.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.weight(1f),
-        )
-        if (onCompose != null) {
-            IconButton(onClick = onCompose) {
-                Icon(NotesIcons.Compose, contentDescription = stringResource(R.string.new_note), tint = MaterialTheme.colorScheme.primary)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val pill = Modifier
+            .weight(1f)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        if (onSearchClick != null) {
+            Row(
+                pill.clickable(onClick = onSearchClick).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SearchPlaceholder()
             }
         } else {
-            Spacer(Modifier.size(48.dp))
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                modifier = if (searchFocus != null) pill.focusRequester(searchFocus) else pill,
+                decorationBox = { field ->
+                    Row(
+                        Modifier.padding(start = 14.dp, end = 4.dp).heightIn(min = 44.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SearchIcon()
+                        // The field stays in one place in the tree so it keeps focus when the placeholder goes.
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            if (query.isEmpty()) {
+                                Text(
+                                    stringResource(R.string.search),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            field()
+                        }
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(36.dp)) {
+                                Icon(
+                                    Icons.Filled.Clear,
+                                    contentDescription = stringResource(R.string.clear),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                },
+            )
         }
+        IconButton(onClick = onCompose) {
+            Icon(NotesIcons.Compose, contentDescription = stringResource(R.string.new_note), tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun SearchIcon() {
+    Icon(
+        Icons.Filled.Search,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(end = 6.dp).size(24.dp),
+    )
+}
+
+@Composable
+private fun SearchPlaceholder() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        SearchIcon()
+        Text(
+            stringResource(R.string.search),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+fun sectionTitle(label: SectionLabel): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return when (label) {
+        SectionLabel.Pinned -> stringResource(R.string.pinned)
+        SectionLabel.Notes -> stringResource(R.string.notes)
+        SectionLabel.Today -> stringResource(R.string.today)
+        SectionLabel.Yesterday -> stringResource(R.string.yesterday)
+        SectionLabel.Previous7Days -> stringResource(R.string.previous_7_days)
+        SectionLabel.Previous30Days -> stringResource(R.string.previous_30_days)
+        is SectionLabel.Month -> DateTimeFormatter.ofPattern("LLLL", locale).format(label.month)
+        is SectionLabel.Year -> label.year.toString()
     }
 }
 
