@@ -28,7 +28,7 @@ import java.util.UUID
 /** Serializable so the back stack survives rotation and process death through rememberSaveable. */
 private sealed interface Screen : Serializable {
     data object Folders : Screen
-    data class Notes(val folderId: Long?) : Screen
+    data class Notes(val folderId: Long?, val focusSearch: Boolean = false) : Screen
     data class Editor(val draftKey: String, val noteId: Long?, val folderId: Long) : Screen
     data object RecentlyDeleted : Screen
     data object Settings : Screen
@@ -71,12 +71,14 @@ class MainActivity : ComponentActivity() {
                         onOpenRecentlyDeleted = { push(Screen.RecentlyDeleted) },
                         onNewNote = { newNote(DEFAULT_FOLDER_ID) },
                         onOpenSettings = { push(Screen.Settings) },
+                        onSearch = { push(Screen.Notes(null, focusSearch = true)) },
                     )
                     is Screen.Notes -> NotesScreen(
                         repository = repository,
                         folderId = screen.folderId,
                         sort = sort,
                         groupByDate = groupByDate,
+                        focusSearch = screen.focusSearch,
                         onBack = pop,
                         onOpenNote = { push(Screen.Editor(UUID.randomUUID().toString(), it.id, it.folderId)) },
                         onNewNote = { newNote(screen.folderId ?: DEFAULT_FOLDER_ID) },

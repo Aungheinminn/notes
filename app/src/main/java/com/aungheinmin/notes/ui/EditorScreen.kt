@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -148,7 +149,12 @@ fun EditorScreen(
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     var editing by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { if (noteId == null) focus.requestFocus() }
+    LaunchedEffect(Unit) {
+        if (noteId == null) {
+            withFrameNanos {}
+            focus.requestFocus()
+        }
+    }
 
     val primary = MaterialTheme.colorScheme.primary
     val styling = NoteStyling(

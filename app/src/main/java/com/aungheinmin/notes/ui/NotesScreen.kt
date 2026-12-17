@@ -11,11 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -27,20 +24,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,11 +64,22 @@ fun NotesScreen(
     folderId: Long?,
     sort: NoteSort,
     groupByDate: Boolean,
+    focusSearch: Boolean,
     onBack: () -> Unit,
     onOpenNote: (Note) -> Unit,
     onNewNote: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    val searchFocus = remember { FocusRequester() }
+    var searchFocused by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (focusSearch && !searchFocused) {
+            // The bottom bar is laid out by Scaffold after composition, so wait a frame for the field to attach.
+            withFrameNanos {}
+            searchFocus.requestFocus()
+            searchFocused = true
+        }
+    }
     val notes by remember(folderId, query) { repository.notes(folderId, query) }.collectAsStateWithLifecycle(null)
     val folder by remember(folderId) { folderId?.let(repository::folder) ?: flowOf(null) }
         .collectAsStateWithLifecycle(null)
@@ -105,10 +113,11 @@ fun NotesScreen(
             )
         },
         bottomBar = {
-            val count = notes?.size ?: 0
-            ListBottomBar(
-                label = if (query.isBlank()) pluralStringResource(R.plurals.note_count, count, count) else "",
+            SearchBottomBar(
+                query = query,
+                onQueryChange = { query = it },
                 onCompose = onNewNote,
+                searchFocus = searchFocus,
             )
         },
     ) { padding ->
@@ -116,8 +125,6 @@ fun NotesScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
-            item(key = "search") { SearchField(query, onQueryChange = { query = it }) }
-
             val list = notes ?: return@LazyColumn
             if (list.isEmpty()) {
                 item(key = "empty") {
@@ -187,34 +194,6 @@ fun NotesScreen(
             dismissButton = { TextButton(onClick = { moving = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
-}
-
-@Composable
-private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
-    TextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = { Text(stringResource(R.string.search)) },
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.clear))
-                }
-            }
-        },
-        singleLine = true,
-        shape = RoundedCornerShape(10.dp),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    )
 }
 
 @Composable

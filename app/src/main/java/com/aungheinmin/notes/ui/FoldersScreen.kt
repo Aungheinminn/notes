@@ -49,6 +49,7 @@ fun FoldersScreen(
     onOpenRecentlyDeleted: () -> Unit,
     onNewNote: () -> Unit,
     onOpenSettings: () -> Unit,
+    onSearch: () -> Unit,
 ) {
     val folders by remember { repository.folderSummaries() }.collectAsStateWithLifecycle(emptyList())
     val total by remember { repository.noteCount() }.collectAsStateWithLifecycle(0)
@@ -67,6 +68,13 @@ fun FoldersScreen(
             LargeTopAppBar(
                 title = { Text(stringResource(R.string.folders)) },
                 actions = {
+                    IconButton(onClick = { creating = true }) {
+                        Icon(
+                            NotesIcons.NewFolder,
+                            contentDescription = stringResource(R.string.new_folder),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     IconButton(onClick = onOpenSettings) {
                         Icon(
                             Icons.Outlined.Settings,
@@ -83,19 +91,7 @@ fun FoldersScreen(
             )
         },
         bottomBar = {
-            ListBottomBar(
-                label = "",
-                onCompose = onNewNote,
-                leading = {
-                    IconButton(onClick = { creating = true }) {
-                        Icon(
-                            NotesIcons.NewFolder,
-                            contentDescription = stringResource(R.string.new_folder),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                },
-            )
+            SearchBottomBar(query = "", onQueryChange = {}, onCompose = onNewNote, onSearchClick = onSearch)
         },
     ) { padding ->
         LazyColumn(
