@@ -238,7 +238,12 @@ fun SearchBottomBar(
                 .clickable(onClick = onCompose),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(NotesIcons.Compose, contentDescription = stringResource(R.string.new_note), tint = MaterialTheme.colorScheme.primary)
+            Icon(
+                NotesIcons.Compose,
+                contentDescription = stringResource(R.string.new_note),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
