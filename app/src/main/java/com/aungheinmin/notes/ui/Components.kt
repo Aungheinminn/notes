@@ -68,7 +68,7 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle as DateTextStyle
 
 private val GroupRadius = 12.dp
-private val BottomControlSize = 48.dp
+private val BottomControlSize = 44.dp
 
 private fun groupShape(index: Int, count: Int): Shape {
     val top = if (index == 0) GroupRadius else 0.dp
