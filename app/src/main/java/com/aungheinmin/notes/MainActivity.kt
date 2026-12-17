@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
         val settings = app.settings
         setContent {
             val themeMode by settings.themeMode.collectAsStateWithLifecycle()
+            val accent by settings.accent.collectAsStateWithLifecycle()
             val sort by settings.sort.collectAsStateWithLifecycle()
             val groupByDate by settings.groupByDate.collectAsStateWithLifecycle()
             val dark = isDarkTheme(themeMode)
@@ -57,7 +58,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose {}
             }
-            NotesTheme(dark) {
+            NotesTheme(dark, accent) {
                 var stack by rememberSaveable { mutableStateOf<List<Screen>>(listOf(Screen.Folders)) }
                 val push = { s: Screen -> stack = stack + s }
                 val pop = { stack = stack.dropLast(1) }

@@ -5,7 +5,7 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFC83D"
+        android:fillColor="#D4AF37"
         android:pathData="M30,30h48v14h-48z" />
     <path
         android:strokeColor="#C7C7CC"

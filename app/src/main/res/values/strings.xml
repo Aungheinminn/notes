@@ -43,6 +43,12 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="accent_color">Accent color</string>
+    <string name="accent_indigo">Indigo</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_coral">Coral</string>
+    <string name="accent_gold">Gold</string>
     <string name="sort_by">Sort notes by</string>
     <string name="sort_edited">Date Edited</string>
     <string name="sort_created">Date Created</string>

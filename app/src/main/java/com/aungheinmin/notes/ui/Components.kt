@@ -172,7 +172,7 @@ fun SearchBottomBar(
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
-            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -225,7 +225,14 @@ fun SearchBottomBar(
                 },
             )
         }
-        IconButton(onClick = onCompose) {
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .clickable(onClick = onCompose),
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(NotesIcons.Compose, contentDescription = stringResource(R.string.new_note), tint = MaterialTheme.colorScheme.primary)
         }
     }
