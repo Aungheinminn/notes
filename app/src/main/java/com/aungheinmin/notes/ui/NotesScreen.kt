@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -49,11 +48,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aungheinmin.notes.R
 import com.aungheinmin.notes.data.Note
+import com.aungheinmin.notes.data.NoteSort
+import com.aungheinmin.notes.data.SectionLabel
+import com.aungheinmin.notes.data.arrangeNotes
+import com.aungheinmin.notes.data.sortTime
 import com.aungheinmin.notes.data.NotesRepository
 import com.aungheinmin.notes.data.notePreview
 import com.aungheinmin.notes.data.noteTitle
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 
 /** [folderId] null shows every folder's notes. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,6 +65,8 @@ import kotlinx.coroutines.launch
 fun NotesScreen(
     repository: NotesRepository,
     folderId: Long?,
+    sort: NoteSort,
+    groupByDate: Boolean,
     onBack: () -> Unit,
     onOpenNote: (Note) -> Unit,
     onNewNote: () -> Unit,
@@ -74,8 +80,6 @@ fun NotesScreen(
     var menuFor by remember { mutableStateOf<Long?>(null) }
     var moving by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    val pinnedHeader = stringResource(R.string.pinned)
-    val notesHeader = stringResource(R.string.notes)
     val title = if (folderId == null) stringResource(R.string.all_notes) else folder?.name.orEmpty()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -127,18 +131,21 @@ fun NotesScreen(
                 return@LazyColumn
             }
 
-            val (pinned, others) = list.partition { it.pinned }
-            fun LazyListScope.section(header: String?, notes: List<Note>) {
-                if (notes.isEmpty()) return
-                if (header != null) item(key = "header-$header") { SectionHeader(header) }
-                itemsIndexed(notes, key = { _, note -> note.id }) { i, note ->
+            val sections = arrangeNotes(list, sort, groupByDate, System.currentTimeMillis(), ZoneId.systemDefault())
+            // A lone "Notes" header above an unsectioned list says nothing.
+            val showHeaders = sections.singleOrNull()?.label != SectionLabel.Notes
+            sections.forEach { section ->
+                if (showHeaders) item(key = "header-${section.label}") { SectionHeader(sectionTitle(section.label)) }
+                itemsIndexed(section.notes, key = { _, note -> note.id }) { i, note ->
                     Box {
                         NoteRow(
                             note = note,
+                            date = note.sortTime(sort),
                             index = i,
-                            count = notes.size,
+                            count = section.notes.size,
                             onClick = { onOpenNote(note) },
                             onLongClick = { menuFor = note.id },
+                            onSwipeDelete = { repository.scope.launch { repository.delete(listOf(note.id)) } },
                         )
                         NoteMenu(
                             expanded = menuFor == note.id,
@@ -150,12 +157,6 @@ fun NotesScreen(
                         )
                     }
                 }
-            }
-            if (pinned.isEmpty()) {
-                section(null, others)
-            } else {
-                section(pinnedHeader, pinned)
-                section(notesHeader, others)
             }
         }
     }
@@ -217,8 +218,16 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
 }
 
 @Composable
-private fun NoteRow(note: Note, index: Int, count: Int, onClick: () -> Unit, onLongClick: () -> Unit) {
-    GroupedRow(index = index, count = count, onClick = onClick, onLongClick = onLongClick) {
+private fun NoteRow(
+    note: Note,
+    date: Long,
+    index: Int,
+    count: Int,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onSwipeDelete: () -> Unit,
+) {
+    GroupedRow(index = index, count = count, onClick = onClick, onLongClick = onLongClick, onSwipeDelete = onSwipeDelete) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 noteTitle(note.body) ?: stringResource(R.string.new_note),
@@ -228,7 +237,7 @@ private fun NoteRow(note: Note, index: Int, count: Int, onClick: () -> Unit, onL
                 overflow = TextOverflow.Ellipsis,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(formatNoteDate(note.updatedAt), style = MaterialTheme.typography.bodyMedium)
+                Text(formatNoteDate(date), style = MaterialTheme.typography.bodyMedium)
                 Text(
                     notePreview(note.body) ?: stringResource(R.string.no_additional_text),
                     style = MaterialTheme.typography.bodyMedium,

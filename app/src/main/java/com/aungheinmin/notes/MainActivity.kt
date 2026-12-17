@@ -1,20 +1,26 @@
 package com.aungheinmin.notes
 
+import android.graphics.Color
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aungheinmin.notes.data.DEFAULT_FOLDER_ID
 import com.aungheinmin.notes.ui.EditorScreen
 import com.aungheinmin.notes.ui.FoldersScreen
 import com.aungheinmin.notes.ui.NotesScreen
 import com.aungheinmin.notes.ui.RecentlyDeletedScreen
+import com.aungheinmin.notes.ui.SettingsScreen
+import com.aungheinmin.notes.ui.theme.isDarkTheme
 import com.aungheinmin.notes.ui.theme.NotesTheme
 import java.io.Serializable
 import java.util.UUID
@@ -25,15 +31,33 @@ private sealed interface Screen : Serializable {
     data class Notes(val folderId: Long?) : Screen
     data class Editor(val draftKey: String, val noteId: Long?, val folderId: Long) : Screen
     data object RecentlyDeleted : Screen
+    data object Settings : Screen
 }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val repository = (application as NotesApp).repository
+        val app = application as NotesApp
+        val repository = app.repository
+        val settings = app.settings
         setContent {
-            NotesTheme {
+            val themeMode by settings.themeMode.collectAsStateWithLifecycle()
+            val sort by settings.sort.collectAsStateWithLifecycle()
+            val groupByDate by settings.groupByDate.collectAsStateWithLifecycle()
+            val dark = isDarkTheme(themeMode)
+            // enableEdgeToEdge() alone follows the system theme, so the bar icons would vanish when the app's
+            // theme is set the other way.
+            DisposableEffect(dark) {
+                val style = if (dark) {
+                    SystemBarStyle.dark(Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose {}
+            }
+            NotesTheme(dark) {
                 var stack by rememberSaveable { mutableStateOf<List<Screen>>(listOf(Screen.Folders)) }
                 val push = { s: Screen -> stack = stack + s }
                 val pop = { stack = stack.dropLast(1) }
@@ -46,10 +70,13 @@ class MainActivity : ComponentActivity() {
                         onOpenFolder = { push(Screen.Notes(it)) },
                         onOpenRecentlyDeleted = { push(Screen.RecentlyDeleted) },
                         onNewNote = { newNote(DEFAULT_FOLDER_ID) },
+                        onOpenSettings = { push(Screen.Settings) },
                     )
                     is Screen.Notes -> NotesScreen(
                         repository = repository,
                         folderId = screen.folderId,
+                        sort = sort,
+                        groupByDate = groupByDate,
                         onBack = pop,
                         onOpenNote = { push(Screen.Editor(UUID.randomUUID().toString(), it.id, it.folderId)) },
                         onNewNote = { newNote(screen.folderId ?: DEFAULT_FOLDER_ID) },
@@ -72,6 +99,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     is Screen.RecentlyDeleted -> RecentlyDeletedScreen(repository = repository, onBack = pop)
+                    is Screen.Settings -> SettingsScreen(settings = settings, onBack = pop)
                 }
             }
         }

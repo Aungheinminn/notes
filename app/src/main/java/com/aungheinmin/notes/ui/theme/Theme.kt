@@ -6,9 +6,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import com.aungheinmin.notes.data.ThemeMode
 
 private val LightScheme = lightColorScheme(
-    primary = Color(0xFFD9A400),
+    // Darker than the dark-theme gold so gold text stays readable on white.
+    primary = Color(0xFFA67C00),
     onPrimary = Color.White,
     // Lists sit on white cards (surfaceContainer) over a gray background.
     background = Color(0xFFF2F2F7),
@@ -43,6 +45,13 @@ private val DarkScheme = darkColorScheme(
 )
 
 @Composable
-fun NotesTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkScheme else LightScheme, content = content)
+fun isDarkTheme(mode: ThemeMode): Boolean = when (mode) {
+    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+}
+
+@Composable
+fun NotesTheme(dark: Boolean, content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme, content = content)
 }
