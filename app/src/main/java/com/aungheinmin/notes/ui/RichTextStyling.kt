@@ -40,6 +40,7 @@ import com.aungheinmin.notes.data.ListKind
 import com.aungheinmin.notes.data.Marks
 import com.aungheinmin.notes.data.RichDoc
 import com.aungheinmin.notes.data.RichLine
+import com.aungheinmin.notes.data.findLinks
 import com.aungheinmin.notes.ui.theme.LocalDarkTheme
 
 private val LightTextColors = listOf(Color(0xFF205EA6), Color(0xFF24837B), Color(0xFFBC5215), Color(0xFFA02F6F), Color(0xFF5E409D))
@@ -121,6 +122,7 @@ class RichTransformation(
                 addStyle(ParagraphStyle(lineHeight = look.lineHeight, textIndent = TextIndent(indent, indent)), start, end + 1)
                 addStyle(SpanStyle(fontSize = look.size, fontWeight = look.weight, fontFamily = look.family), start, end + 1)
                 addMarks(line, start)
+                for (link in findLinks(line.text)) addStyle(linkStyle(line.check == true), start + link.first, start + link.last + 1)
             }
         }
         return TransformedText(styled, object : OffsetMapping {
@@ -159,6 +161,11 @@ class RichTransformation(
         )
     }
 
+    private fun linkStyle(checked: Boolean): SpanStyle = SpanStyle(
+        color = if (checked) colors.muted else colors.accent,
+        textDecoration = if (checked) TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough)) else TextDecoration.Underline,
+    )
+
     override fun equals(other: Any?): Boolean =
         other is RichTransformation && other.doc == doc && other.colors == colors && other.density == density &&
             other.embedHeights == embedHeights
@@ -168,6 +175,53 @@ class RichTransformation(
 
 private fun TextLayoutResult.lineSpan(doc: RichDoc, i: Int): IntRange =
     getLineForOffset(doc.lineStart(i))..getLineForOffset(doc.lineEnd(i))
+
+/**
+ * Ruled lines under every text line in [color], skipping tables and drawings, carried on down to the bottom of the
+ * area at body line spacing so an empty page is ruled too.
+ */
+fun DrawScope.drawRuledLines(doc: RichDoc, layout: TextLayoutResult, color: Color) {
+    if (layout.layoutInput.text.length != doc.text.length + 1) return
+    val stroke = 1.dp.toPx()
+    var bottom = 0f
+    for (l in 0 until layout.lineCount) {
+        bottom = layout.getLineBottom(l)
+        val i = doc.lineAt(layout.getLineStart(l).coerceAtMost(doc.text.length))
+        if (doc.lines[i].embed != null) continue
+        drawLine(color, Offset(0f, bottom - stroke / 2), Offset(size.width, bottom - stroke / 2), stroke)
+    }
+    val step = lineLook(LineStyle.BODY).lineHeight.toPx()
+    var y = bottom + step
+    while (y <= size.height) {
+        drawLine(color, Offset(0f, y - stroke / 2), Offset(size.width, y - stroke / 2), stroke)
+        y += step
+    }
+}
+
+/** The answer to a sum, drawn faintly after the caret at [caret] until a space takes it into the text. */
+fun DrawScope.drawCalcHint(doc: RichDoc, layout: TextLayoutResult, caret: Int, answer: String, color: Color, measurer: TextMeasurer) {
+    if (layout.layoutInput.text.length != doc.text.length + 1) return
+    val look = lineLook(doc.effectiveStyle(doc.lineAt(caret)))
+    val result = measurer.measure(answer, TextStyle(color = color, fontSize = look.size, fontWeight = look.weight, fontFamily = look.family))
+    val cursor = layout.getCursorRect(caret)
+    val baseline = layout.getLineBaseline(layout.getLineForOffset(caret))
+    drawText(result, topLeft = Offset(cursor.left + 2.dp.toPx(), baseline - result.firstBaseline))
+}
+
+/** The web address under [position] in the text layout, or null. */
+fun linkAt(doc: RichDoc, layout: TextLayoutResult, position: Offset): String? {
+    if (layout.layoutInput.text.length != doc.text.length + 1 || doc.text.isEmpty()) return null
+    val nearest = layout.getOffsetForPosition(position).coerceAtMost(doc.text.length)
+    // The nearest caret position can be just past the character under the finger.
+    val offset = listOf(nearest - 1, nearest).firstOrNull { o ->
+        o in 0 until doc.text.length && layout.getBoundingBox(o).contains(position)
+    } ?: return null
+    val i = doc.lineAt(offset)
+    val line = doc.lines[i]
+    if (line.embed != null) return null
+    val col = offset - doc.lineStart(i)
+    return findLinks(line.text).firstOrNull { col in it }?.let { line.text.substring(it.first, it.last + 1) }
+}
 
 /**
  * Draws what the text itself doesn't hold: checkboxes, list markers and quote bars, plus the brief wash over

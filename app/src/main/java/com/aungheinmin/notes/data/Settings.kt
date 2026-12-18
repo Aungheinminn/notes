@@ -21,6 +21,9 @@ class Settings(context: Context) {
     private val _groupByDate = MutableStateFlow(prefs.getBoolean(KEY_GROUP_BY_DATE, true))
     val groupByDate: StateFlow<Boolean> = _groupByDate.asStateFlow()
 
+    private val _lineDividers = MutableStateFlow(prefs.getBoolean(KEY_LINE_DIVIDERS, false))
+    val lineDividers: StateFlow<Boolean> = _lineDividers.asStateFlow()
+
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit().putString(KEY_THEME, mode.name).apply()
         _themeMode.value = mode
@@ -36,6 +39,11 @@ class Settings(context: Context) {
         _groupByDate.value = enabled
     }
 
+    fun setLineDividers(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_LINE_DIVIDERS, enabled).apply()
+        _lineDividers.value = enabled
+    }
+
     private inline fun <reified T : Enum<T>> enumPref(key: String, default: T): T =
         runCatching { enumValueOf<T>(prefs.getString(key, null)!!) }.getOrDefault(default)
 
@@ -44,5 +52,6 @@ class Settings(context: Context) {
         const val KEY_THEME = "theme_mode"
         const val KEY_SORT = "sort"
         const val KEY_GROUP_BY_DATE = "group_by_date"
+        const val KEY_LINE_DIVIDERS = "line_dividers"
     }
 }

@@ -87,6 +87,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -117,6 +118,8 @@ import com.aungheinmin.notes.data.appendLine
 import com.aungheinmin.notes.data.applyLineStyle
 import com.aungheinmin.notes.data.applyTextColor
 import com.aungheinmin.notes.data.applyTextInput
+import com.aungheinmin.notes.data.calcResult
+import com.aungheinmin.notes.data.linkUrl
 import com.aungheinmin.notes.data.changeIndent
 import com.aungheinmin.notes.data.docJsonOrNull
 import com.aungheinmin.notes.data.formatState
@@ -170,6 +173,7 @@ fun EditorScreen(
     draftKey: String,
     noteId: Long?,
     folderId: Long,
+    lineDividers: Boolean,
     onNoteCreated: (Long) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -525,6 +529,10 @@ fun EditorScreen(
     }
     // A tap in the text while the format panel is up brings the keyboard back in its place.
     val onTextTap by rememberUpdatedState { if (panelOpen) panelOpen = false }
+    val uriHandler = LocalUriHandler.current
+    // Out of editing a tap on a link opens it, as in Apple Notes; while typing it places the caret like any text.
+    val linksOpen by rememberUpdatedState(!editing)
+    val onLinkTap by rememberUpdatedState { link: String -> runCatching { uriHandler.openUri(linkUrl(link)) } }
 
     val primary = MaterialTheme.colorScheme.primary
     val richColors = RichColors(
@@ -541,6 +549,14 @@ fun EditorScreen(
         RichTransformation(value.doc, richColors, density, heights)
     }
     val measurer = rememberTextMeasurer()
+    val calcAnswer = remember(value, focused) {
+        if (!focused || !value.collapsed) return@remember null
+        val i = value.doc.lineAt(value.selectionStart)
+        val line = value.doc.lines[i]
+        if (line.embed != null) null else calcResult(line.text, value.selectionStart - value.doc.lineStart(i))
+    }
+    val ruleColor = MaterialTheme.colorScheme.outlineVariant
+    val calcColor = primary.copy(alpha = 0.6f)
 
     val noteColor = note?.noteColor ?: NoteColor.DEFAULT
     val surface = MaterialTheme.colorScheme.surfaceContainer
@@ -678,10 +694,15 @@ fun EditorScreen(
                                 Box(Modifier.padding(horizontal = TextPaddingH, vertical = TextPaddingV)) {
                                     Box(
                                         Modifier
+                                            .then(if (lineDividers) Modifier.heightIn(min = viewport - TextPaddingV * 2) else Modifier)
                                             .bringIntoViewRequester(bringIntoView)
                                             .drawBehind {
                                                 layout?.let {
+                                                    if (lineDividers) drawRuledLines(value.doc, it, ruleColor)
                                                     drawLineDecorations(value.doc, it, richColors, measurer, flashLines, flashAlpha.value)
+                                                    calcAnswer?.let { answer ->
+                                                        drawCalcHint(value.doc, it, value.selectionStart, answer, calcColor, measurer)
+                                                    }
                                                 }
                                             },
                                     ) { inner() }
@@ -695,6 +716,8 @@ fun EditorScreen(
                                     layout = { layout },
                                     doc = { value.doc },
                                     onCheckbox = { onCheckboxTap(it) },
+                                    linksOpen = { linksOpen },
+                                    onLink = { onLinkTap(it) },
                                     onText = { onTextTap() },
                                 )
                                 .focusRequester(focus)
@@ -819,6 +842,8 @@ private fun Modifier.textTaps(
     layout: () -> TextLayoutResult?,
     doc: () -> RichDoc,
     onCheckbox: (line: Int) -> Unit,
+    linksOpen: () -> Boolean,
+    onLink: (String) -> Unit,
     onText: () -> Unit,
 ): Modifier = pointerInput(Unit) {
     awaitEachGesture {
@@ -826,6 +851,14 @@ private fun Modifier.textTaps(
         val result = layout() ?: return@awaitEachGesture
         val inText = down.position - Offset(TextPaddingH.toPx(), TextPaddingV.toPx())
         val line = checkboxAt(doc(), result, inText, this)
+        val link = if (line == null && linksOpen()) linkAt(doc(), result, inText) else null
+        if (link != null) {
+            down.consume()
+            val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
+            up.consume()
+            if (up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) onLink(link)
+            return@awaitEachGesture
+        }
         if (line == null) {
             val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
             if (up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) onText()

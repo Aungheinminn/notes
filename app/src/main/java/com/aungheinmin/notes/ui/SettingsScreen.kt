@@ -36,6 +36,7 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
     val themeMode by settings.themeMode.collectAsStateWithLifecycle()
     val sort by settings.sort.collectAsStateWithLifecycle()
     val groupByDate by settings.groupByDate.collectAsStateWithLifecycle()
+    val lineDividers by settings.lineDividers.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     val themes = listOf(
@@ -107,6 +108,15 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                     }
                 }
                 if (!enabled) Footnote(stringResource(R.string.group_by_date_title_hint))
+            }
+
+            item { SectionHeader(stringResource(R.string.editor_section)) }
+            item {
+                GroupedRow(index = 0, count = 1, onClick = { settings.setLineDividers(!lineDividers) }) {
+                    Text(stringResource(R.string.line_dividers), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Switch(checked = lineDividers, onCheckedChange = { settings.setLineDividers(it) })
+                }
+                Footnote(stringResource(R.string.line_dividers_hint))
             }
 
             item { Footnote(stringResource(R.string.settings_footer), top = 24.dp) }
