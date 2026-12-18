@@ -36,7 +36,7 @@ private fun RichDoc.replaceLine(i: Int, line: RichLine): RichDoc = replaceLines(
 fun replaceText(doc: RichDoc, from: Int, to: Int, inserted: String): Pair<RichDoc, Int> {
     val a = doc.lineAt(from)
     val b = doc.lineAt(to)
-    val first = doc.lines[a]
+    val first = doc.lines[a].copy(embed = null)
     val last = doc.lines[b]
     val ca = from - doc.lineStart(a)
     val cb = to - doc.lineStart(b)
@@ -72,21 +72,26 @@ fun applyTextInput(old: RichValue, newText: String, selectionStart: Int, selecti
         oldText[oldText.length - 1 - s] == newText[newText.length - 1 - s]
     ) s++
     val removedEnd = oldText.length - s
-    val inserted = newText.substring(p, newText.length - s)
+    val typed = newText.substring(p, newText.length - s)
+    // Only the editor makes tables and drawings; a pasted placeholder character is dropped.
+    val inserted = typed.filter { it != EMBED_CHAR }
+    val cut = typed.length - inserted.length
+    fun keep(offset: Int) = if (offset <= p) offset else max(p, offset - cut)
+    val embeds = old.doc.embedsOutside(p, removedEnd)
 
     if (inserted == "\n") {
         val (doc, at) = replaceText(old.doc, p, removedEnd, "")
-        return enter(doc, at)
+        return enter(doc, at).placing(embeds)
     }
     if (inserted.isEmpty() && removedEnd == p + 1 && oldText[p] == '\n' &&
         old.collapsed && old.selectionStart == p + 1
     ) {
-        return backspaceAtLineStart(old.doc, old.doc.lineAt(p + 1))
+        return backspaceAtLineStart(old.doc, old.doc.lineAt(p + 1)).placing(embeds)
     }
 
     val (doc, _) = replaceText(old.doc, p, removedEnd, inserted)
     val kind = if ('\n' in inserted) EditKind.Other else EditKind.Typing
-    return convertTypedBoxes(RichValue(doc).withSelection(selectionStart, selectionEnd), kind)
+    return convertTypedBoxes(RichValue(doc).withSelection(keep(selectionStart), keep(selectionEnd)), kind).placing(embeds)
 }
 
 /** Maps an offset across an edit that only took [removed] characters off the start of each line. */
@@ -143,7 +148,7 @@ fun enter(doc: RichDoc, at: Int): RichChange {
         return RichChange(RichValue(split, split.lineStart(i + 1)), EditKind.Other)
     }
 
-    val bullet = LITERAL_BULLET.find(line.text)?.value
+    val bullet = LITERAL_BULLET.find(line.text)?.value?.takeIf { line.embed == null }
     if (bullet != null && col >= bullet.length) {
         if (before == bullet) {
             val ended = doc.replaceLine(i, line.withText(after, afterMarks))
@@ -175,6 +180,17 @@ fun backspaceAtLineStart(doc: RichDoc, i: Int): RichChange {
     if (stripped != null) return RichChange(RichValue(doc.replaceLine(i, stripped), start), EditKind.Other)
     if (i == 0) return RichChange(RichValue(doc, 0), EditKind.Other)
     val prev = doc.lines[i - 1]
+    // Text never joins a table or drawing. Backspace only takes away an empty line beside one.
+    if (line.embed != null) {
+        if (i - 1 == 0 || prev.embed != null || prev.text.isNotEmpty()) return RichChange(RichValue(doc, start), EditKind.Other)
+        val result = doc.replaceLines(i - 1, i, listOf(line))
+        return RichChange(RichValue(result, result.lineStart(i - 1)), EditKind.Other)
+    }
+    if (prev.embed != null) {
+        if (line.text.isNotEmpty() || i == doc.lines.lastIndex) return RichChange(RichValue(doc, start), EditKind.Other)
+        val result = doc.replaceLines(i, i, emptyList())
+        return RichChange(RichValue(result, start), EditKind.Other)
+    }
     val joined = prev.withText(prev.text + line.text, prev.marks + line.marks)
     val result = doc.replaceLines(i - 1, i, listOf(joined))
     return RichChange(RichValue(result, start - 1), EditKind.Other)
@@ -203,7 +219,7 @@ fun selectedRanges(value: RichValue): List<LineRange> {
 
 private fun RichValue.mapLines(ranges: List<LineRange>, change: (Int, RichLine, LineRange) -> RichLine): RichChange {
     val lines = doc.lines.toMutableList()
-    for (r in ranges) lines[r.line] = change(r.line, lines[r.line], r)
+    for (r in ranges) if (lines[r.line].embed == null) lines[r.line] = change(r.line, lines[r.line], r)
     val next = copy(doc = RichDoc(lines))
     return RichChange(next, EditKind.Other, ranges.first().line..ranges.last().line)
 }
@@ -215,12 +231,13 @@ private fun RichValue.mapLines(ranges: List<LineRange>, change: (Int, RichLine, 
 fun toggleChecklist(value: RichValue): RichChange {
     val ranges = selectedRanges(value)
     val doc = value.doc
-    val removing = ranges.all { doc.lines[it.line].check != null }
+    val removing = ranges.all { doc.lines[it.line].check != null || doc.lines[it.line].embed != null }
     val removed = IntArray(doc.lines.size)
     val lines = doc.lines.toMutableList()
     for (r in ranges) {
         val line = lines[r.line]
         lines[r.line] = when {
+            line.embed != null -> line
             removing -> line.copy(check = null)
             line.check != null -> line
             else -> {

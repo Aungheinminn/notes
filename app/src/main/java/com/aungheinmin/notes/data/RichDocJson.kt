@@ -12,14 +12,26 @@ import org.json.JSONObject
  *
  * Every key but `text` is left out when it holds its default. `marks` and `colors` are runs of
  * `[start, end, value]` over the line's characters, end exclusive: `marks` holds the [Marks] style bits and
- * `colors` the text color. Other kinds of block carry a `type` (`"table"`, `"drawing"`); a reader that doesn't
- * know a type skips the block.
+ * `colors` the text color. Other kinds of block carry a `type`, and a reader that doesn't know a type skips the
+ * block:
+ *
+ * `{"type":"table","rows":[["Item","Cost"],["Gas","$62"]]}`
+ *
+ * `{"type":"drawing","aspect":0.6,"strokes":[{"tool":"pen","color":"ink","width":0.01,"points":[0.1,0.2,0.3,0.2]}]}`
+ *
+ * Stroke points are x, y pairs and the width a line width, all as fractions of the canvas width; `aspect` is the
+ * canvas height over its width.
  */
 private const val VERSION = 1
 
 fun RichDoc.toJson(): String {
     val blocks = JSONArray()
     for (line in lines) {
+        val embed = line.embed
+        if (embed != null) {
+            blocks.put(embedJson(embed))
+            continue
+        }
         val o = JSONObject().put("text", line.text)
         line.style?.let { o.put("style", it.key) }
         line.list?.let { o.put("list", it.key) }
@@ -32,6 +44,24 @@ fun RichDoc.toJson(): String {
     }
     return JSONObject().put("v", VERSION).put("blocks", blocks).toString()
 }
+
+private fun embedJson(embed: Embed): JSONObject = when (embed) {
+    is TableBlock -> JSONObject()
+        .put("type", "table")
+        .put("rows", JSONArray().apply { embed.rows.forEach { put(JSONArray(it)) } })
+    is DrawingBlock -> JSONObject()
+        .put("type", "drawing")
+        .put("aspect", decimal(embed.aspect))
+        .put("strokes", JSONArray().apply { embed.strokes.forEach { put(strokeJson(it)) } })
+}
+
+fun strokeJson(stroke: Stroke): JSONObject = JSONObject()
+    .put("tool", stroke.tool.key)
+    .put("color", stroke.color.key)
+    .put("width", decimal(stroke.width))
+    .put("points", JSONArray().apply { stroke.points.forEach { put(decimal(it)) } })
+
+private fun decimal(v: Float): Double = Math.round(v.toDouble() * 10_000) / 10_000.0
 
 private inline fun runs(codes: List<Int>, value: (Int) -> Int): JSONArray? {
     var out: JSONArray? = null
@@ -51,15 +81,49 @@ fun parseRichDoc(json: String): RichDoc? = try {
     val blocks = JSONObject(json).getJSONArray("blocks")
     val lines = (0 until blocks.length()).mapNotNull { i ->
         val o = blocks.getJSONObject(i)
-        if (o.has("type") && o.optString("type") != "text") null else lineOf(o)
+        when (o.optString("type", "text")) {
+            "text" -> lineOf(o)
+            "table" -> tableOf(o)?.let(RichLine::of)
+            "drawing" -> RichLine.of(drawingOf(o))
+            else -> null
+        }
     }
     RichDoc(lines.ifEmpty { listOf(RichLine()) })
 } catch (e: JSONException) {
     null
 }
 
+private fun tableOf(o: JSONObject): TableBlock? {
+    val rows = o.optJSONArray("rows") ?: return null
+    val cells = (0 until rows.length()).mapNotNull { r ->
+        rows.optJSONArray(r)?.let { row -> (0 until row.length()).map { row.optString(it).replace('\n', ' ') } }
+    }
+    val columns = cells.maxOfOrNull { it.size } ?: 0
+    if (columns == 0) return null
+    return TableBlock(cells.map { it + List(columns - it.size) { "" } })
+}
+
+private fun drawingOf(o: JSONObject): DrawingBlock {
+    val strokes = o.optJSONArray("strokes")
+    val list = if (strokes == null) emptyList() else (0 until strokes.length()).mapNotNull { strokes.optJSONObject(it)?.let(::strokeOf) }
+    val aspect = o.optDouble("aspect", DrawingBlock.DEFAULT_ASPECT.toDouble()).toFloat()
+    return DrawingBlock(list, if (aspect.isFinite() && aspect > 0f) aspect.coerceIn(0.1f, 4f) else DrawingBlock.DEFAULT_ASPECT)
+}
+
+fun strokeOf(o: JSONObject): Stroke? {
+    val points = o.optJSONArray("points") ?: return null
+    val values = (0 until points.length() / 2 * 2).map { points.optDouble(it).toFloat() }
+    if (values.isEmpty() || values.any { !it.isFinite() }) return null
+    return Stroke(
+        tool = StrokeTool.entries.firstOrNull { it.key == o.optString("tool") } ?: StrokeTool.PEN,
+        color = InkColor.entries.firstOrNull { it.key == o.optString("color") } ?: InkColor.INK,
+        width = o.optDouble("width", 0.01).toFloat().takeIf { it.isFinite() && it > 0f } ?: 0.01f,
+        points = values,
+    )
+}
+
 private fun lineOf(o: JSONObject): RichLine {
-    val text = o.optString("text").replace('\n', ' ')
+    val text = o.optString("text").replace('\n', ' ').replace(EMBED_CHAR.toString(), "")
     val codes = IntArray(text.length)
     o.optJSONArray("marks")?.let { applyRuns(it, codes) { code, v -> code or (v and Marks.STYLE_BITS) } }
     o.optJSONArray("colors")?.let {
