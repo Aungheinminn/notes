@@ -38,3 +38,34 @@ fun noteTitle(body: String): String? =
 /** The first non-blank line after the title, or null when there is none. */
 fun notePreview(body: String): String? =
     body.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.drop(1).firstOrNull()
+
+/**
+ * The text under a note card's title: the lines after the title, checklist boxes dropped, joined with " · ". While
+ * searching, a match that isn't in the title or the first of those lines moves the preview to start at its line,
+ * so the card shows why it matched. Null when the note has nothing after the title.
+ */
+fun cardPreview(body: String, query: String = ""): String? {
+    val lines = body.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+    val rest = lines.drop(1).map { it.removePrefix(UNCHECKED_PREFIX).removePrefix(CHECKED_PREFIX).trim() }
+        .filter { it.isNotEmpty() }
+    if (rest.isEmpty()) return null
+    val q = query.trim()
+    var from = 0
+    if (q.isNotEmpty() && !lines[0].contains(q, ignoreCase = true) && !rest[0].contains(q, ignoreCase = true)) {
+        from = rest.indexOfFirst { it.contains(q, ignoreCase = true) }.coerceAtLeast(0)
+    }
+    return rest.drop(from).joinToString(" · ")
+}
+
+/** Where [query] appears in [text], ignoring case, as non-overlapping ranges. */
+fun matchRanges(text: String, query: String): List<IntRange> {
+    val q = query.trim()
+    if (q.isEmpty()) return emptyList()
+    val ranges = mutableListOf<IntRange>()
+    var at = text.indexOf(q, ignoreCase = true)
+    while (at >= 0) {
+        ranges += at until at + q.length
+        at = text.indexOf(q, at + q.length, ignoreCase = true)
+    }
+    return ranges
+}

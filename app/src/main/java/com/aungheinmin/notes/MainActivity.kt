@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aungheinmin.notes.data.DEFAULT_FOLDER_ID
+import com.aungheinmin.notes.data.NoteColor
 import com.aungheinmin.notes.ui.EditorScreen
 import com.aungheinmin.notes.ui.FoldersScreen
 import com.aungheinmin.notes.ui.NotesScreen
@@ -28,7 +29,7 @@ import java.util.UUID
 /** Serializable so the back stack survives rotation and process death through rememberSaveable. */
 private sealed interface Screen : Serializable {
     data object Folders : Screen
-    data class Notes(val folderId: Long?, val focusSearch: Boolean = false) : Screen
+    data class Notes(val folderId: Long?, val focusSearch: Boolean = false, val color: NoteColor? = null) : Screen
     data class Editor(val draftKey: String, val noteId: Long?, val folderId: Long) : Screen
     data object RecentlyDeleted : Screen
     data object Settings : Screen
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
                     is Screen.Folders -> FoldersScreen(
                         repository = repository,
                         onOpenFolder = { push(Screen.Notes(it)) },
+                        onOpenColor = { push(Screen.Notes(null, color = it)) },
                         onOpenRecentlyDeleted = { push(Screen.RecentlyDeleted) },
                         onNewNote = { newNote(DEFAULT_FOLDER_ID) },
                         onOpenSettings = { push(Screen.Settings) },
@@ -79,6 +81,7 @@ class MainActivity : ComponentActivity() {
                         sort = sort,
                         groupByDate = groupByDate,
                         focusSearch = screen.focusSearch,
+                        initialColor = screen.color,
                         onBack = pop,
                         onOpenNote = { push(Screen.Editor(UUID.randomUUID().toString(), it.id, it.folderId)) },
                         onNewNote = { newNote(screen.folderId ?: DEFAULT_FOLDER_ID) },

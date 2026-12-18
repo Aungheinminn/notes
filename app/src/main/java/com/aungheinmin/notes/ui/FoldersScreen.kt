@@ -1,6 +1,9 @@
 package com.aungheinmin.notes.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -29,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -38,7 +42,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aungheinmin.notes.R
 import com.aungheinmin.notes.data.DEFAULT_FOLDER_ID
 import com.aungheinmin.notes.data.FolderSummary
+import com.aungheinmin.notes.data.NoteColor
 import com.aungheinmin.notes.data.NotesRepository
+import com.aungheinmin.notes.ui.theme.label
+import com.aungheinmin.notes.ui.theme.swatch
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -46,6 +53,7 @@ import kotlinx.coroutines.launch
 fun FoldersScreen(
     repository: NotesRepository,
     onOpenFolder: (Long?) -> Unit,
+    onOpenColor: (NoteColor) -> Unit,
     onOpenRecentlyDeleted: () -> Unit,
     onNewNote: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -54,6 +62,7 @@ fun FoldersScreen(
     val folders by remember { repository.folderSummaries() }.collectAsStateWithLifecycle(emptyList())
     val total by remember { repository.noteCount() }.collectAsStateWithLifecycle(0)
     val deletedCount by remember { repository.deletedCount() }.collectAsStateWithLifecycle(0)
+    val colorCounts by remember { repository.colorCounts() }.collectAsStateWithLifecycle(emptyList())
 
     var creating by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -103,7 +112,7 @@ fun FoldersScreen(
                 FolderRow(
                     index = 0,
                     count = rows,
-                    icon = NotesIcons.Folder,
+                    leading = { FolderIcon(NotesIcons.Folder) },
                     name = stringResource(R.string.all_notes),
                     noteCount = total,
                     onClick = { onOpenFolder(null) },
@@ -114,7 +123,7 @@ fun FoldersScreen(
                     FolderRow(
                         index = i + 1,
                         count = rows,
-                        icon = NotesIcons.Folder,
+                        leading = { FolderIcon(NotesIcons.Folder) },
                         name = folder.name,
                         noteCount = folder.noteCount,
                         onClick = { onOpenFolder(folder.id) },
@@ -134,13 +143,33 @@ fun FoldersScreen(
                     }
                 }
             }
+            if (colorCounts.isNotEmpty()) {
+                item(key = "colors-header") {
+                    Text(
+                        stringResource(R.string.colors),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 20.dp, bottom = 6.dp),
+                    )
+                }
+                itemsIndexed(colorCounts, key = { _, (color, _) -> "color-${color.name}" }) { i, (color, count) ->
+                    FolderRow(
+                        index = i,
+                        count = colorCounts.size,
+                        leading = { Box(Modifier.padding(5.dp).size(14.dp).clip(CircleShape).background(color.swatch)) },
+                        name = stringResource(color.label),
+                        noteCount = count,
+                        onClick = { onOpenColor(color) },
+                    )
+                }
+            }
             if (deletedCount > 0) {
                 item(key = "deleted") {
                     Box(Modifier.padding(top = 20.dp)) {
                         FolderRow(
                             index = 0,
                             count = 1,
-                            icon = Icons.Outlined.Delete,
+                            leading = { FolderIcon(Icons.Outlined.Delete) },
                             name = stringResource(R.string.recently_deleted),
                             noteCount = deletedCount,
                             onClick = onOpenRecentlyDeleted,
@@ -201,14 +230,14 @@ private fun DeleteFolderDialog(folder: FolderSummary, repository: NotesRepositor
 private fun FolderRow(
     index: Int,
     count: Int,
-    icon: ImageVector,
+    leading: @Composable () -> Unit,
     name: String,
     noteCount: Int,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
 ) {
     GroupedRow(index = index, count = count, onClick = onClick, onLongClick = onLongClick) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        leading()
         Text(
             name,
             style = MaterialTheme.typography.bodyLarge,
@@ -223,4 +252,9 @@ private fun FolderRow(
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+@Composable
+private fun FolderIcon(icon: ImageVector) {
+    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
 }

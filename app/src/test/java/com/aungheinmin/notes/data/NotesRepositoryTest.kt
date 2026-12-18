@@ -214,4 +214,18 @@ class NotesRepositoryTest {
         repository.releaseDraft("c")
         assertEquals(42L, repository.draft("c", 42, DEFAULT_FOLDER_ID).id.value)
     }
+
+    @Test
+    fun colorCountsSkipDefaultAndDeletedNotes() = runBlocking {
+        val a = repository.createNote(DEFAULT_FOLDER_ID, "A")
+        val b = repository.createNote(DEFAULT_FOLDER_ID, "B")
+        val c = repository.createNote(DEFAULT_FOLDER_ID, "C")
+        repository.createNote(DEFAULT_FOLDER_ID, "D")
+        repository.setColor(listOf(a, b), NoteColor.PINK)
+        repository.setColor(listOf(c), NoteColor.RED)
+        assertEquals(listOf(NoteColor.RED to 1, NoteColor.PINK to 2), repository.colorCounts().first())
+
+        repository.delete(listOf(c))
+        assertEquals(listOf(NoteColor.PINK to 2), repository.colorCounts().first())
+    }
 }

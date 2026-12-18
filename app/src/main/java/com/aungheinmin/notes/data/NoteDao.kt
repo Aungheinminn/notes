@@ -22,6 +22,15 @@ interface NoteDao {
     @Query("SELECT COUNT(*) FROM notes WHERE deletedAt IS NULL")
     fun observeCount(): Flow<Int>
 
+    @Query(
+        """
+        SELECT color, COUNT(*) AS count FROM notes
+        WHERE deletedAt IS NULL AND color != 0
+        GROUP BY color ORDER BY color
+        """
+    )
+    fun observeColorCounts(): Flow<List<ColorCount>>
+
     @Query("SELECT * FROM notes WHERE id = :id")
     fun observe(id: Long): Flow<Note?>
 
