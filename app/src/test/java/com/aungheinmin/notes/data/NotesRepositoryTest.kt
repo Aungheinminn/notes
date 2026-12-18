@@ -55,7 +55,7 @@ class NotesRepositoryTest {
         val third = repository.createNote(DEFAULT_FOLDER_ID, "Third")
         repository.setPinned(first, true)
         now = 4_000
-        repository.saveBody(third, "Third, edited")
+        repository.saveContent(third, "Third, edited", null)
 
         assertEquals(listOf("First", "Third, edited", "Second"), bodies())
     }
@@ -73,11 +73,54 @@ class NotesRepositoryTest {
     }
 
     @Test
-    fun savingTheSameBodyKeepsTheEditTime() = runBlocking {
+    fun savingTheSameContentKeepsTheEditTime() = runBlocking {
         val id = repository.createNote(DEFAULT_FOLDER_ID, "Same")
         now = 9_000
-        repository.saveBody(id, "Same")
+        repository.saveContent(id, "Same", null)
         assertEquals(1_000L, repository.get(id)?.updatedAt)
+
+        val doc = """{"v":1,"blocks":[{"text":"Same","style":"heading"}]}"""
+        repository.saveContent(id, "Same", doc)
+        assertEquals(9_000L, repository.get(id)?.updatedAt)
+        assertEquals(doc, repository.get(id)?.doc)
+
+        now = 10_000
+        repository.saveContent(id, "Same", doc)
+        assertEquals(9_000L, repository.get(id)?.updatedAt)
+
+        repository.saveContent(id, "Same", null)
+        assertEquals(10_000L, repository.get(id)?.updatedAt)
+        assertNull(repository.get(id)?.doc)
+    }
+
+    @Test
+    fun openingARichNoteAndSavingItUnchangedKeepsTheEditTime() = runBlocking {
+        val doc = RichDoc(
+            listOf(
+                RichLine("Trip"),
+                RichLine("Pack", list = ListKind.NUMBER),
+                RichLine("Charger", check = true, marks = List(7) { Marks.BOLD }),
+            ),
+        )
+        val id = repository.createNote(DEFAULT_FOLDER_ID, doc.body, doc.docJsonOrNull())
+        now = 9_000
+
+        val note = repository.get(id)!!
+        val loaded = loadRichDoc(note.body, note.doc)
+        repository.saveContent(id, loaded.body, loaded.docJsonOrNull())
+
+        assertEquals(doc, loaded)
+        assertEquals("Trip\n1. Pack\n☑ Charger", note.body)
+        assertEquals(1_000L, repository.get(id)?.updatedAt)
+    }
+
+    @Test
+    fun aDraftSavesItsDocWithTheBody() = runBlocking {
+        val draft = repository.draft("d", null, DEFAULT_FOLDER_ID)
+        draft.save("Idea", """{"v":1,"blocks":[{"text":"Idea","style":"mono"}]}""")
+        val note = repository.get(draft.id.value!!)!!
+        assertEquals("Idea", note.body)
+        assertEquals(LineStyle.MONOSPACED, loadRichDoc(note.body, note.doc).lines[0].style)
     }
 
     @Test
@@ -144,20 +187,20 @@ class NotesRepositoryTest {
     @Test
     fun aDraftIsOnlyInsertedOnceItHasText() = runBlocking {
         val draft = repository.draft("a", null, DEFAULT_FOLDER_ID)
-        draft.save("  ")
+        draft.save("  ", null)
         assertNull(draft.id.value)
         assertEquals(emptyList<String>(), bodies())
 
-        draft.save("Idea")
-        draft.save("Idea, more")
+        draft.save("Idea", null)
+        draft.save("Idea, more", null)
         assertEquals(listOf("Idea, more"), bodies())
     }
 
     @Test
     fun closingAnEmptiedDraftDiscardsItWithoutRecentlyDeleted() = runBlocking {
         val draft = repository.draft("b", null, DEFAULT_FOLDER_ID)
-        draft.save("Temporary")
-        draft.close("")
+        draft.save("Temporary", null)
+        draft.close("", null)
 
         assertNull(draft.id.value)
         assertEquals(emptyList<String>(), bodies())

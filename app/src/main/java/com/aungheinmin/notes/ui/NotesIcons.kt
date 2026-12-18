@@ -1,6 +1,7 @@
 package com.aungheinmin.notes.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
@@ -59,8 +60,77 @@ object NotesIcons {
         )
     }
 
-    private fun icon(name: String, pathData: String): ImageVector =
+    val Undo: ImageVector by lazy {
+        icon(
+            "Undo",
+            "M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5" +
+                "l2.37-.78C21.08 11.03 17.15 8 12.5 8z",
+        )
+    }
+
+    val Redo: ImageVector by lazy {
+        icon(
+            "Redo",
+            "M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72" +
+                " 5.12 1.88L13 16h9V7l-3.6 3.6z",
+        )
+    }
+
+    val ListBulleted: ImageVector by lazy {
+        icon(
+            "ListBulleted",
+            "M4 10.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm0-6c-.83 0-1.5.67-1.5 1.5" +
+                "S3.17 7.5 4 7.5 5.5 6.83 5.5 6 4.83 4.5 4 4.5zm0 12c-.83 0-1.5.68-1.5 1.5s.68 1.5 1.5 1.5 1.5-.68 1.5-1.5" +
+                "-.67-1.5-1.5-1.5zM7 19h14v-2H7v2zm0-6h14v-2H7v2zm0-8v2h14V5H7z",
+        )
+    }
+
+    val ListDashed: ImageVector by lazy {
+        icon("ListDashed", "M2.5 5h3v2h-3zM2.5 11h3v2h-3zM2.5 17h3v2h-3zM7 5h14v2H7zM7 11h14v2H7zM7 17h14v2H7z")
+    }
+
+    val ListNumbered: ImageVector by lazy {
+        icon(
+            "ListNumbered",
+            "M2 17h2v.5H3v1h1v.5H2v1h3v-4H2v1zm1-9h1V4H2v1h1v3zm-1 3h1.8L2 13.1v.9h3v-1H3.2L5 10.9V10H2v1zm5-6v2h14V5H7z" +
+                "m0 14h14v-2H7v2zm0-6h14v-2H7v2z",
+        )
+    }
+
+    val Indent: ImageVector by lazy {
+        icon("Indent", "M3 21h18v-2H3v2zM3 8v8l4-4-4-4zm8 9h10v-2H11v2zM3 3v2h18V3H3zm8 6h10V7H11v2zm0 4h10v-2H11v2z")
+    }
+
+    val Outdent: ImageVector by lazy {
+        icon("Outdent", "M11 17h10v-2H11v2zm-8-5l4 4V8l-4 4zm0 9h18v-2H3v2zM3 3v2h18V3H3zm8 6h10V7H11v2zm0 4h10v-2H11v2z")
+    }
+
+    val Quote: ImageVector by lazy {
+        icon("Quote", "M6 17h3l2-4V7H5v6h3zm8 0h3l2-4V7h-6v6h3z")
+    }
+
+    val Table: ImageVector by lazy {
+        icon(
+            "Table",
+            "M3 3h18v18H3V3zm2 2v5h6V5H5zm8 0v5h6V5h-6zm-8 7v7h6v-7H5zm8 0v7h6v-7h-6z",
+            evenOdd = true,
+        )
+    }
+
+    val Pen: ImageVector by lazy {
+        icon(
+            "Pen",
+            "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34" +
+                "c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
+        )
+    }
+
+    private fun icon(name: String, pathData: String, evenOdd: Boolean = false): ImageVector =
         ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
-            .addPath(pathData = addPathNodes(pathData), fill = SolidColor(Color.Black))
+            .addPath(
+                pathData = addPathNodes(pathData),
+                fill = SolidColor(Color.Black),
+                pathFillType = if (evenOdd) PathFillType.EvenOdd else PathFillType.NonZero,
+            )
             .build()
 }
