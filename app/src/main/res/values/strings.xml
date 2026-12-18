@@ -69,4 +69,14 @@
         <item quantity="one">Delete %d note forever?</item>
         <item quantity="other">Delete %d notes forever?</item>
     </plurals>
+    <string name="note_color_default">Default</string>
+    <string name="note_color_red">Red</string>
+    <string name="note_color_orange">Orange</string>
+    <string name="note_color_yellow">Yellow</string>
+    <string name="note_color_green">Green</string>
+    <string name="note_color_teal">Teal</string>
+    <string name="note_color_blue">Blue</string>
+    <string name="note_color_purple">Purple</string>
+    <string name="note_color_pink">Pink</string>
+    <string name="note_color_gray">Gray</string>
 </resources>
