@@ -59,6 +59,7 @@ class NotesRepository(
     suspend fun saveBody(id: Long, body: String) = notes.updateBody(id, body, clock())
     suspend fun discard(id: Long) = notes.discard(id)
     suspend fun setPinned(id: Long, pinned: Boolean) = notes.setPinned(id, pinned)
+    suspend fun setColor(ids: List<Long>, color: NoteColor) = notes.setColor(ids, color.ordinal)
     suspend fun move(ids: List<Long>, folderId: Long) = notes.move(ids, folderId)
     suspend fun delete(ids: List<Long>) = notes.markDeleted(ids, clock())
     suspend fun restore(ids: List<Long>) = notes.restore(ids)

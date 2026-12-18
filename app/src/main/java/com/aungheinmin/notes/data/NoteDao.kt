@@ -38,6 +38,9 @@ interface NoteDao {
     @Query("UPDATE notes SET pinned = :pinned WHERE id = :id")
     suspend fun setPinned(id: Long, pinned: Boolean)
 
+    @Query("UPDATE notes SET color = :color WHERE id IN (:ids)")
+    suspend fun setColor(ids: List<Long>, color: Int)
+
     @Query("UPDATE notes SET folderId = :folderId WHERE id IN (:ids)")
     suspend fun move(ids: List<Long>, folderId: Long)
 

@@ -61,6 +61,18 @@ class NotesRepositoryTest {
     }
 
     @Test
+    fun notesStartWithNoColorAndKeepTheOneTheyAreGiven() = runBlocking {
+        val a = repository.createNote(DEFAULT_FOLDER_ID, "A")
+        val b = repository.createNote(DEFAULT_FOLDER_ID, "B")
+        assertEquals(NoteColor.DEFAULT, repository.get(a)!!.noteColor)
+
+        repository.setColor(listOf(a), NoteColor.TEAL)
+
+        assertEquals(NoteColor.TEAL, repository.get(a)!!.noteColor)
+        assertEquals(NoteColor.DEFAULT, repository.get(b)!!.noteColor)
+    }
+
+    @Test
     fun savingTheSameBodyKeepsTheEditTime() = runBlocking {
         val id = repository.createNote(DEFAULT_FOLDER_ID, "Same")
         now = 9_000
