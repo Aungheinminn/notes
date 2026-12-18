@@ -35,10 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -558,7 +554,9 @@ fun EditorScreen(
     val ruleColor = MaterialTheme.colorScheme.outlineVariant
     val calcColor = primary.copy(alpha = 0.6f)
 
-    val noteColor = note?.noteColor ?: NoteColor.DEFAULT
+    val unsaved by draft.unsaved.collectAsStateWithLifecycle()
+    val noteColor = note?.noteColor ?: unsaved.color
+    val pinned = note?.pinned ?: unsaved.pinned
     val surface = MaterialTheme.colorScheme.surfaceContainer
     val background = if (noteColor == NoteColor.DEFAULT) surface else lerp(surface, noteColor.tint, 0.7f)
     var colorSheet by remember { mutableStateOf(false) }
@@ -570,7 +568,7 @@ fun EditorScreen(
                 navigationIcon = {
                     Row {
                         IconButton(onClick = close) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back), tint = primary)
+                            Icon(NotesIcons.Back, contentDescription = stringResource(R.string.back), tint = primary)
                         }
                         if (editing) {
                             IconButton(onClick = ::undo, enabled = canUndo) {
@@ -592,7 +590,7 @@ fun EditorScreen(
                 },
                 actions = {
                     val current = note
-                    if (current != null) {
+                    if (current != null || id == null) {
                         val colorDescription = stringResource(R.string.note_color_named, stringResource(noteColor.label))
                         IconButton(
                             onClick = { colorSheet = true },
@@ -601,11 +599,11 @@ fun EditorScreen(
                             NoteColorDot(noteColor)
                         }
                         IconToggleButton(
-                            checked = current.pinned,
-                            onCheckedChange = { pinned -> repository.scope.launch { repository.setPinned(current.id, pinned) } },
+                            checked = pinned,
+                            onCheckedChange = { repository.scope.launch { draft.setPinned(it) } },
                         ) {
                             Icon(
-                                if (current.pinned) NotesIcons.PushPin else NotesIcons.PushPinOutline,
+                                if (pinned) NotesIcons.PushPin else NotesIcons.PushPinOutline,
                                 contentDescription = stringResource(R.string.pin),
                                 tint = primary,
                             )
@@ -614,7 +612,7 @@ fun EditorScreen(
                     if (!editing) {
                         if (value.doc.text.isNotBlank()) {
                             IconButton(onClick = { shareNote(context, value.doc.plainText(drawingLabel)) }) {
-                                Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.share), tint = primary)
+                                Icon(NotesIcons.Share, contentDescription = stringResource(R.string.share), tint = primary)
                             }
                         }
                         if (current != null) {
@@ -627,7 +625,7 @@ fun EditorScreen(
                                 }
                                 onClose()
                             }) {
-                                Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.delete), tint = primary)
+                                Icon(NotesIcons.Delete, contentDescription = stringResource(R.string.delete), tint = primary)
                             }
                         }
                     } else {
@@ -808,8 +806,7 @@ fun EditorScreen(
         }
     }
 
-    val current = note
-    if (colorSheet && current != null) {
+    if (colorSheet) {
         ModalBottomSheet(onDismissRequest = { colorSheet = false }) {
             Text(
                 stringResource(R.string.note_color),
@@ -818,7 +815,7 @@ fun EditorScreen(
             )
             NoteColorGrid(
                 selected = noteColor,
-                onSelect = { color -> repository.scope.launch { repository.setColor(listOf(current.id), color) } },
+                onSelect = { color -> repository.scope.launch { draft.setColor(color) } },
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 24.dp),
             )
         }

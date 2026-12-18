@@ -20,8 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -222,8 +220,8 @@ fun NoteActionsSheet(
             icon = if (note.pinned) NotesIcons.PushPin else NotesIcons.PushPinOutline,
             label = stringResource(if (note.pinned) R.string.unpin else R.string.pin),
         ) { closeThen(onTogglePin) }
-        SheetItem(NotesIcons.Folder, stringResource(R.string.move)) { closeThen(onMove) }
-        SheetItem(Icons.Outlined.Delete, stringResource(R.string.delete), MaterialTheme.colorScheme.error) {
+        SheetItem(NotesIcons.MoveToFolder, stringResource(R.string.move)) { closeThen(onMove) }
+        SheetItem(NotesIcons.Delete, stringResource(R.string.delete), MaterialTheme.colorScheme.error) {
             closeThen(onDelete)
         }
         Box(Modifier.height(8.dp))

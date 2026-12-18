@@ -96,6 +96,22 @@ class NoteDraft internal constructor(
     private val _id = MutableStateFlow(noteId)
     val id: StateFlow<Long?> = _id.asStateFlow()
 
+    /** Pin and color chosen before the note has been saved; they are applied when it is first inserted. */
+    data class Unsaved(val pinned: Boolean = false, val color: NoteColor = NoteColor.DEFAULT)
+
+    private val _unsaved = MutableStateFlow(Unsaved())
+    val unsaved: StateFlow<Unsaved> = _unsaved.asStateFlow()
+
+    suspend fun setPinned(pinned: Boolean) = mutex.withLock {
+        val current = _id.value
+        if (current != null) repository.setPinned(current, pinned) else _unsaved.value = _unsaved.value.copy(pinned = pinned)
+    }
+
+    suspend fun setColor(color: NoteColor) = mutex.withLock {
+        val current = _id.value
+        if (current != null) repository.setColor(listOf(current), color) else _unsaved.value = _unsaved.value.copy(color = color)
+    }
+
     /** [body] and [doc] are always saved together, so the plain text never drifts from the rich content. */
     suspend fun save(body: String, doc: String?) = mutex.withLock { saveLocked(body, doc) }
 
@@ -115,7 +131,11 @@ class NoteDraft internal constructor(
         if (current != null) {
             repository.saveContent(current, body, doc)
         } else if (body.isNotBlank()) {
-            _id.value = repository.createNote(folderId, body, doc)
+            val created = repository.createNote(folderId, body, doc)
+            val unsaved = _unsaved.value
+            if (unsaved.pinned) repository.setPinned(created, true)
+            if (unsaved.color != NoteColor.DEFAULT) repository.setColor(listOf(created), unsaved.color)
+            _id.value = created
         }
     }
 }

@@ -5,9 +5,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,7 +55,7 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
+                            NotesIcons.Back,
                             contentDescription = stringResource(R.string.back),
                             tint = MaterialTheme.colorScheme.primary,
                         )
@@ -128,7 +125,7 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
 private fun ChoiceRow(index: Int, count: Int, label: String, selected: Boolean, onClick: () -> Unit) {
     GroupedRow(index = index, count = count, onClick = onClick) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        if (selected) Icon(NotesIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
     }
 }
 

@@ -19,8 +19,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -82,7 +80,7 @@ fun EditorToolbar(
             Icon(NotesIcons.Table, contentDescription = stringResource(R.string.table), tint = accent)
         }
         ToolbarButton(onClick = onDrawing) {
-            Icon(NotesIcons.Pen, contentDescription = stringResource(R.string.drawing), tint = accent)
+            Icon(NotesIcons.Nib, contentDescription = stringResource(R.string.drawing), tint = accent)
         }
     }
 }
@@ -148,7 +146,7 @@ fun FormatPanel(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Filled.Close,
+                        NotesIcons.CloseBold,
                         contentDescription = stringResource(R.string.close_format),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp),

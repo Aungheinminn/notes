@@ -29,9 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -167,12 +164,12 @@ fun TableBlockView(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val accent = MaterialTheme.colorScheme.primary
-                TableChip(stringResource(R.string.add_row), stringResource(R.string.add_row_description), accent, Icons.Filled.Add, onAddRow)
+                TableChip(stringResource(R.string.add_row), stringResource(R.string.add_row_description), accent, NotesIcons.Plus, onAddRow)
                 TableChip(
                     stringResource(R.string.add_column),
                     stringResource(R.string.add_column_description),
                     accent,
-                    Icons.Filled.Add,
+                    NotesIcons.Plus,
                     onAddColumn,
                 )
                 Spacer(Modifier.weight(1f))
@@ -496,7 +493,7 @@ private fun DrawingTools(
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ToolButton(NotesIcons.Undo, stringResource(R.string.undo_stroke), enabled = canUndo, onClick = onUndoStroke)
-            ToolButton(Icons.Outlined.Delete, stringResource(R.string.delete_drawing), onClick = onDelete)
+            ToolButton(NotesIcons.Delete, stringResource(R.string.delete_drawing), onClick = onDelete)
             Spacer(Modifier.weight(1f))
             Box(
                 Modifier

@@ -197,6 +197,20 @@ class NotesRepositoryTest {
     }
 
     @Test
+    fun pinAndColorChosenBeforeTheFirstSaveApplyWhenTheNoteIsInserted() = runBlocking {
+        val draft = repository.draft("p", null, DEFAULT_FOLDER_ID)
+        draft.setPinned(true)
+        draft.setColor(NoteColor.BLUE)
+        assertNull(draft.id.value)
+        assertEquals(emptyList<String>(), bodies())
+
+        draft.save("Idea", null)
+        val note = repository.get(draft.id.value!!)!!
+        assertEquals(true, note.pinned)
+        assertEquals(NoteColor.BLUE, note.noteColor)
+    }
+
+    @Test
     fun closingAnEmptiedDraftDiscardsItWithoutRecentlyDeleted() = runBlocking {
         val draft = repository.draft("b", null, DEFAULT_FOLDER_ID)
         draft.save("Temporary", null)
