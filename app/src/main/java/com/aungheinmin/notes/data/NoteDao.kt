@@ -32,8 +32,13 @@ interface NoteDao {
     suspend fun insert(note: Note): Long
 
     /** Leaves updatedAt alone when nothing changed, so opening a note doesn't move it to the top. */
-    @Query("UPDATE notes SET body = :body, updatedAt = :at WHERE id = :id AND body != :body")
-    suspend fun updateBody(id: Long, body: String, at: Long)
+    @Query(
+        """
+        UPDATE notes SET body = :body, doc = :doc, updatedAt = :at
+        WHERE id = :id AND (body != :body OR doc IS NOT :doc)
+        """
+    )
+    suspend fun updateContent(id: Long, body: String, doc: String?, at: Long)
 
     @Query("UPDATE notes SET pinned = :pinned WHERE id = :id")
     suspend fun setPinned(id: Long, pinned: Boolean)

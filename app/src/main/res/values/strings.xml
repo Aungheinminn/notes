@@ -37,6 +37,37 @@
     <string name="done">Done</string>
     <string name="share">Share</string>
     <string name="checklist">Checklist</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
+    <string name="table">Table</string>
+    <string name="drawing">Drawing</string>
+    <string name="note_color">Note Color</string>
+    <string name="note_color_named">Note color: %1$s</string>
+
+    <string name="format">Format</string>
+    <string name="format_short">Aa</string>
+    <string name="close_format">Close format</string>
+    <string name="style_title">Title</string>
+    <string name="style_heading">Heading</string>
+    <string name="style_subheading">Subheading</string>
+    <string name="style_body">Body</string>
+    <string name="style_monospaced">Monospaced</string>
+    <string name="bold">Bold</string>
+    <string name="italic">Italic</string>
+    <string name="underline">Underline</string>
+    <string name="strikethrough">Strikethrough</string>
+    <string name="list_bulleted">Bulleted list</string>
+    <string name="list_dashed">Dashed list</string>
+    <string name="list_numbered">Numbered list</string>
+    <string name="indent">Indent</string>
+    <string name="outdent">Outdent</string>
+    <string name="block_quote">Block quote</string>
+    <string name="text_color_default">Default color</string>
+    <string name="text_color_blue">Blue</string>
+    <string name="text_color_mint">Mint</string>
+    <string name="text_color_orange">Orange</string>
+    <string name="text_color_pink">Pink</string>
+    <string name="text_color_purple">Purple</string>
 
     <string name="settings">Settings</string>
     <string name="appearance">Appearance</string>

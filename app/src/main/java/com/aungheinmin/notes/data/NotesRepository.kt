@@ -51,12 +51,13 @@ class NotesRepository(
 
     suspend fun get(id: Long): Note? = notes.get(id)
 
-    suspend fun createNote(folderId: Long, body: String): Long {
+    suspend fun createNote(folderId: Long, body: String, doc: String? = null): Long {
         val now = clock()
-        return notes.insert(Note(folderId = folderId, body = body, createdAt = now, updatedAt = now))
+        return notes.insert(Note(folderId = folderId, body = body, doc = doc, createdAt = now, updatedAt = now))
     }
 
-    suspend fun saveBody(id: Long, body: String) = notes.updateBody(id, body, clock())
+    /** [doc] null makes the note plain again; see [Note.doc]. */
+    suspend fun saveContent(id: Long, body: String, doc: String?) = notes.updateContent(id, body, doc, clock())
     suspend fun discard(id: Long) = notes.discard(id)
     suspend fun setPinned(id: Long, pinned: Boolean) = notes.setPinned(id, pinned)
     suspend fun setColor(ids: List<Long>, color: NoteColor) = notes.setColor(ids, color.ordinal)
@@ -89,25 +90,26 @@ class NoteDraft internal constructor(
     private val _id = MutableStateFlow(noteId)
     val id: StateFlow<Long?> = _id.asStateFlow()
 
-    suspend fun save(body: String) = mutex.withLock { saveLocked(body) }
+    /** [body] and [doc] are always saved together, so the plain text never drifts from the rich content. */
+    suspend fun save(body: String, doc: String?) = mutex.withLock { saveLocked(body, doc) }
 
     /** Saves, and drops the note instead if it was left empty. */
-    suspend fun close(body: String) = mutex.withLock {
+    suspend fun close(body: String, doc: String?) = mutex.withLock {
         val current = _id.value
         if (current != null && body.isBlank()) {
             repository.discard(current)
             _id.value = null
         } else {
-            saveLocked(body)
+            saveLocked(body, doc)
         }
     }
 
-    private suspend fun saveLocked(body: String) {
+    private suspend fun saveLocked(body: String, doc: String?) {
         val current = _id.value
         if (current != null) {
-            repository.saveBody(current, body)
+            repository.saveContent(current, body, doc)
         } else if (body.isNotBlank()) {
-            _id.value = repository.createNote(folderId, body)
+            _id.value = repository.createNote(folderId, body, doc)
         }
     }
 }

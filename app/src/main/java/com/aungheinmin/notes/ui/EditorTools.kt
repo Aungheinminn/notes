@@ -1,0 +1,343 @@
+package com.aungheinmin.notes.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aungheinmin.notes.R
+import com.aungheinmin.notes.data.FormatState
+import com.aungheinmin.notes.data.LineStyle
+import com.aungheinmin.notes.data.ListKind
+import com.aungheinmin.notes.data.Marks
+
+/** The rounded bar of editor tools: Aa, Checklist, Table and Pen. */
+@Composable
+fun EditorToolbar(onFormat: () -> Unit, onChecklist: () -> Unit, modifier: Modifier = Modifier) {
+    val accent = MaterialTheme.colorScheme.primary
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
+            .height(44.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val format = stringResource(R.string.format)
+        ToolbarButton(onClick = onFormat, modifier = Modifier.semantics { contentDescription = format }) {
+            Text(stringResource(R.string.format_short), color = accent, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+        }
+        ToolbarButton(onClick = onChecklist) {
+            Icon(NotesIcons.Checklist, contentDescription = stringResource(R.string.checklist), tint = accent)
+        }
+        // TODO: Tables come in the next PR; the doc format already leaves room for a table block.
+        ToolbarButton(onClick = {}, enabled = false) {
+            Icon(NotesIcons.Table, contentDescription = stringResource(R.string.table), tint = accent.copy(alpha = 0.38f))
+        }
+        // TODO: Drawing comes in the next PR, as a drawing block in the doc.
+        ToolbarButton(onClick = {}, enabled = false) {
+            Icon(NotesIcons.Pen, contentDescription = stringResource(R.string.drawing), tint = accent.copy(alpha = 0.38f))
+        }
+    }
+}
+
+@Composable
+private fun RowScope.ToolbarButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier
+            .weight(1f)
+            .height(36.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+/** Commands from the format panel, applied to the selection or the caret's line. */
+interface FormatActions {
+    fun style(style: LineStyle)
+    fun mark(bit: Int)
+    fun color(color: Int)
+    fun list(kind: ListKind)
+    fun indent(delta: Int)
+    fun quote()
+}
+
+/** Shown in the keyboard's place; [minHeight] keeps it about as tall as the keyboard it replaces. */
+@Composable
+fun FormatPanel(
+    state: FormatState?,
+    actions: FormatActions,
+    onClose: () -> Unit,
+    minHeight: Dp,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier.fillMaxWidth().heightIn(min = minHeight),
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shadowElevation = 8.dp,
+    ) {
+        Column(
+            Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.format),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clickable(role = Role.Button, onClick = onClose),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.close_format),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            StyleRow(state?.style, actions)
+            ColorRow(state?.color, actions)
+            Segments {
+                MarkButton(state, Marks.BOLD, R.string.bold, actions) { Text("B", fontWeight = FontWeight.Bold) }
+                MarkButton(state, Marks.ITALIC, R.string.italic, actions) {
+                    Text("I", fontStyle = FontStyle.Italic, fontFamily = FontFamily.Serif)
+                }
+                MarkButton(state, Marks.UNDERLINE, R.string.underline, actions) {
+                    Text("U", textDecoration = TextDecoration.Underline)
+                }
+                MarkButton(state, Marks.STRIKE, R.string.strikethrough, actions) {
+                    Text("S", textDecoration = TextDecoration.LineThrough)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Segments(Modifier.weight(3f)) {
+                    ListButton(state, ListKind.BULLET, NotesIcons.ListBulleted, R.string.list_bulleted, actions)
+                    ListButton(state, ListKind.DASH, NotesIcons.ListDashed, R.string.list_dashed, actions)
+                    ListButton(state, ListKind.NUMBER, NotesIcons.ListNumbered, R.string.list_numbered, actions)
+                }
+                Segments(Modifier.weight(2f)) {
+                    SegmentButton(on = null, onClick = { actions.indent(-1) }) {
+                        Icon(NotesIcons.Outdent, contentDescription = stringResource(R.string.outdent))
+                    }
+                    SegmentButton(on = null, onClick = { actions.indent(1) }) {
+                        Icon(NotesIcons.Indent, contentDescription = stringResource(R.string.indent))
+                    }
+                }
+                Segments(Modifier.weight(1f)) {
+                    SegmentButton(on = state?.quote == true, onClick = actions::quote) {
+                        Icon(NotesIcons.Quote, contentDescription = stringResource(R.string.block_quote))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val StyleLabels = listOf(
+    LineStyle.TITLE to R.string.style_title,
+    LineStyle.HEADING to R.string.style_heading,
+    LineStyle.SUBHEADING to R.string.style_subheading,
+    LineStyle.BODY to R.string.style_body,
+    LineStyle.MONOSPACED to R.string.style_monospaced,
+)
+
+@Composable
+private fun StyleRow(current: LineStyle?, actions: FormatActions) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for ((style, label) in StyleLabels) {
+            val on = style == current
+            Box(
+                Modifier
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .selectable(selected = on, role = Role.RadioButton) { actions.style(style) }
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                val look = when (style) {
+                    LineStyle.TITLE -> Triple(17.sp, FontWeight.Bold, null)
+                    LineStyle.HEADING -> Triple(15.sp, FontWeight.Bold, null)
+                    LineStyle.SUBHEADING -> Triple(14.sp, FontWeight.Medium, null)
+                    LineStyle.BODY -> Triple(14.sp, FontWeight.Normal, null)
+                    LineStyle.MONOSPACED -> Triple(13.sp, FontWeight.Normal, FontFamily.Monospace)
+                }
+                Text(
+                    stringResource(label),
+                    fontSize = look.first,
+                    fontWeight = look.second,
+                    fontFamily = look.third,
+                    color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+private val ColorLabels = listOf(
+    R.string.text_color_default,
+    R.string.text_color_blue,
+    R.string.text_color_mint,
+    R.string.text_color_orange,
+    R.string.text_color_pink,
+    R.string.text_color_purple,
+)
+
+@Composable
+private fun ColorRow(current: Int?, actions: FormatActions) {
+    val colors = textColors
+    val ring = MaterialTheme.colorScheme.surfaceContainer
+    Row(
+        Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ColorLabels.forEachIndexed { i, label ->
+            val on = current == i
+            val swatch = colors[i]
+            val description = stringResource(label)
+            Box(
+                Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .then(if (on) Modifier.border(2.dp, swatch, CircleShape) else Modifier)
+                    .selectable(selected = on, role = Role.RadioButton) { actions.color(i) }
+                    .semantics { contentDescription = description }
+                    .padding(3.dp)
+                    .clip(CircleShape)
+                    .then(if (on) Modifier.border(2.dp, ring, CircleShape) else Modifier)
+                    .background(if (i == 0) MaterialTheme.colorScheme.surfaceContainerHigh else swatch)
+                    .border(1.dp, Color.Gray.copy(alpha = 0.3f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (i == 0) Text("A", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Segments(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        content = content,
+    )
+}
+
+/** [on] null is a plain button; otherwise it toggles and shows its state. */
+@Composable
+private fun RowScope.SegmentButton(
+    on: Boolean?,
+    onClick: () -> Unit,
+    description: String? = null,
+    content: @Composable () -> Unit,
+) {
+    val lit = on == true
+    val interaction = if (on == null) {
+        Modifier.clickable(role = Role.Button, onClick = onClick)
+    } else {
+        Modifier.toggleable(value = on, role = Role.Checkbox) { onClick() }
+    }
+    Box(
+        Modifier
+            .weight(1f)
+            .height(34.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (lit) MaterialTheme.colorScheme.primary else Color.Transparent)
+            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
+            .then(interaction),
+        contentAlignment = Alignment.Center,
+    ) {
+        val tint = if (lit) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+        CompositionLocalProvider(
+            LocalContentColor provides tint,
+            LocalTextStyle provides MaterialTheme.typography.titleMedium.copy(color = tint),
+        ) { content() }
+    }
+}
+
+@Composable
+private fun RowScope.MarkButton(
+    state: FormatState?,
+    bit: Int,
+    label: Int,
+    actions: FormatActions,
+    content: @Composable () -> Unit,
+) {
+    SegmentButton(
+        on = state != null && state.marks and bit != 0,
+        onClick = { actions.mark(bit) },
+        description = stringResource(label),
+        content = content,
+    )
+}
+
+@Composable
+private fun RowScope.ListButton(state: FormatState?, kind: ListKind, icon: ImageVector, label: Int, actions: FormatActions) {
+    SegmentButton(on = state?.list == kind, onClick = { actions.list(kind) }) {
+        Icon(icon, contentDescription = stringResource(label), modifier = Modifier.size(20.dp))
+    }
+}

@@ -1,0 +1,144 @@
+package com.aungheinmin.notes.data
+
+/**
+ * Checklist items keep their box in the note's plain text, so a shared or searched note still reads as a
+ * checklist.
+ */
+const val UNCHECKED_PREFIX = "☐ "
+const val CHECKED_PREFIX = "☑ "
+
+enum class LineStyle(val key: String) {
+    TITLE("title"),
+    HEADING("heading"),
+    SUBHEADING("subheading"),
+    BODY("body"),
+    MONOSPACED("mono"),
+}
+
+enum class ListKind(val key: String, val marker: String) {
+    BULLET("bullet", "•"),
+    DASH("dash", "–"),
+    NUMBER("number", ""),
+}
+
+/**
+ * Each character carries one packed code: the low four bits are [BOLD], [ITALIC], [UNDERLINE] and [STRIKE], the
+ * bits above them the text color, 0 being the default color. Packing them means splitting, joining and typing
+ * carry a color the same way they carry bold.
+ */
+object Marks {
+    const val BOLD = 1
+    const val ITALIC = 2
+    const val UNDERLINE = 4
+    const val STRIKE = 8
+    const val STYLE_BITS = 0xF
+    const val COLOR_SHIFT = 4
+
+    /** Default, blue, mint, orange, pink and purple. */
+    const val TEXT_COLORS = 6
+
+    fun color(code: Int): Int = code ushr COLOR_SHIFT
+    fun withColor(code: Int, color: Int): Int = (code and STYLE_BITS) or (color shl COLOR_SHIFT)
+}
+
+const val MAX_INDENT = 4
+
+/**
+ * One line of a note. [style] null means the default for its position: Title for the first line, Body after it.
+ * [check] null means the line is not a checklist item; a line is never both a checklist item and in a list.
+ */
+data class RichLine(
+    val text: String = "",
+    val marks: List<Int> = List(text.length) { 0 },
+    val style: LineStyle? = null,
+    val list: ListKind? = null,
+    val check: Boolean? = null,
+    val quote: Boolean = false,
+    val indent: Int = 0,
+) {
+    init {
+        require(marks.size == text.length) { "marks must cover the text" }
+        require('\n' !in text)
+    }
+
+    /** Everything the plain body can't hold. Checklist state isn't here because the body keeps it. */
+    val hasFormatting: Boolean
+        get() = style != null || list != null || quote || indent > 0 || marks.any { it != 0 }
+
+    fun withText(text: String, marks: List<Int>): RichLine = copy(text = text, marks = marks)
+}
+
+data class RichDoc(val lines: List<RichLine>) {
+    init {
+        require(lines.isNotEmpty())
+    }
+
+    /** What the text field edits: every line's text, without list markers or boxes. */
+    val text: String = lines.joinToString("\n") { it.text }
+
+    private val starts: IntArray = IntArray(lines.size).also {
+        var at = 0
+        lines.forEachIndexed { i, line ->
+            it[i] = at
+            at += line.text.length + 1
+        }
+    }
+
+    fun lineStart(line: Int): Int = starts[line]
+    fun lineEnd(line: Int): Int = starts[line] + lines[line].text.length
+
+    /** The line holding [offset] in [text]; an offset on a line break belongs to the line it ends. */
+    fun lineAt(offset: Int): Int {
+        val i = starts.binarySearch(offset)
+        return if (i >= 0) i else -i - 2
+    }
+
+    fun effectiveStyle(line: Int): LineStyle =
+        lines[line].style ?: if (line == 0) LineStyle.TITLE else LineStyle.BODY
+
+    /** The number shown before each numbered item, or 0. Any other line restarts the count. */
+    fun listNumbers(): IntArray {
+        var n = 0
+        return IntArray(lines.size) { i ->
+            if (lines[i].list == ListKind.NUMBER) ++n else { n = 0; 0 }
+        }
+    }
+
+    fun marker(line: Int, numbers: IntArray = listNumbers()): String? = when (val kind = lines[line].list) {
+        null -> null
+        ListKind.NUMBER -> "${numbers[line]}."
+        else -> kind.marker
+    }
+
+    /** The plain text stored in the body column, with boxes and list markers, for search, titles and sharing. */
+    val body: String
+        get() {
+            val numbers = listNumbers()
+            return lines.indices.joinToString("\n") { i ->
+                val line = lines[i]
+                val box = when (line.check) {
+                    true -> CHECKED_PREFIX
+                    false -> UNCHECKED_PREFIX
+                    null -> ""
+                }
+                val marker = marker(i, numbers)?.let { "$it " }.orEmpty()
+                box + marker + line.text
+            }
+        }
+
+    /** Whether anything needs the doc column; a note of plain lines and checklists is stored as body alone. */
+    val isRich: Boolean get() = lines.any { it.hasFormatting }
+
+    companion object {
+        val EMPTY = RichDoc(listOf(RichLine()))
+
+        /** Reads a plain note: boxes at the start of a line become checklist items and the rest stays text. */
+        fun fromBody(body: String): RichDoc = RichDoc(body.split('\n').map(::lineFromPlain))
+
+        internal fun lineFromPlain(text: String): RichLine = when {
+            text.startsWith(UNCHECKED_PREFIX) -> RichLine(text.substring(UNCHECKED_PREFIX.length), check = false)
+            text.startsWith(CHECKED_PREFIX) -> RichLine(text.substring(CHECKED_PREFIX.length), check = true)
+            else -> RichLine(text)
+        }
+    }
+}
