@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,7 +49,7 @@ fun NoteColorGrid(selected: NoteColor, onSelect: (NoteColor) -> Unit, modifier: 
                             contentAlignment = Alignment.Center,
                         ) {
                             if (color == selected) {
-                                Icon(Icons.Filled.Check, contentDescription = null, tint = color.onSwatch, modifier = Modifier.size(22.dp))
+                                Icon(NotesIcons.CheckBold, contentDescription = null, tint = color.onSwatch, modifier = Modifier.size(22.dp))
                             }
                         }
                         Text(

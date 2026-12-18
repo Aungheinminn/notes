@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,8 +25,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -136,7 +132,7 @@ fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 Icon(
-                    Icons.Outlined.Delete,
+                    NotesIcons.Delete,
                     contentDescription = stringResource(R.string.delete),
                     tint = MaterialTheme.colorScheme.onError,
                 )
@@ -219,11 +215,17 @@ fun SearchBottomBar(
                         }
                         if (query.isNotEmpty()) {
                             IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(36.dp)) {
-                                Icon(
-                                    Icons.Filled.Clear,
-                                    contentDescription = stringResource(R.string.clear),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Box(
+                                    Modifier.size(20.dp).background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        NotesIcons.CloseBold,
+                                        contentDescription = stringResource(R.string.clear),
+                                        tint = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        modifier = Modifier.size(12.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -251,7 +253,7 @@ fun SearchBottomBar(
 @Composable
 private fun SearchIcon() {
     Icon(
-        Icons.Filled.Search,
+        NotesIcons.Search,
         contentDescription = null,
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(end = 6.dp).size(24.dp),

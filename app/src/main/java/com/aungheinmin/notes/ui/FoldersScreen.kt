@@ -9,10 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -86,7 +82,7 @@ fun FoldersScreen(
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(
-                            Icons.Outlined.Settings,
+                            NotesIcons.Settings,
                             contentDescription = stringResource(R.string.settings),
                             tint = MaterialTheme.colorScheme.primary,
                         )
@@ -169,7 +165,7 @@ fun FoldersScreen(
                         FolderRow(
                             index = 0,
                             count = 1,
-                            leading = { FolderIcon(Icons.Outlined.Delete) },
+                            leading = { FolderIcon(NotesIcons.Delete) },
                             name = stringResource(R.string.recently_deleted),
                             noteCount = deletedCount,
                             onClick = onOpenRecentlyDeleted,
@@ -247,7 +243,7 @@ private fun FolderRow(
         )
         Text(noteCount.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            NotesIcons.Chevron,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
