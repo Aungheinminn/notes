@@ -69,6 +69,11 @@
         <item quantity="one">Delete %d note forever?</item>
         <item quantity="other">Delete %d notes forever?</item>
     </plurals>
+    <string name="colors">Colors</string>
+    <string name="all_colors">All colors</string>
+    <string name="filter_by_color">Filter by color</string>
+    <string name="no_color_notes">No %1$s notes</string>
+    <string name="no_results_in_color">No results for “%1$s” in %2$s</string>
     <string name="note_color_default">Default</string>
     <string name="note_color_red">Red</string>
     <string name="note_color_orange">Orange</string>

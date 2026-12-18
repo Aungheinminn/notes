@@ -118,7 +118,7 @@ fun GroupedRow(
 }
 
 @Composable
-private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {
+fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {
     val state = rememberSwipeToDismissBoxState()
     val latestOnDelete by rememberUpdatedState(onDelete)
     LaunchedEffect(state.currentValue) {
