@@ -12,6 +12,9 @@ Kotlin, Jetpack Compose (Material 3), Room. All data is stored on the device in 
 - Pin, move and delete from a long-press on a note, or from the editor toolbar.
 - Search within a folder or across all notes.
 - Recently Deleted keeps notes for 30 days.
+- Web addresses in a note become links as you type or paste them. Tap one while not editing to open it.
+- Type a sum such as `3+4=` and the answer shows after the caret; press space to add it. The sum has to start the line or follow a space.
+- Settings has an app-wide option to draw ruled lines under the text in every note.
 
 ## Building
 

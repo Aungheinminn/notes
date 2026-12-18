@@ -79,6 +79,16 @@ fun applyTextInput(old: RichValue, newText: String, selectionStart: Int, selecti
     fun keep(offset: Int) = if (offset <= p) offset else max(p, offset - cut)
     val embeds = old.doc.embedsOutside(p, removedEnd)
 
+    if (removedEnd == p && old.collapsed && old.selectionStart == p) {
+        val i = old.doc.lineAt(p)
+        val line = old.doc.lines[i]
+        val answer = if (line.embed == null) calcCompletion(line.text, p - old.doc.lineStart(i), inserted) else null
+        if (answer != null) {
+            val (doc, at) = replaceText(old.doc, p, p, answer)
+            return RichChange(RichValue(doc, at), EditKind.Other).placing(embeds)
+        }
+    }
+
     if (inserted == "\n") {
         val (doc, at) = replaceText(old.doc, p, removedEnd, "")
         return enter(doc, at).placing(embeds)

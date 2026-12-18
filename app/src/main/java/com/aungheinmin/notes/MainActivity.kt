@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
             val themeMode by settings.themeMode.collectAsStateWithLifecycle()
             val sort by settings.sort.collectAsStateWithLifecycle()
             val groupByDate by settings.groupByDate.collectAsStateWithLifecycle()
+            val lineDividers by settings.lineDividers.collectAsStateWithLifecycle()
             val dark = isDarkTheme(themeMode)
             // enableEdgeToEdge() alone follows the system theme, so the bar icons would vanish when the app's
             // theme is set the other way.
@@ -92,6 +93,7 @@ class MainActivity : ComponentActivity() {
                             draftKey = screen.draftKey,
                             noteId = screen.noteId,
                             folderId = screen.folderId,
+                            lineDividers = lineDividers,
                             onNoteCreated = { id ->
                                 // Recorded in the saved back stack so a restored process reopens this note
                                 // instead of starting another one.

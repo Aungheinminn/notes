@@ -97,6 +97,9 @@
     <string name="sort_title">Title</string>
     <string name="group_by_date">Group notes by date</string>
     <string name="group_by_date_title_hint">Notes sorted by title aren’t grouped by date.</string>
+    <string name="editor_section">Editor</string>
+    <string name="line_dividers">Lines under text</string>
+    <string name="line_dividers_hint">Draws a ruled line under every line in all notes.</string>
     <string name="settings_footer">Notes stay on this phone. There is no account or server.</string>
 
     <string name="restore">Restore</string>

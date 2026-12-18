@@ -256,4 +256,16 @@ class RichEditTest {
         assertEquals("\n", appendLine(RichDoc.EMPTY, checklist = false).body)
         assertEquals("Trip\n", appendLine(RichDoc.fromBody("Trip"), checklist = false).body)
     }
+
+    @Test
+    fun aSpaceAfterASumTypesItsAnswer() {
+        val change = type(plain("Cost 3+4=", 9), "Cost 3+4= ", 10)
+        assertEquals("Cost 3+4=7", change.body)
+        assertEquals(10, change.caret)
+    }
+
+    @Test
+    fun aSpaceAfterASumGluedToTextIsJustASpace() {
+        assertEquals("abd3+4= ", type(plain("abd3+4=", 7), "abd3+4= ", 8).body)
+    }
 }
