@@ -23,4 +23,27 @@ class NoteTextTest {
         assertEquals("a\\_b", likePattern("a_b"))
         assertEquals("c:\\\\x", likePattern("c:\\x"))
     }
+
+    @Test
+    fun cardPreviewJoinsTheLinesAfterTheTitleWithoutChecklistBoxes() {
+        assertEquals("Milk · Eggs · Bread", cardPreview("Groceries\n\n☐ Milk\n☑ Eggs\n  Bread  "))
+        assertNull(cardPreview("Groceries\n \n"))
+        assertNull(cardPreview(""))
+    }
+
+    @Test
+    fun cardPreviewStartsAtTheMatchingLineWhenTheMatchIsFurtherDown() {
+        val body = "Travel plan\nFlights done\nPack bags\nBook the beach day"
+        assertEquals("Book the beach day", cardPreview(body, "BEACH"))
+        assertEquals("Flights done · Pack bags · Book the beach day", cardPreview(body, "travel"))
+        assertEquals("Flights done · Pack bags · Book the beach day", cardPreview(body, "flights"))
+        assertEquals("Flights done · Pack bags · Book the beach day", cardPreview(body, "missing"))
+    }
+
+    @Test
+    fun matchRangesFindsEveryMatchIgnoringCase() {
+        assertEquals(listOf(0..3, 7..10), matchRanges("Book a booking", " book "))
+        assertEquals(emptyList<IntRange>(), matchRanges("Book", "  "))
+        assertEquals(listOf(0..1, 2..3), matchRanges("aaaa", "aa"))
+    }
 }

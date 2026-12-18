@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.TimeUnit
@@ -42,6 +43,11 @@ class NotesRepository(
     fun notes(folderId: Long?, query: String): Flow<List<Note>> = notes.observeNotes(folderId, likePattern(query))
     fun note(id: Long): Flow<Note?> = notes.observe(id)
     fun noteCount(): Flow<Int> = notes.observeCount()
+
+    /** Live notes per color, in palette order, leaving out Default and colors no note uses. */
+    fun colorCounts(): Flow<List<Pair<NoteColor, Int>>> = notes.observeColorCounts().map { rows ->
+        rows.mapNotNull { row -> NoteColor.entries.getOrNull(row.color)?.takeIf { it != NoteColor.DEFAULT }?.let { it to row.count } }
+    }
     fun deleted(): Flow<List<Note>> = notes.observeDeleted()
     fun deletedCount(): Flow<Int> = notes.observeDeletedCount()
 

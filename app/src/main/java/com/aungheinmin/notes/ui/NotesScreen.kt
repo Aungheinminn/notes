@@ -1,21 +1,17 @@
 package com.aungheinmin.notes.ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,24 +35,26 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aungheinmin.notes.R
 import com.aungheinmin.notes.data.Note
+import com.aungheinmin.notes.data.NoteColor
 import com.aungheinmin.notes.data.NoteSort
 import com.aungheinmin.notes.data.SectionLabel
 import com.aungheinmin.notes.data.arrangeNotes
 import com.aungheinmin.notes.data.sortTime
 import com.aungheinmin.notes.data.NotesRepository
-import com.aungheinmin.notes.data.notePreview
-import com.aungheinmin.notes.data.noteTitle
+import com.aungheinmin.notes.data.filterChipColors
+import com.aungheinmin.notes.data.noteColor
+import com.aungheinmin.notes.ui.theme.label
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 
-/** [folderId] null shows every folder's notes. */
+/** [folderId] null shows every folder's notes. [initialColor] starts the list filtered to that color. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotesScreen(
@@ -65,6 +63,7 @@ fun NotesScreen(
     sort: NoteSort,
     groupByDate: Boolean,
     focusSearch: Boolean,
+    initialColor: NoteColor?,
     onBack: () -> Unit,
     onOpenNote: (Note) -> Unit,
     onNewNote: () -> Unit,
@@ -80,12 +79,14 @@ fun NotesScreen(
             searchFocused = true
         }
     }
+    val all by remember(folderId) { repository.notes(folderId, "") }.collectAsStateWithLifecycle(null)
     val notes by remember(folderId, query) { repository.notes(folderId, query) }.collectAsStateWithLifecycle(null)
+    var colorFilter by rememberSaveable { mutableStateOf(initialColor) }
     val folder by remember(folderId) { folderId?.let(repository::folder) ?: flowOf(null) }
         .collectAsStateWithLifecycle(null)
     val folders by remember { repository.folderSummaries() }.collectAsStateWithLifecycle(emptyList())
 
-    var menuFor by remember { mutableStateOf<Long?>(null) }
+    var menuFor by rememberSaveable { mutableStateOf<Long?>(null) }
     var moving by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val title = if (folderId == null) stringResource(R.string.all_notes) else folder?.name.orEmpty()
@@ -125,13 +126,18 @@ fun NotesScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
-            val list = notes ?: return@LazyColumn
+            item(key = "chips") {
+                ColorFilterChips(filterChipColors(all.orEmpty(), colorFilter), colorFilter) { colorFilter = it }
+            }
+            val matched = notes ?: return@LazyColumn
+            val list = colorFilter?.let { color -> matched.filter { it.noteColor == color } } ?: matched
             if (list.isEmpty()) {
                 item(key = "empty") {
-                    Box(Modifier.fillMaxWidth().padding(top = 64.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().padding(top = 64.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.Center) {
                         Text(
-                            stringResource(if (query.isBlank()) R.string.no_notes else R.string.no_results),
+                            emptyMessage(query.trim(), colorFilter),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }
@@ -143,29 +149,30 @@ fun NotesScreen(
             val showHeaders = sections.singleOrNull()?.label != SectionLabel.Notes
             sections.forEach { section ->
                 if (showHeaders) item(key = "header-${section.label}") { SectionHeader(sectionTitle(section.label)) }
-                itemsIndexed(section.notes, key = { _, note -> note.id }) { i, note ->
-                    Box {
-                        NoteRow(
-                            note = note,
-                            date = note.sortTime(sort),
-                            index = i,
-                            count = section.notes.size,
-                            onClick = { onOpenNote(note) },
-                            onLongClick = { menuFor = note.id },
-                            onSwipeDelete = { repository.scope.launch { repository.delete(listOf(note.id)) } },
-                        )
-                        NoteMenu(
-                            expanded = menuFor == note.id,
-                            pinned = note.pinned,
-                            onDismiss = { menuFor = null },
-                            onTogglePin = { repository.scope.launch { repository.setPinned(note.id, !note.pinned) } },
-                            onMove = { moving = note.id },
-                            onDelete = { repository.scope.launch { repository.delete(listOf(note.id)) } },
-                        )
-                    }
+                items(section.notes, key = { it.id }) { note ->
+                    NoteCard(
+                        note = note,
+                        date = note.sortTime(sort),
+                        query = query,
+                        onClick = { onOpenNote(note) },
+                        onLongClick = { menuFor = note.id },
+                        onSwipeDelete = { repository.scope.launch { repository.delete(listOf(note.id)) } },
+                    )
                 }
             }
         }
+    }
+
+    // Looked up in the unfiltered list so the sheet stays open when a new color takes the note out of the filter.
+    all?.find { it.id == menuFor }?.let { note ->
+        NoteActionsSheet(
+            note = note,
+            onDismiss = { menuFor = null },
+            onSetColor = { color -> repository.scope.launch { repository.setColor(listOf(note.id), color) } },
+            onTogglePin = { repository.scope.launch { repository.setPinned(note.id, !note.pinned) } },
+            onMove = { moving = note.id },
+            onDelete = { repository.scope.launch { repository.delete(listOf(note.id)) } },
+        )
     }
 
     moving?.let { noteId ->
@@ -197,61 +204,8 @@ fun NotesScreen(
 }
 
 @Composable
-private fun NoteRow(
-    note: Note,
-    date: Long,
-    index: Int,
-    count: Int,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    onSwipeDelete: () -> Unit,
-) {
-    GroupedRow(index = index, count = count, onClick = onClick, onLongClick = onLongClick, onSwipeDelete = onSwipeDelete) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                noteTitle(note.body) ?: stringResource(R.string.new_note),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(formatNoteDate(date), style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    notePreview(note.body) ?: stringResource(R.string.no_additional_text),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun NoteMenu(
-    expanded: Boolean,
-    pinned: Boolean,
-    onDismiss: () -> Unit,
-    onTogglePin: () -> Unit,
-    onMove: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        DropdownMenuItem(
-            text = { Text(stringResource(if (pinned) R.string.unpin else R.string.pin)) },
-            leadingIcon = { Icon(NotesIcons.PushPin, contentDescription = null) },
-            onClick = { onDismiss(); onTogglePin() },
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.move)) },
-            leadingIcon = { Icon(NotesIcons.Folder, contentDescription = null) },
-            onClick = { onDismiss(); onMove() },
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
-            onClick = { onDismiss(); onDelete() },
-        )
-    }
+private fun emptyMessage(query: String, color: NoteColor?): String = when {
+    color == null -> stringResource(if (query.isEmpty()) R.string.no_notes else R.string.no_results)
+    query.isEmpty() -> stringResource(R.string.no_color_notes, stringResource(color.label))
+    else -> stringResource(R.string.no_results_in_color, query, stringResource(color.label))
 }
