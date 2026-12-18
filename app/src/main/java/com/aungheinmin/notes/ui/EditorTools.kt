@@ -53,7 +53,13 @@ import com.aungheinmin.notes.data.Marks
 
 /** The rounded bar of editor tools: Aa, Checklist, Table and Pen. */
 @Composable
-fun EditorToolbar(onFormat: () -> Unit, onChecklist: () -> Unit, modifier: Modifier = Modifier) {
+fun EditorToolbar(
+    onFormat: () -> Unit,
+    onChecklist: () -> Unit,
+    onTable: () -> Unit,
+    onDrawing: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val accent = MaterialTheme.colorScheme.primary
     Row(
         modifier
@@ -72,13 +78,11 @@ fun EditorToolbar(onFormat: () -> Unit, onChecklist: () -> Unit, modifier: Modif
         ToolbarButton(onClick = onChecklist) {
             Icon(NotesIcons.Checklist, contentDescription = stringResource(R.string.checklist), tint = accent)
         }
-        // TODO: Tables come in the next PR; the doc format already leaves room for a table block.
-        ToolbarButton(onClick = {}, enabled = false) {
-            Icon(NotesIcons.Table, contentDescription = stringResource(R.string.table), tint = accent.copy(alpha = 0.38f))
+        ToolbarButton(onClick = onTable) {
+            Icon(NotesIcons.Table, contentDescription = stringResource(R.string.table), tint = accent)
         }
-        // TODO: Drawing comes in the next PR, as a drawing block in the doc.
-        ToolbarButton(onClick = {}, enabled = false) {
-            Icon(NotesIcons.Pen, contentDescription = stringResource(R.string.drawing), tint = accent.copy(alpha = 0.38f))
+        ToolbarButton(onClick = onDrawing) {
+            Icon(NotesIcons.Pen, contentDescription = stringResource(R.string.drawing), tint = accent)
         }
     }
 }
@@ -87,7 +91,6 @@ fun EditorToolbar(onFormat: () -> Unit, onChecklist: () -> Unit, modifier: Modif
 private fun RowScope.ToolbarButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     Box(
@@ -95,7 +98,7 @@ private fun RowScope.ToolbarButton(
             .weight(1f)
             .height(36.dp)
             .clip(RoundedCornerShape(18.dp))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
 }

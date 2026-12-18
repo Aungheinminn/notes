@@ -46,6 +46,7 @@ const val MAX_INDENT = 4
 /**
  * One line of a note. [style] null means the default for its position: Title for the first line, Body after it.
  * [check] null means the line is not a checklist item; a line is never both a checklist item and in a list.
+ * A line with an [embed] holds a table or drawing; its text is just [EMBED_CHAR] and it has no other formatting.
  */
 data class RichLine(
     val text: String = "",
@@ -55,6 +56,7 @@ data class RichLine(
     val check: Boolean? = null,
     val quote: Boolean = false,
     val indent: Int = 0,
+    val embed: Embed? = null,
 ) {
     init {
         require(marks.size == text.length) { "marks must cover the text" }
@@ -63,9 +65,13 @@ data class RichLine(
 
     /** Everything the plain body can't hold. Checklist state isn't here because the body keeps it. */
     val hasFormatting: Boolean
-        get() = style != null || list != null || quote || indent > 0 || marks.any { it != 0 }
+        get() = embed != null || style != null || list != null || quote || indent > 0 || marks.any { it != 0 }
 
     fun withText(text: String, marks: List<Int>): RichLine = copy(text = text, marks = marks)
+
+    companion object {
+        fun of(embed: Embed): RichLine = RichLine(EMBED_CHAR.toString(), embed = embed)
+    }
 }
 
 data class RichDoc(val lines: List<RichLine>) {
@@ -110,21 +116,35 @@ data class RichDoc(val lines: List<RichLine>) {
         else -> kind.marker
     }
 
-    /** The plain text stored in the body column, with boxes and list markers, for search, titles and sharing. */
-    val body: String
-        get() {
-            val numbers = listNumbers()
-            return lines.indices.joinToString("\n") { i ->
-                val line = lines[i]
-                val box = when (line.check) {
-                    true -> CHECKED_PREFIX
-                    false -> UNCHECKED_PREFIX
-                    null -> ""
+    /**
+     * The plain text stored in the body column, with boxes and list markers, for search, titles and sharing. A table
+     * gives a line per row with its cells, and a drawing a line of [drawingLabel].
+     */
+    fun plainText(drawingLabel: String): String {
+        val numbers = listNumbers()
+        return lines.indices.flatMap { i ->
+            val line = lines[i]
+            when (val embed = line.embed) {
+                is TableBlock -> embed.plainLines
+                is DrawingBlock -> if (embed.strokes.isEmpty()) emptyList() else listOf(drawingLabel)
+                null -> {
+                    val box = when (line.check) {
+                        true -> CHECKED_PREFIX
+                        false -> UNCHECKED_PREFIX
+                        null -> ""
+                    }
+                    val marker = marker(i, numbers)?.let { "$it " }.orEmpty()
+                    listOf(box + marker + line.text)
                 }
-                val marker = marker(i, numbers)?.let { "$it " }.orEmpty()
-                box + marker + line.text
             }
-        }
+        }.joinToString("\n")
+    }
+
+    /** [plainText] with the English label, for tests and code without resources. */
+    val body: String get() = plainText(DEFAULT_DRAWING_LABEL)
+
+    /** The lines holding a table or drawing, in order; an embed's position in this list is its ordinal. */
+    val embedLines: List<Int> get() = lines.indices.filter { lines[it].embed != null }
 
     /** Whether anything needs the doc column; a note of plain lines and checklists is stored as body alone. */
     val isRich: Boolean get() = lines.any { it.hasFormatting }
@@ -133,7 +153,8 @@ data class RichDoc(val lines: List<RichLine>) {
         val EMPTY = RichDoc(listOf(RichLine()))
 
         /** Reads a plain note: boxes at the start of a line become checklist items and the rest stays text. */
-        fun fromBody(body: String): RichDoc = RichDoc(body.split('\n').map(::lineFromPlain))
+        fun fromBody(body: String): RichDoc =
+            RichDoc(body.replace(EMBED_CHAR.toString(), "").split('\n').map(::lineFromPlain))
 
         internal fun lineFromPlain(text: String): RichLine = when {
             text.startsWith(UNCHECKED_PREFIX) -> RichLine(text.substring(UNCHECKED_PREFIX.length), check = false)

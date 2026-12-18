@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -60,6 +61,8 @@ fun lineLook(style: LineStyle): LineLook = when (style) {
 }
 
 private val IndentStep = 20.dp
+private val EmbedFallbackHeight = 120.dp
+private val EmbedLineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Top, LineHeightStyle.Trim.None)
 private val CheckboxSize = 18.dp
 
 /** Where a line's quote bar, box or list marker and text start, from the left of the text. */
@@ -88,12 +91,14 @@ data class RichColors(
 /**
  * Shows the doc's styles over the plain text the field edits. Offsets map one to one; the only addition is a
  * zero-width space at the end so an empty last line can still carry its paragraph style, which places the caret
- * after its box or marker.
+ * after its box or marker. A table or drawing line is an invisible character on a line [embedHeights] pixels tall
+ * (by embed ordinal), leaving room for the block the editor lays over it.
  */
 class RichTransformation(
     private val doc: RichDoc,
     private val colors: RichColors,
     private val density: Density,
+    private val embedHeights: List<Int> = emptyList(),
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         if (text.text != doc.text) return TransformedText(text, OffsetMapping.Identity)
@@ -101,9 +106,16 @@ class RichTransformation(
         val styled = buildAnnotatedString {
             append(text.text)
             append('​')
+            var embeds = 0
             doc.lines.forEachIndexed { i, line ->
                 val start = doc.lineStart(i)
                 val end = doc.lineEnd(i)
+                if (line.embed != null) {
+                    val height = with(density) { (embedHeights.getOrNull(embeds++) ?: EmbedFallbackHeight.roundToPx()).toSp() }
+                    addStyle(ParagraphStyle(lineHeight = height, lineHeightStyle = EmbedLineHeightStyle), start, end + 1)
+                    addStyle(SpanStyle(color = Color.Transparent, fontSize = 16.sp), start, end + 1)
+                    return@forEachIndexed
+                }
                 val look = lineLook(doc.effectiveStyle(i))
                 val indent = with(density) { geometry(line).textX.toSp() }
                 addStyle(ParagraphStyle(lineHeight = look.lineHeight, textIndent = TextIndent(indent, indent)), start, end + 1)
@@ -148,7 +160,8 @@ class RichTransformation(
     }
 
     override fun equals(other: Any?): Boolean =
-        other is RichTransformation && other.doc == doc && other.colors == colors && other.density == density
+        other is RichTransformation && other.doc == doc && other.colors == colors && other.density == density &&
+            other.embedHeights == embedHeights
 
     override fun hashCode(): Int = doc.hashCode()
 }

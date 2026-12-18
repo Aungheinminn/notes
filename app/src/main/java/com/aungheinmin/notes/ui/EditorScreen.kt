@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -45,6 +46,10 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -53,7 +58,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -74,6 +81,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -87,18 +95,24 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aungheinmin.notes.R
+import com.aungheinmin.notes.data.DrawingBlock
 import com.aungheinmin.notes.data.EditHistory
 import com.aungheinmin.notes.data.EditKind
+import com.aungheinmin.notes.data.Embed
+import com.aungheinmin.notes.data.InkColor
 import com.aungheinmin.notes.data.LineStyle
 import com.aungheinmin.notes.data.ListKind
 import com.aungheinmin.notes.data.NoteColor
 import com.aungheinmin.notes.data.NotesRepository
 import com.aungheinmin.notes.data.RichChange
 import com.aungheinmin.notes.data.RichDoc
+import com.aungheinmin.notes.data.RichLine
 import com.aungheinmin.notes.data.RichValue
+import com.aungheinmin.notes.data.TableBlock
 import com.aungheinmin.notes.data.appendLine
 import com.aungheinmin.notes.data.applyLineStyle
 import com.aungheinmin.notes.data.applyTextColor
@@ -106,10 +120,15 @@ import com.aungheinmin.notes.data.applyTextInput
 import com.aungheinmin.notes.data.changeIndent
 import com.aungheinmin.notes.data.docJsonOrNull
 import com.aungheinmin.notes.data.formatState
+import com.aungheinmin.notes.data.insertEmbed
+import com.aungheinmin.notes.data.lineAfterEmbed
 import com.aungheinmin.notes.data.loadRichDoc
 import com.aungheinmin.notes.data.noteColor
 import com.aungheinmin.notes.data.noteTitle
 import com.aungheinmin.notes.data.parseRichDoc
+import com.aungheinmin.notes.data.quantize
+import com.aungheinmin.notes.data.removeEmbed
+import com.aungheinmin.notes.data.replaceEmbed
 import com.aungheinmin.notes.data.toJson
 import com.aungheinmin.notes.data.toggleCheck
 import com.aungheinmin.notes.data.toggleChecklist
@@ -126,11 +145,14 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.roundToInt
 
 private const val SAVE_DELAY_MS = 400L
 private const val FLASH_MS = 1_100
 private val TextPaddingH = 20.dp
 private val TextPaddingV = 4.dp
+private val BlockMargin = 8.dp
+private val DrawingHeight = 220.dp
 
 private val RichValueSaver = listSaver<RichValue, Any>(
     save = { listOf(it.doc.toJson(), it.selectionStart, it.selectionEnd) },
@@ -172,6 +194,7 @@ fun EditorScreen(
     var historyVersion by remember { mutableIntStateOf(0) }
     val (canUndo, canRedo) = remember(history, historyVersion) { history.canUndo to history.canRedo }
 
+    val drawingLabel = stringResource(R.string.drawing)
     val lastSaved = remember { arrayOfNulls<RichDoc>(1) }
     LaunchedEffect(value.doc, loaded) {
         if (!loaded) return@LaunchedEffect
@@ -179,7 +202,7 @@ fun EditorScreen(
         if (doc == lastSaved[0]) return@LaunchedEffect
         delay(SAVE_DELAY_MS)
         lastSaved[0] = doc
-        val body = doc.body
+        val body = doc.plainText(drawingLabel)
         val json = doc.docJsonOrNull()
         // Launched outside this effect so typing again can't cancel an insert halfway and insert the note twice.
         repository.scope.launch { draft.save(body, json) }
@@ -191,7 +214,7 @@ fun EditorScreen(
         onDispose {
             if (latestLoaded) {
                 val doc = latestDoc
-                repository.scope.launch { draft.save(doc.body, doc.docJsonOrNull()) }
+                repository.scope.launch { draft.save(doc.plainText(drawingLabel), doc.docJsonOrNull()) }
             }
         }
     }
@@ -200,7 +223,7 @@ fun EditorScreen(
         if (loaded) {
             val doc = value.doc
             repository.scope.launch {
-                draft.close(doc.body, doc.docJsonOrNull())
+                draft.close(doc.plainText(drawingLabel), doc.docJsonOrNull())
                 repository.releaseDraft(draftKey)
             }
         } else {
@@ -218,7 +241,18 @@ fun EditorScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     var focused by remember { mutableStateOf(false) }
     var panelOpen by rememberSaveable { mutableStateOf(false) }
-    val editing = focused || panelOpen
+    // Tables and drawings are known by their ordinal among the doc's embeds, which typing elsewhere doesn't change.
+    val embedLines = remember(value.doc) { value.doc.embedLines }
+    fun embedAt(ordinal: Int): Embed? = value.doc.embedLines.getOrNull(ordinal)?.let { value.doc.lines[it].embed }
+    var activeCell by remember { mutableStateOf<CellRef?>(null) }
+    var cellFocusRequest by remember { mutableStateOf<CellRef?>(null) }
+    var openDrawing by remember { mutableStateOf<Int?>(null) }
+    var drawTool by rememberSaveable { mutableStateOf(DrawTool.PEN) }
+    var drawColor by rememberSaveable { mutableStateOf(InkColor.INK) }
+    val inTable = activeCell?.let { embedAt(it.embed) is TableBlock } == true
+    val drawingOpen = openDrawing?.let { embedAt(it) is DrawingBlock } == true
+    val editing = focused || panelOpen || inTable || drawingOpen
+    val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
         if (noteId == null) {
             withFrameNanos {}
@@ -286,6 +320,19 @@ fun EditorScreen(
         }
     }
 
+    fun revealLine(line: Int) {
+        scope.launch {
+            // The block is measured a frame after it is laid out, and its line is resized in the frame after that.
+            repeat(4) { withFrameNanos {} }
+            val l = layout ?: return@launch
+            val doc = value.doc
+            if (line > doc.lines.lastIndex || l.layoutInput.text.length != doc.text.length + 1) return@launch
+            val i = l.getLineForOffset(doc.lineStart(line))
+            val margin = with(density) { 24.dp.toPx() }
+            bringIntoView.bringIntoView(Rect(0f, l.getLineTop(i) - margin, 1f, l.getLineBottom(i) + margin))
+        }
+    }
+
     fun undo() {
         history.undo()?.let {
             historyVersion++
@@ -315,7 +362,138 @@ fun EditorScreen(
         revealCaret()
     }
 
+    /** Where Table and Pen insert: the caret's line, the block being worked in, or null for the end of the note. */
+    fun insertionLine(): Int? {
+        val lines = value.doc.embedLines
+        activeCell?.let { cell -> lines.getOrNull(cell.embed)?.let { return it } }
+        openDrawing?.let { d -> lines.getOrNull(d)?.let { return it } }
+        return if (focused || panelOpen) value.doc.lineAt(value.selectionStart) else null
+    }
+
+    fun updateEmbed(ordinal: Int, kind: EditKind, transform: (Embed) -> Embed?) {
+        val line = value.doc.embedLines.getOrNull(ordinal) ?: return
+        val next = transform(value.doc.lines[line].embed ?: return) ?: return
+        commit(replaceEmbed(value, line, next, kind))
+    }
+
+    fun updateTable(ordinal: Int, kind: EditKind, transform: (TableBlock) -> TableBlock) =
+        updateEmbed(ordinal, kind) { (it as? TableBlock)?.let(transform) }
+
+    fun updateDrawing(ordinal: Int, transform: (DrawingBlock) -> DrawingBlock) =
+        updateEmbed(ordinal, EditKind.Other) { (it as? DrawingBlock)?.let(transform) }
+
+    /** Closes the drawing tools; Done also takes away a drawing left empty. */
+    fun finishDrawing(removeEmpty: Boolean) {
+        val ordinal = openDrawing ?: return
+        openDrawing = null
+        if (!removeEmpty) return
+        val line = value.doc.embedLines.getOrNull(ordinal) ?: return
+        val drawing = value.doc.lines[line].embed as? DrawingBlock ?: return
+        if (drawing.strokes.isEmpty()) commit(removeEmbed(value, line))
+    }
+
+    fun deleteEmbed(ordinal: Int, message: String) {
+        val line = value.doc.embedLines.getOrNull(ordinal) ?: return
+        val embed = value.doc.lines[line].embed ?: return
+        if (openDrawing == ordinal) openDrawing = null
+        commit(removeEmbed(value, line))
+        val deleted = value.doc
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(message, actionLabel = context.getString(R.string.undo), duration = SnackbarDuration.Short)
+            if (result != SnackbarResult.ActionPerformed) return@launch
+            if (value.doc == deleted) {
+                undo()
+            } else {
+                val lines = value.doc.lines.toMutableList()
+                lines.add(line.coerceAtMost(lines.size), RichLine.of(embed))
+                commit(RichChange(value.copy(doc = RichDoc(lines)), EditKind.Other))
+            }
+        }
+    }
+
+    fun insertTable() {
+        val change = insertEmbed(value.doc, TableBlock.empty(), insertionLine())
+        panelOpen = false
+        commit(change)
+        val ordinal = value.doc.embedLines.indexOf(change.lines?.first ?: return)
+        cellFocusRequest = CellRef(ordinal, 0, 0)
+    }
+
+    fun insertDrawing() {
+        val width = layout?.size?.width?.takeIf { it > 0 }
+        val aspect = width?.let { quantize(with(density) { DrawingHeight.toPx() } / it).coerceIn(0.2f, 2f) }
+            ?: DrawingBlock.DEFAULT_ASPECT
+        val change = insertEmbed(value.doc, DrawingBlock(aspect = aspect), insertionLine())
+        panelOpen = false
+        commit(change)
+        focusManager.clearFocus()
+        keyboard?.hide()
+        val line = change.lines?.first ?: return
+        openDrawing = value.doc.embedLines.indexOf(line)
+        revealLine(line)
+    }
+
+    fun openDrawingAt(ordinal: Int) {
+        if (openDrawing == ordinal) return
+        finishDrawing(removeEmpty = false)
+        panelOpen = false
+        focusManager.clearFocus()
+        keyboard?.hide()
+        openDrawing = ordinal
+    }
+
+    /** Moves the caret to the text line after a table, as Enter does from its last row. */
+    fun leaveTable(ordinal: Int, showKeyboard: Boolean) {
+        val line = value.doc.embedLines.getOrNull(ordinal) ?: return
+        commit(lineAfterEmbed(value, line))
+        focus.requestFocus()
+        if (showKeyboard) keyboard?.show()
+        revealCaret()
+    }
+
+    fun focusCell(ordinal: Int, row: Int, column: Int) {
+        cellFocusRequest = CellRef(ordinal, row, column)
+    }
+
+    fun tableTab(ordinal: Int, row: Int, column: Int, back: Boolean) {
+        val table = embedAt(ordinal) as? TableBlock ?: return
+        val cols = table.columnCount
+        val k = row * cols + column + if (back) -1 else 1
+        when {
+            k < 0 -> Unit
+            k >= table.rowCount * cols -> {
+                updateTable(ordinal, EditKind.Other) { it.insertRow(row) }
+                focusCell(ordinal, row + 1, 0)
+            }
+            else -> focusCell(ordinal, k / cols, k % cols)
+        }
+    }
+
+    fun tableDown(ordinal: Int, row: Int, column: Int) {
+        val table = embedAt(ordinal) as? TableBlock ?: return
+        if (row + 1 < table.rowCount) focusCell(ordinal, row + 1, column) else leaveTable(ordinal, showKeyboard = true)
+    }
+
+    fun addRow(ordinal: Int) {
+        val table = embedAt(ordinal) as? TableBlock ?: return
+        val cell = activeCell?.takeIf { it.embed == ordinal }
+        val row = cell?.row ?: (table.rowCount - 1)
+        updateTable(ordinal, EditKind.Other) { it.insertRow(row) }
+        focusCell(ordinal, row + 1, cell?.column ?: 0)
+    }
+
+    fun addColumn(ordinal: Int) {
+        val table = embedAt(ordinal) as? TableBlock ?: return
+        val cell = activeCell?.takeIf { it.embed == ordinal }
+        val column = cell?.column ?: (table.columnCount - 1)
+        updateTable(ordinal, EditKind.Other) { it.insertColumn(column) }
+        focusCell(ordinal, cell?.row ?: 0, column + 1)
+    }
+
     val onFormat: () -> Unit = {
+        val cell = activeCell
+        if (cell != null && inTable) leaveTable(cell.embed, showKeyboard = false)
         if (editing) {
             panelOpen = true
             keyboard?.hide()
@@ -324,8 +502,11 @@ fun EditorScreen(
         }
     }
     val onChecklist: () -> Unit = {
+        val cell = activeCell
+        if (cell != null && inTable) leaveTable(cell.embed, showKeyboard = true)
         if (editing) commit(toggleChecklist(value)) else startAtEnd(checklist = true, openPanel = false)
     }
+    BackHandler(enabled = drawingOpen) { finishDrawing(removeEmpty = true) }
     val closePanel: () -> Unit = {
         panelOpen = false
         if (focused) keyboard?.show() else focus.requestFocus()
@@ -352,7 +533,13 @@ fun EditorScreen(
         accent = primary,
         onAccent = MaterialTheme.colorScheme.onPrimary,
     )
-    val transformation = remember(value.doc, richColors, density) { RichTransformation(value.doc, richColors, density) }
+    val embedHeights = remember { mutableStateMapOf<Int, Int>() }
+    val embedTops = remember { HashMap<Int, Int>() }
+    val fallbackHeight = with(density) { 120.dp.roundToPx() }
+    val heights = embedLines.indices.map { embedHeights[it] ?: fallbackHeight }
+    val transformation = remember(value.doc, richColors, density, heights) {
+        RichTransformation(value.doc, richColors, density, heights)
+    }
     val measurer = rememberTextMeasurer()
 
     val noteColor = note?.noteColor ?: NoteColor.DEFAULT
@@ -410,7 +597,7 @@ fun EditorScreen(
                     }
                     if (!editing) {
                         if (value.doc.text.isNotBlank()) {
-                            IconButton(onClick = { shareNote(context, value.doc.body) }) {
+                            IconButton(onClick = { shareNote(context, value.doc.plainText(drawingLabel)) }) {
                                 Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.share), tint = primary)
                             }
                         }
@@ -418,7 +605,7 @@ fun EditorScreen(
                             IconButton(onClick = {
                                 val doc = value.doc
                                 repository.scope.launch {
-                                    draft.save(doc.body, doc.docJsonOrNull())
+                                    draft.save(doc.plainText(drawingLabel), doc.docJsonOrNull())
                                     draft.id.value?.let { repository.delete(listOf(it)) }
                                     repository.releaseDraft(draftKey)
                                 }
@@ -430,6 +617,7 @@ fun EditorScreen(
                     } else {
                         TextButton(onClick = {
                             panelOpen = false
+                            finishDrawing(removeEmpty = true)
                             focusManager.clearFocus()
                         }) { Text(stringResource(R.string.done)) }
                     }
@@ -437,6 +625,7 @@ fun EditorScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = background),
             )
         },
+        snackbarHost = { SnackbarHost(snackbar) },
         containerColor = background,
     ) { padding ->
         Column(
@@ -459,7 +648,7 @@ fun EditorScreen(
                             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                         )
                     }
-                    if (loaded) {
+                    if (loaded) Box(Modifier.fillMaxWidth()) {
                         BasicTextField(
                             value = field,
                             onValueChange = { new ->
@@ -509,8 +698,77 @@ fun EditorScreen(
                                     onText = { onTextTap() },
                                 )
                                 .focusRequester(focus)
-                                .onFocusChanged { focused = it.isFocused },
+                                .onFocusChanged {
+                                    focused = it.isFocused
+                                    if (it.isFocused) finishDrawing(removeEmpty = false)
+                                },
                         )
+                        val laidOut = layout?.takeIf { it.layoutInput.text.length == value.doc.text.length + 1 }
+                        embedLines.forEachIndexed { ordinal, line ->
+                            val top = laidOut?.let { it.getLineTop(it.getLineForOffset(value.doc.lineStart(line))).roundToInt() }
+                                ?: embedTops[ordinal]
+                                ?: return@forEachIndexed
+                            embedTops[ordinal] = top
+                            key(ordinal) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .offset { IntOffset(0, TextPaddingV.roundToPx() + top) }
+                                        .padding(horizontal = TextPaddingH)
+                                        .onSizeChanged { embedHeights[ordinal] = it.height }
+                                        // Taking the touch here keeps taps around the block out of the text beneath.
+                                        .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false) } }
+                                        .padding(vertical = BlockMargin),
+                                ) {
+                                    when (val embed = value.doc.lines[line].embed) {
+                                        is TableBlock -> TableBlockView(
+                                            table = embed,
+                                            active = activeCell?.embed == ordinal,
+                                            focusRequest = cellFocusRequest?.takeIf { it.embed == ordinal }?.let { it.row to it.column },
+                                            onFocusRequestHandled = { cellFocusRequest = null },
+                                            onCellFocus = { row, column, hasFocus ->
+                                                val cell = CellRef(ordinal, row, column)
+                                                if (hasFocus) {
+                                                    activeCell = cell
+                                                    panelOpen = false
+                                                    finishDrawing(removeEmpty = false)
+                                                } else if (activeCell == cell) {
+                                                    activeCell = null
+                                                }
+                                            },
+                                            onCellText = { row, column, text ->
+                                                updateTable(ordinal, EditKind.Typing) { it.withCell(row, column, text) }
+                                            },
+                                            onTab = { row, column, back -> tableTab(ordinal, row, column, back) },
+                                            onDown = { row, column -> tableDown(ordinal, row, column) },
+                                            onAddRow = { addRow(ordinal) },
+                                            onAddColumn = { addColumn(ordinal) },
+                                            onDelete = { deleteEmbed(ordinal, context.getString(R.string.table_deleted)) },
+                                        )
+                                        is DrawingBlock -> DrawingBlockView(
+                                            drawing = embed,
+                                            open = openDrawing == ordinal,
+                                            tool = drawTool,
+                                            color = drawColor,
+                                            onOpen = { openDrawingAt(ordinal) },
+                                            onStroke = { stroke -> updateDrawing(ordinal) { it.copy(strokes = it.strokes + stroke) } },
+                                            onErase = { gone ->
+                                                updateDrawing(ordinal) { d -> d.copy(strokes = d.strokes.filterIndexed { i, _ -> i !in gone }) }
+                                            },
+                                            onTool = { drawTool = it },
+                                            onColor = {
+                                                drawColor = it
+                                                if (drawTool == DrawTool.ERASER) drawTool = DrawTool.PEN
+                                            },
+                                            onUndoStroke = { updateDrawing(ordinal) { it.copy(strokes = it.strokes.dropLast(1)) } },
+                                            onDelete = { deleteEmbed(ordinal, context.getString(R.string.drawing_deleted)) },
+                                            onDone = { finishDrawing(removeEmpty = true) },
+                                        )
+                                        null -> Unit
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -521,8 +779,8 @@ fun EditorScreen(
                     onClose = closePanel,
                     minHeight = if (keyboardHeight > 0) with(density) { keyboardHeight.toDp() } else 280.dp,
                 )
-            } else if (loaded) {
-                EditorToolbar(onFormat = onFormat, onChecklist = onChecklist)
+            } else if (loaded && !drawingOpen) {
+                EditorToolbar(onFormat = onFormat, onChecklist = onChecklist, onTable = ::insertTable, onDrawing = ::insertDrawing)
             }
         }
     }

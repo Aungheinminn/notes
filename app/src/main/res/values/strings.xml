@@ -41,6 +41,23 @@
     <string name="redo">Redo</string>
     <string name="table">Table</string>
     <string name="drawing">Drawing</string>
+    <string name="add_row">Row</string>
+    <string name="add_row_description">Add row</string>
+    <string name="add_column">Column</string>
+    <string name="add_column_description">Add column</string>
+    <string name="delete_table">Delete table</string>
+    <string name="table_deleted">Table deleted</string>
+    <string name="table_cell">Row %1$d, column %2$d</string>
+    <string name="pen">Pen</string>
+    <string name="marker">Marker</string>
+    <string name="eraser">Eraser</string>
+    <string name="ink_accent">Blue</string>
+    <string name="ink_ink">Black or white</string>
+    <string name="ink_red">Red</string>
+    <string name="ink_green">Green</string>
+    <string name="undo_stroke">Undo stroke</string>
+    <string name="delete_drawing">Delete drawing</string>
+    <string name="drawing_deleted">Drawing deleted</string>
     <string name="note_color">Note Color</string>
     <string name="note_color_named">Note color: %1$s</string>
 
