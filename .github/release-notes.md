@@ -1,8 +1,8 @@
 ## What's new
 
-**Sign in with Google:** Settings has a new Account section at the top. Signing in is optional. Signed out, Notes works exactly as before and never asks you to sign in. Signed in, it shows your name and email, and Sign out asks first and keeps every note on the phone. If sign-in fails, for example when you're offline, you can retry. Signing in doesn't upload any notes yet. Backup and sync come in a later update.
+**Burmese:** Notes is now available in Burmese (မြန်မာ). It follows your phone's language, or you can pick System default, English or မြန်မာ in the new Language section in Settings.
 
-**More room between lines:** text in notes has more space between lines at the same size, and sits centred between the ruled lines when "Lines under text" is on. The empty page below a note is ruled at the same spacing.
+**Burmese text shows correctly on every phone:** Notes now bundles the Noto Sans Myanmar font, so Burmese in your notes and in the app no longer comes out broken on phones whose built-in Myanmar font is a non-standard one.
 
 ## Install
 

@@ -1,5 +1,7 @@
 package com.aungheinmin.notes
 
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
@@ -8,14 +10,17 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aungheinmin.notes.data.AppLanguage
 import com.aungheinmin.notes.data.DEFAULT_FOLDER_ID
 import com.aungheinmin.notes.data.NoteColor
+import com.aungheinmin.notes.data.Settings
 import com.aungheinmin.notes.ui.EditorScreen
 import com.aungheinmin.notes.ui.FoldersScreen
 import com.aungheinmin.notes.ui.NotesScreen
@@ -24,6 +29,7 @@ import com.aungheinmin.notes.ui.SettingsScreen
 import com.aungheinmin.notes.ui.theme.isDarkTheme
 import com.aungheinmin.notes.ui.theme.NotesTheme
 import java.io.Serializable
+import java.util.Locale
 import java.util.UUID
 
 /** Serializable so the back stack survives rotation and process death through rememberSaveable. */
@@ -36,6 +42,22 @@ private sealed interface Screen : Serializable {
 }
 
 class MainActivity : ComponentActivity() {
+    private lateinit var startLanguage: AppLanguage
+
+    override fun attachBaseContext(newBase: Context) {
+        startLanguage = Settings.language(newBase)
+        val tag = startLanguage.tag
+        if (tag == null) {
+            Locale.setDefault(newBase.resources.configuration.locales[0])
+            super.attachBaseContext(newBase)
+            return
+        }
+        val locale = Locale.forLanguageTag(tag)
+        Locale.setDefault(locale)
+        val config = Configuration(newBase.resources.configuration).apply { setLocale(locale) }
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -48,6 +70,8 @@ class MainActivity : ComponentActivity() {
             val sort by settings.sort.collectAsStateWithLifecycle()
             val groupByDate by settings.groupByDate.collectAsStateWithLifecycle()
             val lineDividers by settings.lineDividers.collectAsStateWithLifecycle()
+            val language by settings.language.collectAsStateWithLifecycle()
+            LaunchedEffect(language) { if (language != startLanguage) recreate() }
             val dark = isDarkTheme(themeMode)
             // enableEdgeToEdge() alone follows the system theme, so the bar icons would vanish when the app's
             // theme is set the other way.

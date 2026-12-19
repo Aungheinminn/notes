@@ -62,7 +62,7 @@
     <string name="note_color_named">Note color: %1$s</string>
 
     <string name="format">Format</string>
-    <string name="format_short">Aa</string>
+    <string name="format_short" translatable="false">Aa</string>
     <string name="close_format">Close format</string>
     <string name="style_title">Title</string>
     <string name="style_heading">Heading</string>
@@ -91,6 +91,10 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_burmese" translatable="false">မြန်မာ</string>
     <string name="sort_by">Sort notes by</string>
     <string name="sort_edited">Date Edited</string>
     <string name="sort_created">Date Created</string>
