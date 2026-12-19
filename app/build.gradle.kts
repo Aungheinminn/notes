@@ -6,6 +6,10 @@ plugins {
     alias(libs.plugins.room)
 }
 
+// Both are optional. Without them the app builds and runs as usual, and Settings says sign-in isn't set up.
+fun buildSetting(property: String, env: String): String =
+    (findProperty(property) as String?)?.takeIf { it.isNotBlank() } ?: System.getenv(env)?.takeIf { it.isNotBlank() } ?: ""
+
 android {
     namespace = "com.aungheinmin.notes"
     compileSdk = 36
@@ -17,6 +21,9 @@ android {
         // The release workflow passes these from the git tag and run number.
         versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
         versionName = findProperty("versionName") as String? ?: "0.1.0"
+
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${buildSetting("notesWebClientId", "NOTES_WEB_CLIENT_ID")}\"")
+        buildConfigField("String", "API_BASE_URL", "\"${buildSetting("notesApiBaseUrl", "NOTES_API_BASE_URL")}\"")
     }
 
     signingConfigs {
@@ -49,6 +56,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -75,6 +83,10 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.googleid)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

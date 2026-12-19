@@ -1,40 +1,133 @@
 package com.aungheinmin.notes.ui
 
+import android.graphics.BitmapFactory
+import androidx.annotation.StringRes
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.exceptions.ClearCredentialException
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aungheinmin.notes.R
+import com.aungheinmin.notes.data.AccountRepository
+import com.aungheinmin.notes.data.AccountState
+import com.aungheinmin.notes.data.GoogleProfile
 import com.aungheinmin.notes.data.NoteSort
 import com.aungheinmin.notes.data.Settings
 import com.aungheinmin.notes.data.ThemeMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
+fun SettingsScreen(settings: Settings, account: AccountRepository, onBack: () -> Unit) {
     val themeMode by settings.themeMode.collectAsStateWithLifecycle()
     val sort by settings.sort.collectAsStateWithLifecycle()
     val groupByDate by settings.groupByDate.collectAsStateWithLifecycle()
     val lineDividers by settings.lineDividers.collectAsStateWithLifecycle()
+    val accountState by account.state.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+    var picking by remember { mutableStateOf(false) }
+    var confirmSignOut by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { account.refresh() }
+
+    fun showMessage(@StringRes message: Int, retry: (() -> Unit)? = null) {
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(
+                context.getString(message),
+                actionLabel = retry?.let { context.getString(R.string.retry) },
+            )
+            if (result == SnackbarResult.ActionPerformed) retry?.invoke()
+        }
+    }
+
+    fun finishSignIn(idToken: String, profile: GoogleProfile) {
+        scope.launch {
+            if (!account.signIn(idToken, profile)) showMessage(R.string.sign_in_failed) { finishSignIn(idToken, profile) }
+        }
+    }
+
+    fun startSignIn() {
+        if (picking) return
+        if (!isGoogleSignInConfigured || !account.isConfigured) {
+            showMessage(R.string.sign_in_not_set_up)
+            return
+        }
+        picking = true
+        scope.launch {
+            val result = try {
+                requestGoogleSignIn(context, credentialManager)
+            } finally {
+                picking = false
+            }
+            when (result) {
+                is GoogleSignInResult.Success -> finishSignIn(result.idToken, result.profile)
+                GoogleSignInResult.Cancelled -> Unit
+                GoogleSignInResult.NoAccount -> showMessage(R.string.sign_in_no_account)
+                GoogleSignInResult.Failed -> showMessage(R.string.sign_in_google_failed) { startSignIn() }
+            }
+        }
+    }
 
     val themes = listOf(
         ThemeMode.SYSTEM to stringResource(R.string.theme_system),
@@ -49,6 +142,7 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             LargeTopAppBar(
                 title = { Text(stringResource(R.string.settings)) },
@@ -73,6 +167,46 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
+            item { SectionHeader(stringResource(R.string.account)) }
+            when (val state = accountState) {
+                is AccountState.SignedIn -> {
+                    item {
+                        GroupedRow(index = 0, count = 2, onClick = {}, enabled = false) {
+                            ProfileRow(state)
+                        }
+                    }
+                    item {
+                        GroupedRow(index = 1, count = 2, onClick = { confirmSignOut = true }) {
+                            Text(
+                                stringResource(R.string.sign_out),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Footnote(stringResource(R.string.signed_in_footnote))
+                    }
+                }
+                AccountState.SignedOut, AccountState.SigningIn -> item {
+                    val signingIn = state == AccountState.SigningIn
+                    GroupedRow(index = 0, count = 1, onClick = { startSignIn() }, enabled = !signingIn) {
+                        GoogleMark(Modifier.alpha(if (signingIn) 0.38f else 1f))
+                        Text(
+                            stringResource(if (signingIn) R.string.signing_in else R.string.sign_in_with_google),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (signingIn) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (signingIn) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(NotesIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Footnote(stringResource(R.string.sign_in_footnote))
+                }
+            }
+
             item { SectionHeader(stringResource(R.string.appearance)) }
             themes.forEachIndexed { i, (mode, label) ->
                 item {
@@ -118,6 +252,105 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
 
             item { Footnote(stringResource(R.string.settings_footer), top = 24.dp) }
         }
+    }
+
+    if (confirmSignOut) {
+        AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text(stringResource(R.string.sign_out_title)) },
+            text = { Text(stringResource(R.string.sign_out_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSignOut = false
+                    account.signOut()
+                    scope.launch {
+                        try {
+                            credentialManager.clearCredentialState(ClearCredentialStateRequest())
+                        } catch (e: ClearCredentialException) {
+                        }
+                    }
+                }) {
+                    Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun GoogleMark(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(Color.White)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            stringResource(R.string.google_mark),
+            color = GoogleBlue,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+private val GoogleBlue = Color(0xFF4285F4)
+
+@Composable
+private fun RowScope.ProfileRow(state: AccountState.SignedIn) {
+    val title = state.name ?: state.email.orEmpty()
+    Avatar(initial = title.firstOrNull()?.uppercaseChar()?.toString().orEmpty(), photoUrl = state.photoUrl)
+    Column(Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (state.name != null && state.email != null) {
+            Text(
+                state.email,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Avatar(initial: String, photoUrl: String?) {
+    val photo by produceState<ImageBitmap?>(null, photoUrl) {
+        value = photoUrl?.let { loadPhoto(it) }
+    }
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+        contentAlignment = Alignment.Center,
+    ) {
+        val bitmap = photo
+        if (bitmap != null) {
+            Image(bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Text(initial, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimary)
+        }
+    }
+}
+
+/** Fetched each time Settings opens rather than cached, so nothing about the account is written to disk. */
+private suspend fun loadPhoto(url: String): ImageBitmap? = withContext(Dispatchers.IO) {
+    if (!url.startsWith("https://")) return@withContext null
+    try {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.connectTimeout = 10_000
+        connection.readTimeout = 10_000
+        try {
+            connection.inputStream.use { BitmapFactory.decodeStream(it) }?.asImageBitmap()
+        } finally {
+            connection.disconnect()
+        }
+    } catch (e: IOException) {
+        null
     }
 }
 

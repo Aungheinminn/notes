@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12 and up. Same files as backup_rules.xml, for Google backup and for phone-to-phone transfer. -->
+<!-- Android 12 and up. Same files as backup_rules.xml, for Google backup and for phone-to-phone transfer.
+     The "account" shared preferences file (the sign-in session) is deliberately left out of both. -->
 <data-extraction-rules>
     <cloud-backup>
         <include domain="database" path="." />
