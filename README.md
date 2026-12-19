@@ -3,7 +3,9 @@ Android notes app in the spirit of Apple Notes: folders, pinned notes, search, a
 
 ## Stack
 
-Kotlin, Jetpack Compose (Material 3), Room. All data is stored on the device in a local SQLite database (`notes.db`); there is no server and no network use.
+Kotlin, Jetpack Compose (Material 3), Room. Notes are stored on the device in a local SQLite database (`notes.db`) and are never uploaded.
+
+The only network use is the optional Google sign-in in Settings, which talks to the backend in [notes-backend](https://github.com/Aungheinminn/notes-backend). Signing in creates a session and nothing else: no notes are sent. The server keeps only the Google account's ID (`sub`); the phone keeps the session token plus the name, email and photo address to show in Settings, in a preferences file that is left out of backups and device transfer. Signed out, the app works exactly as before.
 
 ## Features
 
@@ -15,6 +17,7 @@ Kotlin, Jetpack Compose (Material 3), Room. All data is stored on the device in 
 - Web addresses in a note become links as you type or paste them. Tap one while not editing to open it.
 - Type a sum such as `3+4=` and the answer shows after the caret; press space to add it. The sum has to start the line or follow a space.
 - Settings has an app-wide option to draw ruled lines under the text in every note.
+- Optional Sign in with Google in Settings. It doesn't sync anything yet; that comes in a later update.
 
 ## Building
 
@@ -31,6 +34,29 @@ git push origin v0.1.0
 CI also fails if the Room schema in `app/schemas` doesn't match the code. When a database change is intentional, download the `room-schemas` artifact from the failed run and commit it with a migration.
 
 Debug builds are signed with the committed `app/debug.keystore`. Its password is public, so release builds are signed with a private key kept in repository secrets instead.
+
+### Google sign-in setup
+
+Sign-in is optional. A build without this configuration works normally, and tapping **Sign in with Google** says sign-in isn't set up.
+
+1. In a Google Cloud project, create OAuth clients under **APIs & Services → Credentials**:
+   - A **Web application** client. Its client ID is the *Web client ID*; the app sends it to Google, and the backend checks that ID tokens were issued for it.
+   - An **Android** client with package `com.aungheinmin.notes` and the SHA-1 of the debug keystore (`keytool -list -v -keystore app/debug.keystore -storepass android`).
+   - A second **Android** client with the same package and the SHA-1 of the release key (`keytool -list -v -keystore release-key/notes-release.p12`).
+2. Deploy [notes-backend](https://github.com/Aungheinminn/notes-backend) (its README has the steps) and note its base URL, e.g. `https://notes-xxx.vercel.app`.
+3. Give both values to the build, as Gradle properties or environment variables:
+
+| Gradle property | Environment variable | Value |
+|---|---|---|
+| `notesWebClientId` | `NOTES_WEB_CLIENT_ID` | The Web client ID (`….apps.googleusercontent.com`) |
+| `notesApiBaseUrl` | `NOTES_API_BASE_URL` | The backend base URL |
+
+Locally, put them in `~/.gradle/gradle.properties` or pass `-PnotesWebClientId=… -PnotesApiBaseUrl=…`. In GitHub Actions, CI and Release read repository variables (or secrets) with the environment variable names:
+
+```sh
+gh variable set NOTES_WEB_CLIENT_ID --body "….apps.googleusercontent.com"
+gh variable set NOTES_API_BASE_URL --body "https://notes-xxx.vercel.app"
+```
 
 ### Release key
 

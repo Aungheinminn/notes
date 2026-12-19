@@ -33,6 +33,11 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
       - run: ./gradlew testDebugUnitTest assembleDebug
+        env:
+          # Optional, as repository variables or secrets. Without them the build still works and Settings says
+          # sign-in isn't set up.
+          NOTES_WEB_CLIENT_ID: ${{ vars.NOTES_WEB_CLIENT_ID || secrets.NOTES_WEB_CLIENT_ID }}
+          NOTES_API_BASE_URL: ${{ vars.NOTES_API_BASE_URL || secrets.NOTES_API_BASE_URL }}
       - name: Check the Room schema is committed
         run: |
           # Migrations are written against these files, so a schema change must land with the code that made it.

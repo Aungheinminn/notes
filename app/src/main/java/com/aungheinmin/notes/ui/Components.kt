@@ -77,6 +77,7 @@ fun GroupedRow(
     count: Int,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
     Column(
@@ -88,7 +89,7 @@ fun GroupedRow(
             Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surfaceContainer)
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick)
                 .heightIn(min = 52.dp)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,

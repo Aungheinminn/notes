@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
         val app = application as NotesApp
         val repository = app.repository
         val settings = app.settings
+        val account = app.account
         setContent {
             val themeMode by settings.themeMode.collectAsStateWithLifecycle()
             val sort by settings.sort.collectAsStateWithLifecycle()
@@ -106,7 +107,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     is Screen.RecentlyDeleted -> RecentlyDeletedScreen(repository = repository, onBack = pop)
-                    is Screen.Settings -> SettingsScreen(settings = settings, onBack = pop)
+                    is Screen.Settings -> SettingsScreen(settings = settings, account = account, onBack = pop)
                 }
             }
         }

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and lower. Notes has no server, so this backup is the only copy that survives a lost phone. -->
+<!-- Android 11 and lower. Notes don't sync to any server, so this backup is the only copy that survives a lost phone. -->
+<!-- Only the database is included. Shared preferences stay out, above all the "account" file: a sign-in session
+     restored onto another phone would be a token that phone never earned. Android only allows an exclude inside
+     an included path, so leaving the domain out is how it's kept out. -->
 <full-backup-content>
     <!-- The whole folder, so notes.db travels with its -wal file. -->
     <include domain="database" path="." />

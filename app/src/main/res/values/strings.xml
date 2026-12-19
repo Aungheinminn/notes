@@ -100,7 +100,22 @@
     <string name="editor_section">Editor</string>
     <string name="line_dividers">Lines under text</string>
     <string name="line_dividers_hint">Draws a ruled line under every line in all notes.</string>
-    <string name="settings_footer">Notes stay on this phone. There is no account or server.</string>
+    <string name="settings_footer">Notes are stored on this phone.</string>
+
+    <string name="account">Account</string>
+    <string name="google_mark" translatable="false">G</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="signing_in">Signing in…</string>
+    <string name="sign_in_footnote">Optional. Your notes stay on this phone. Signing in will let you back up and sync notes in a later update.</string>
+    <string name="signed_in_footnote">Signed in with Google. Sync is coming in a later update; your notes are still only on this phone.</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_out_title">Sign out?</string>
+    <string name="sign_out_message">Your notes stay on this phone.</string>
+    <string name="sign_in_failed">Couldn’t sign in. Check your connection.</string>
+    <string name="sign_in_google_failed">Couldn’t sign in with Google. Try again later.</string>
+    <string name="sign_in_no_account">Add a Google account to this phone to sign in.</string>
+    <string name="sign_in_not_set_up">Sign-in isn’t set up in this build.</string>
+    <string name="retry">Retry</string>
 
     <string name="restore">Restore</string>
     <string name="delete_forever">Delete Forever</string>
