@@ -47,7 +47,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -638,11 +638,16 @@ fun EditorScreen(
                             }
                         }
                     } else {
-                        TextButton(onClick = {
-                            panelOpen = false
-                            finishDrawing(removeEmpty = true)
-                            focusManager.clearFocus()
-                        }) { Text(stringResource(R.string.done)) }
+                        FilledIconButton(
+                            onClick = {
+                                panelOpen = false
+                                finishDrawing(removeEmpty = true)
+                                focusManager.clearFocus()
+                            },
+                            modifier = Modifier.padding(horizontal = 4.dp).size(44.dp),
+                        ) {
+                            Icon(NotesIcons.CheckBold, contentDescription = stringResource(R.string.done), modifier = Modifier.size(22.dp))
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = background),
