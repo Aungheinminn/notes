@@ -17,6 +17,7 @@ The only network use is the optional Google sign-in in Settings, which talks to 
 - Web addresses in a note become links as you type or paste them. Tap one while not editing to open it.
 - Type a sum such as `3+4=` and the answer shows after the caret; press space to add it. The sum has to start the line or follow a space.
 - Settings has an app-wide option to draw ruled lines under the text in every note.
+- English and Burmese. Language follows the phone unless picked in Settings. Noto Sans Myanmar is bundled so Burmese shows correctly on phones whose system Myanmar font is broken.
 - Optional Sign in with Google in Settings. It doesn't sync anything yet; that comes in a later update.
 
 ## Building

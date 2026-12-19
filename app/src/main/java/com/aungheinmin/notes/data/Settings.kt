@@ -1,6 +1,7 @@
 package com.aungheinmin.notes.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -8,6 +9,8 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 enum class NoteSort { EDITED, CREATED, TITLE }
+
+enum class AppLanguage(val tag: String?) { SYSTEM(null), ENGLISH("en"), BURMESE("my") }
 
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -23,6 +26,15 @@ class Settings(context: Context) {
 
     private val _lineDividers = MutableStateFlow(prefs.getBoolean(KEY_LINE_DIVIDERS, false))
     val lineDividers: StateFlow<Boolean> = _lineDividers.asStateFlow()
+
+    private val _language = MutableStateFlow(readLanguage(prefs))
+    val language: StateFlow<AppLanguage> = _language.asStateFlow()
+
+    fun setLanguage(language: AppLanguage) {
+        // commit, not apply: the activity is recreated straight away and reads the language back while attaching.
+        prefs.edit().putString(KEY_LANGUAGE, language.name).commit()
+        _language.value = language
+    }
 
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit().putString(KEY_THEME, mode.name).apply()
@@ -47,11 +59,19 @@ class Settings(context: Context) {
     private inline fun <reified T : Enum<T>> enumPref(key: String, default: T): T =
         runCatching { enumValueOf<T>(prefs.getString(key, null)!!) }.getOrDefault(default)
 
-    private companion object {
-        const val PREFS = "settings"
-        const val KEY_THEME = "theme_mode"
-        const val KEY_SORT = "sort"
-        const val KEY_GROUP_BY_DATE = "group_by_date"
-        const val KEY_LINE_DIVIDERS = "line_dividers"
+    companion object {
+        private const val PREFS = "settings"
+        private const val KEY_LANGUAGE = "language"
+        private const val KEY_THEME = "theme_mode"
+        private const val KEY_SORT = "sort"
+        private const val KEY_GROUP_BY_DATE = "group_by_date"
+        private const val KEY_LINE_DIVIDERS = "line_dividers"
+
+        private fun readLanguage(prefs: SharedPreferences) =
+            runCatching { AppLanguage.valueOf(prefs.getString(KEY_LANGUAGE, null)!!) }.getOrDefault(AppLanguage.SYSTEM)
+
+        /** Read before the activity attaches, when [Settings] may not exist yet. */
+        fun language(context: Context): AppLanguage =
+            readLanguage(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
     }
 }

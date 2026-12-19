@@ -2,12 +2,20 @@ package com.aungheinmin.notes.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import com.aungheinmin.notes.R
 import com.aungheinmin.notes.data.ThemeMode
 
 private val LightScheme = lightColorScheme(
@@ -59,6 +67,45 @@ val LocalDarkTheme = staticCompositionLocalOf { false }
 @Composable
 fun NotesTheme(dark: Boolean, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDarkTheme provides dark) {
-        MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme, content = content)
+        val burmese = LocalConfiguration.current.locales[0].language == "my"
+        MaterialTheme(
+            colorScheme = if (dark) DarkScheme else LightScheme,
+            typography = if (burmese) BurmeseTypography else DefaultTypography,
+            content = content,
+        )
     }
 }
+
+/**
+ * The font only has Myanmar glyphs, so Latin text still falls back to the system font. Bundling it keeps Burmese
+ * readable on phones whose system Myanmar font is a custom one (such as Yamin) that misplaces Unicode marks.
+ */
+val NotoSansMyanmar = FontFamily(
+    Font(R.font.noto_sans_myanmar_regular, FontWeight.Normal),
+    Font(R.font.noto_sans_myanmar_medium, FontWeight.Medium),
+    Font(R.font.noto_sans_myanmar_semibold, FontWeight.SemiBold),
+    Font(R.font.noto_sans_myanmar_bold, FontWeight.Bold),
+)
+
+private fun Typography.map(transform: TextStyle.() -> TextStyle) = copy(
+    displayLarge = displayLarge.transform(),
+    displayMedium = displayMedium.transform(),
+    displaySmall = displaySmall.transform(),
+    headlineLarge = headlineLarge.transform(),
+    headlineMedium = headlineMedium.transform(),
+    headlineSmall = headlineSmall.transform(),
+    titleLarge = titleLarge.transform(),
+    titleMedium = titleMedium.transform(),
+    titleSmall = titleSmall.transform(),
+    bodyLarge = bodyLarge.transform(),
+    bodyMedium = bodyMedium.transform(),
+    bodySmall = bodySmall.transform(),
+    labelLarge = labelLarge.transform(),
+    labelMedium = labelMedium.transform(),
+    labelSmall = labelSmall.transform(),
+)
+
+private val DefaultTypography = Typography().map { copy(fontFamily = NotoSansMyanmar) }
+
+/** Material's fixed line heights are sized for Latin text and cut off the stacked marks in Burmese words. */
+private val BurmeseTypography = DefaultTypography.map { copy(lineHeight = TextUnit.Unspecified) }

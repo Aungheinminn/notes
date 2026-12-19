@@ -61,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aungheinmin.notes.R
 import com.aungheinmin.notes.data.AccountRepository
 import com.aungheinmin.notes.data.AccountState
+import com.aungheinmin.notes.data.AppLanguage
 import com.aungheinmin.notes.data.GoogleProfile
 import com.aungheinmin.notes.data.NoteSort
 import com.aungheinmin.notes.data.Settings
@@ -79,6 +80,7 @@ fun SettingsScreen(settings: Settings, account: AccountRepository, onBack: () ->
     val sort by settings.sort.collectAsStateWithLifecycle()
     val groupByDate by settings.groupByDate.collectAsStateWithLifecycle()
     val lineDividers by settings.lineDividers.collectAsStateWithLifecycle()
+    val language by settings.language.collectAsStateWithLifecycle()
     val accountState by account.state.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val context = LocalContext.current
@@ -133,6 +135,11 @@ fun SettingsScreen(settings: Settings, account: AccountRepository, onBack: () ->
         ThemeMode.SYSTEM to stringResource(R.string.theme_system),
         ThemeMode.LIGHT to stringResource(R.string.theme_light),
         ThemeMode.DARK to stringResource(R.string.theme_dark),
+    )
+    val languages = listOf(
+        AppLanguage.SYSTEM to stringResource(R.string.language_system),
+        AppLanguage.ENGLISH to stringResource(R.string.language_english),
+        AppLanguage.BURMESE to stringResource(R.string.language_burmese),
     )
     val sorts = listOf(
         NoteSort.EDITED to stringResource(R.string.sort_edited),
@@ -211,6 +218,13 @@ fun SettingsScreen(settings: Settings, account: AccountRepository, onBack: () ->
             themes.forEachIndexed { i, (mode, label) ->
                 item {
                     ChoiceRow(i, themes.size, label, selected = themeMode == mode) { settings.setThemeMode(mode) }
+                }
+            }
+
+            item { SectionHeader(stringResource(R.string.language)) }
+            languages.forEachIndexed { i, (value, label) ->
+                item {
+                    ChoiceRow(i, languages.size, label, selected = language == value) { settings.setLanguage(value) }
                 }
             }
 
