@@ -47,7 +47,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -94,6 +94,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aungheinmin.notes.R
 import com.aungheinmin.notes.data.DrawingBlock
@@ -175,7 +177,10 @@ fun EditorScreen(
 ) {
     val draft = remember(draftKey) { repository.draft(draftKey, noteId, folderId) }
     val id by draft.id.collectAsStateWithLifecycle()
-    LaunchedEffect(id) { id?.let(onNoteCreated) }
+    val latestOnNoteCreated by rememberUpdatedState(onNoteCreated)
+    // Collected outside composition, which stops after ON_STOP: a first insert that lands while the app is in the
+    // background must still reach the saved back stack, or a restored process would insert the note again.
+    LaunchedEffect(draft) { draft.id.collect { it?.let(latestOnNoteCreated) } }
     val note by remember(id) { id?.let(repository::note) ?: flowOf(null) }.collectAsStateWithLifecycle(null)
 
     var value by rememberSaveable(stateSaver = RichValueSaver) { mutableStateOf(RichValue(RichDoc.EMPTY)) }
@@ -210,13 +215,17 @@ fun EditorScreen(
 
     val latestDoc by rememberUpdatedState(value.doc)
     val latestLoaded by rememberUpdatedState(loaded)
-    DisposableEffect(draft) {
-        onDispose {
-            if (latestLoaded) {
-                val doc = latestDoc
-                repository.scope.launch { draft.save(doc.plainText(drawingLabel), doc.docJsonOrNull()) }
-            }
+    val saveNow = {
+        if (latestLoaded) {
+            val doc = latestDoc
+            repository.scope.launch { draft.save(doc.plainText(drawingLabel), doc.docJsonOrNull()) }
         }
+    }
+    // Composition stops after ON_STOP, so a debounced save still waiting then may never run, and onDispose never
+    // runs when the app is swiped away from recents and its process killed.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { saveNow() }
+    DisposableEffect(draft) {
+        onDispose { saveNow() }
     }
 
     val close = {
@@ -629,11 +638,16 @@ fun EditorScreen(
                             }
                         }
                     } else {
-                        TextButton(onClick = {
-                            panelOpen = false
-                            finishDrawing(removeEmpty = true)
-                            focusManager.clearFocus()
-                        }) { Text(stringResource(R.string.done)) }
+                        FilledIconButton(
+                            onClick = {
+                                panelOpen = false
+                                finishDrawing(removeEmpty = true)
+                                focusManager.clearFocus()
+                            },
+                            modifier = Modifier.padding(horizontal = 4.dp).size(44.dp),
+                        ) {
+                            Icon(NotesIcons.CheckBold, contentDescription = stringResource(R.string.done), modifier = Modifier.size(22.dp))
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = background),

@@ -154,7 +154,6 @@ fun NotesScreen(
                         query = query,
                         onClick = { onOpenNote(note) },
                         onLongClick = { menuFor = note.id },
-                        onSwipeDelete = { repository.scope.launch { repository.delete(listOf(note.id)) } },
                     )
                 }
             }

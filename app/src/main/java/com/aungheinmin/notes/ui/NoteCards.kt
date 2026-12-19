@@ -86,53 +86,50 @@ fun NoteCard(
     query: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    onSwipeDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tint = note.noteColor.tint
     val onCard = MaterialTheme.colorScheme.onSurface
     Box(modifier.padding(horizontal = 12.dp, vertical = 4.dp).clip(CardShape)) {
-        SwipeToDelete(onSwipeDelete) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(tint)
-                    .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                    .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 11.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        highlighted(noteTitle(note.body) ?: stringResource(R.string.new_note), query),
-                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp),
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (note.pinned) {
-                        Icon(
-                            NotesIcons.PushPin,
-                            contentDescription = stringResource(R.string.pinned),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 5.dp).size(13.dp),
-                        )
-                    }
-                }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(tint)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    highlighted(cardPreview(note.body, query) ?: stringResource(R.string.no_additional_text), query),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp),
-                    color = lerp(tint, onCard, 0.62f),
-                    maxLines = 2,
+                    highlighted(noteTitle(note.body) ?: stringResource(R.string.new_note), query),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-                Text(
-                    formatNoteDate(date),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
-                    color = lerp(tint, onCard, 0.52f),
-                    modifier = Modifier.padding(top = 2.dp),
-                )
+                if (note.pinned) {
+                    Icon(
+                        NotesIcons.PushPin,
+                        contentDescription = stringResource(R.string.pinned),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 5.dp).size(13.dp),
+                    )
+                }
             }
+            Text(
+                highlighted(cardPreview(note.body, query) ?: stringResource(R.string.no_additional_text), query),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                color = lerp(tint, onCard, 0.62f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                formatNoteDate(date),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
+                color = lerp(tint, onCard, 0.52f),
+                modifier = Modifier.padding(top = 2.dp),
+            )
         }
     }
 }
