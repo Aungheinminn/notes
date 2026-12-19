@@ -54,16 +54,20 @@ val textColors: List<Color>
 class LineLook(val size: TextUnit, val lineHeight: TextUnit, val weight: FontWeight, val family: FontFamily? = null)
 
 fun lineLook(style: LineStyle): LineLook = when (style) {
-    LineStyle.TITLE -> LineLook(24.sp, 30.sp, FontWeight.Bold)
-    LineStyle.HEADING -> LineLook(20.sp, 26.sp, FontWeight.Bold)
-    LineStyle.SUBHEADING -> LineLook(17.sp, 24.sp, FontWeight.Medium)
-    LineStyle.BODY -> LineLook(16.sp, 24.sp, FontWeight.Normal)
-    LineStyle.MONOSPACED -> LineLook(14.sp, 22.sp, FontWeight.Normal, FontFamily.Monospace)
+    LineStyle.TITLE -> LineLook(24.sp, 34.sp, FontWeight.Bold)
+    LineStyle.HEADING -> LineLook(20.sp, 29.sp, FontWeight.Bold)
+    LineStyle.SUBHEADING -> LineLook(17.sp, 27.sp, FontWeight.Medium)
+    LineStyle.BODY -> LineLook(16.sp, 28.sp, FontWeight.Normal)
+    LineStyle.MONOSPACED -> LineLook(14.sp, 25.sp, FontWeight.Normal, FontFamily.Monospace)
 }
 
 private val IndentStep = 20.dp
 private val EmbedFallbackHeight = 120.dp
 private val EmbedLineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Top, LineHeightStyle.Trim.None)
+
+// The default puts most of a line's extra height above the text, so with ruled lines the text sat close to the rule
+// under it. Centring, with no trimming at paragraph edges, gives every line the same room above and below.
+private val TextLineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 private val CheckboxSize = 18.dp
 
 /** Where a line's quote bar, box or list marker and text start, from the left of the text. */
@@ -119,7 +123,7 @@ class RichTransformation(
                 }
                 val look = lineLook(doc.effectiveStyle(i))
                 val indent = with(density) { geometry(line).textX.toSp() }
-                addStyle(ParagraphStyle(lineHeight = look.lineHeight, textIndent = TextIndent(indent, indent)), start, end + 1)
+                addStyle(ParagraphStyle(lineHeight = look.lineHeight, lineHeightStyle = TextLineHeightStyle, textIndent = TextIndent(indent, indent)), start, end + 1)
                 addStyle(SpanStyle(fontSize = look.size, fontWeight = look.weight, fontFamily = look.family), start, end + 1)
                 addMarks(line, start)
                 for (link in findLinks(line.text)) addStyle(linkStyle(line.check == true), start + link.first, start + link.last + 1)
@@ -190,7 +194,10 @@ fun DrawScope.drawRuledLines(doc: RichDoc, layout: TextLayoutResult, color: Colo
         if (doc.lines[i].embed != null) continue
         drawLine(color, Offset(0f, bottom - stroke / 2), Offset(size.width, bottom - stroke / 2), stroke)
     }
-    val step = lineLook(LineStyle.BODY).lineHeight.toPx()
+    // Text keeps its line height in proportion to the font size, so under Android 14's nonlinear font scaling a body
+    // line is taller than 24.sp.toPx(). Scaling the same way keeps the empty page ruled at the spacing the text uses.
+    val body = lineLook(LineStyle.BODY)
+    val step = body.size.toPx() * (body.lineHeight.value / body.size.value)
     var y = bottom + step
     while (y <= size.height) {
         drawLine(color, Offset(0f, y - stroke / 2), Offset(size.width, y - stroke / 2), stroke)
