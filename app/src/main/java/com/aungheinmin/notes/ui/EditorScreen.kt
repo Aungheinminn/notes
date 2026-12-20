@@ -151,6 +151,7 @@ private const val SAVE_DELAY_MS = 400L
 private const val FLASH_MS = 1_100
 private val TextPaddingH = 20.dp
 private val TextPaddingV = 4.dp
+private val CaretMargin = 56.dp
 private val BlockMargin = 8.dp
 private val DrawingHeight = 220.dp
 
@@ -317,17 +318,23 @@ fun EditorScreen(
         }
     }
 
-    fun revealCaret() {
-        scope.launch {
-            // One frame to compose the new text and one to lay it out.
-            withFrameNanos {}
-            withFrameNanos {}
-            val l = layout ?: return@launch
-            val cursor = l.getCursorRect(value.selectionEnd.coerceIn(0, l.layoutInput.text.length))
-            val margin = with(density) { 24.dp.toPx() }
-            bringIntoView.bringIntoView(Rect(cursor.left, cursor.top - margin, cursor.right, cursor.bottom + margin))
-        }
+    suspend fun scrollToCaret() {
+        // One frame to compose the new text and one to lay it out.
+        withFrameNanos {}
+        withFrameNanos {}
+        val l = layout ?: return
+        val cursor = l.getCursorRect(value.selectionEnd.coerceIn(0, l.layoutInput.text.length))
+        val margin = with(density) { CaretMargin.toPx() }
+        bringIntoView.bringIntoView(Rect(cursor.left, cursor.top - margin, cursor.right, cursor.bottom + margin))
     }
+
+    fun revealCaret() {
+        scope.launch { scrollToCaret() }
+    }
+
+    // The field's own scrolling only keeps the caret's line itself in view, and not at all when the keyboard opens
+    // over it, so the line being typed could sit flush against, or under, the keyboard.
+    LaunchedEffect(focused, value.selectionEnd, value.doc.text, imeHeight) { if (focused) scrollToCaret() }
 
     fun revealLine(line: Int) {
         scope.launch {
