@@ -23,7 +23,7 @@ abstract class NotesDatabase : RoomDatabase() {
 
         private val seedOnCreate = object : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
-                db.execSQL("INSERT INTO folders (id, name) VALUES ($DEFAULT_FOLDER_ID, 'Notes')")
+                db.execSQL("INSERT INTO folders (id, name) VALUES ($DEFAULT_FOLDER_ID, '$DEFAULT_FOLDER_NAME')")
             }
         }
 
