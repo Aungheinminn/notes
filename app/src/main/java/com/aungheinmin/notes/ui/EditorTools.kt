@@ -1,5 +1,7 @@
 package com.aungheinmin.notes.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,7 +32,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -50,9 +51,8 @@ import com.aungheinmin.notes.data.FormatState
 import com.aungheinmin.notes.data.LineStyle
 import com.aungheinmin.notes.data.ListKind
 import com.aungheinmin.notes.data.Marks
-import com.aungheinmin.notes.ui.theme.LocalDarkTheme
 
-/** The rounded bar of editor tools: Aa, Checklist, Table and Pen. */
+/** The rounded bar of editor tools: Aa, Checklist, Table and Pen. [compact] shrinks it to half the width, without Aa. */
 @Composable
 fun EditorToolbar(
     onFormat: () -> Unit,
@@ -60,25 +60,25 @@ fun EditorToolbar(
     onTable: () -> Unit,
     onDrawing: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val accent = MaterialTheme.colorScheme.primary
+    val width by animateFloatAsState(if (compact) 0.5f else 1f, label = "toolbar width")
     Row(
         modifier
-            .fillMaxWidth()
+            .fillMaxWidth(width)
             .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
             .height(44.dp)
-            .shadow(6.dp, CircleShape)
-            .background(
-                // White over a light note; dark mode needs a step lighter than the page to stand off it.
-                if (LocalDarkTheme.current) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest,
-                CircleShape,
-            )
+            .floatingPill()
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val format = stringResource(R.string.format)
-        ToolbarButton(onClick = onFormat, modifier = Modifier.semantics { contentDescription = format }) {
-            Text(stringResource(R.string.format_short), color = accent, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+        // Formatting only means something while typing.
+        if (!compact) {
+            val format = stringResource(R.string.format)
+            ToolbarButton(onClick = onFormat, modifier = Modifier.semantics { contentDescription = format }) {
+                Text(stringResource(R.string.format_short), color = accent, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+            }
         }
         ToolbarButton(onClick = onChecklist) {
             Icon(NotesIcons.Checklist, contentDescription = stringResource(R.string.checklist), tint = accent)

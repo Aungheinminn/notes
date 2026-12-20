@@ -104,7 +104,11 @@ fun LabelsScreen(
             SearchBottomBar(query = "", onQueryChange = {}, onCompose = onNewNote, onNewLabel = { creating = true }, onSearchClick = onSearch)
         },
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 16.dp)) {
+        // The bottom bar floats, so the list runs on under it.
+        LazyColumn(
+            Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
+            contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 16.dp),
+        ) {
             if (labels.isEmpty()) {
                 item(key = "empty") {
                     Box(Modifier.fillMaxWidth().padding(top = 64.dp, start = 32.dp, end = 32.dp), contentAlignment = Alignment.Center) {

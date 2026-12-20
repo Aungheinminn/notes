@@ -816,7 +816,9 @@ fun EditorScreen(
                         onChecklist = onChecklist,
                         onTable = ::insertTable,
                         onDrawing = ::insertDrawing,
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                        // Out of typing the tools take less of the page.
+                        compact = !imeVisible,
+                        modifier = Modifier.align(Alignment.BottomStart),
                     )
                 }
             }
