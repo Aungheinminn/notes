@@ -1,8 +1,14 @@
 ## What's new
 
-**Keep typing after backspace:** on some phones, typing stopped working after a backspace, with both Burmese and English keyboards. Search, the New Folder and New Label boxes and table cells now use Android's own text field, which keyboards are built for. The app also moves to a newer version of Android's UI toolkit, which may fix the same problem inside notes.
+**Labels at the end of a note:** a note's labels now sit after its text, like tags, and scroll with it. On a short note they stay at the foot of the page.
 
-**Every color in search:** the color step in search lists every color, even ones no note uses yet.
+**Typing stays above the keyboard:** the line you're typing scrolls up so the keyboard never covers it.
+
+**Back from search:** leaving a note you opened from search goes back to where the search started instead of an empty search.
+
+**Every color as a filter:** All Notes, the Notes folder and every folder list every color, and so does the color step in search.
+
+**Typing fixes:** Burmese numbers type correctly again. Search, the New Folder and New Label boxes and table cells now use Android's own text field. Some keyboards still stop typing after a backspace; that fix is still in progress.
 
 ## Install
 
