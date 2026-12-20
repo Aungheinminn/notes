@@ -29,6 +29,8 @@ data class Note(
      * text too, so search, titles and previews never need to parse this.
      */
     val doc: String? = null,
+    /** Hidden from every list, count and search; only the Locked notes list shows it. */
+    @ColumnInfo(defaultValue = "0") val locked: Boolean = false,
 )
 
 /** The first non-blank line, or null when the note is empty. */

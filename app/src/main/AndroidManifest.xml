@@ -3,6 +3,8 @@
 
     <!-- Only for the optional Google sign-in in Settings. Notes themselves never leave the phone. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Forgot PIN asks for the phone's fingerprint or screen lock through the system biometric prompt. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <application
         android:name=".NotesApp"

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.SystemBarStyle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -15,22 +16,31 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aungheinmin.notes.data.AppLanguage
 import com.aungheinmin.notes.data.DEFAULT_FOLDER_ID
 import com.aungheinmin.notes.data.NoteColor
+import com.aungheinmin.notes.data.PinMode
 import com.aungheinmin.notes.data.Settings
 import com.aungheinmin.notes.ui.EditorScreen
 import com.aungheinmin.notes.ui.FoldersScreen
 import com.aungheinmin.notes.ui.LabelsScreen
 import com.aungheinmin.notes.ui.NotesScreen
+import com.aungheinmin.notes.ui.PinScreen
+import com.aungheinmin.notes.ui.rememberDeviceCredentialCheck
 import com.aungheinmin.notes.ui.RecentlyDeletedScreen
 import com.aungheinmin.notes.ui.SettingsScreen
 import com.aungheinmin.notes.ui.theme.LocalNoteColors
 import com.aungheinmin.notes.ui.theme.isDarkTheme
 import com.aungheinmin.notes.ui.theme.NotesTheme
+import kotlinx.coroutines.launch
 import java.io.Serializable
 import java.util.Locale
 import java.util.UUID
@@ -44,10 +54,37 @@ private sealed interface Screen : Serializable {
         val color: NoteColor? = null,
         val labelId: Long? = null,
     ) : Screen
-    data class Editor(val draftKey: String, val noteId: Long?, val folderId: Long, val labelId: Long? = null) : Screen
+    data class Editor(
+        val draftKey: String,
+        val noteId: Long?,
+        val folderId: Long,
+        val labelId: Long? = null,
+        val locked: Boolean = false,
+    ) : Screen
+    data object LockedNotes : Screen
+
+    /**
+     * [then] is the flow a Forgot PIN reset came from, [lockNoteId] the note waiting to be locked once a first PIN
+     * exists, and [changedNotice] says the PIN was just reset.
+     */
+    data class Pin(
+        val mode: PinMode,
+        val then: PinMode? = null,
+        val lockNoteId: Long? = null,
+        val changedNotice: Boolean = false,
+    ) : Screen
     data object Labels : Screen
     data object RecentlyDeleted : Screen
     data object Settings : Screen
+}
+
+/**
+ * Closes the Locked notes list and everything opened from it, so they ask for the PIN again. A reset screen goes
+ * too: it is only reached by passing the phone's lock just now, and must not wait around for someone else.
+ */
+private fun List<Screen>.relocked(): List<Screen> {
+    val i = indexOfFirst { it == Screen.LockedNotes || (it is Screen.Pin && it.mode == PinMode.RESET) }
+    return if (i < 0) this else take(i)
 }
 
 class MainActivity : ComponentActivity() {
@@ -74,6 +111,7 @@ class MainActivity : ComponentActivity() {
         val repository = app.repository
         val settings = app.settings
         val account = app.account
+        val vault = app.vault
         setContent {
             val themeMode by settings.themeMode.collectAsStateWithLifecycle()
             val sort by settings.sort.collectAsStateWithLifecycle()
@@ -81,12 +119,29 @@ class MainActivity : ComponentActivity() {
             val lineDividers by settings.lineDividers.collectAsStateWithLifecycle()
             val noteColors by settings.noteColors.collectAsStateWithLifecycle()
             val language by settings.language.collectAsStateWithLifecycle()
+            val hasPin by vault.hasPin.collectAsStateWithLifecycle()
             LaunchedEffect(language) { if (language != startLanguage) recreate() }
             val dark = isDarkTheme(themeMode)
+            var stack by rememberSaveable(
+                stateSaver = Saver<List<Screen>, ArrayList<Screen>>(
+                    save = { ArrayList(it) },
+                    // A restored process would otherwise reopen locked notes without asking for the PIN.
+                    restore = { it.relocked() },
+                ),
+            ) { mutableStateOf<List<Screen>>(listOf(Screen.Folders)) }
+            LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+                if (!isChangingConfigurations) stack = stack.relocked()
+            }
+            // The keys stay in memory only while locked notes or a PIN screen are showing.
+            LaunchedEffect(stack) {
+                if (stack.none { it == Screen.LockedNotes || it is Screen.Pin }) vault.close()
+            }
+            // The PIN screen is black in both themes, so its bar icons are always light.
+            val darkBars = dark || stack.last() is Screen.Pin
             // enableEdgeToEdge() alone follows the system theme, so the bar icons would vanish when the app's
             // theme is set the other way.
-            DisposableEffect(dark) {
-                val style = if (dark) {
+            DisposableEffect(darkBars) {
+                val style = if (darkBars) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
                 } else {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
@@ -95,8 +150,20 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             NotesTheme(dark) { CompositionLocalProvider(LocalNoteColors provides noteColors) {
-                var stack by rememberSaveable { mutableStateOf<List<Screen>>(listOf(Screen.Folders)) }
+                var message by remember { mutableStateOf<Int?>(null) }
+                val toast = { text: Int -> Toast.makeText(this@MainActivity, text, Toast.LENGTH_LONG).show() }
+                var afterPhoneCheck by remember { mutableStateOf<(() -> Unit)?>(null) }
+                val phoneCheck = rememberDeviceCredentialCheck(
+                    onVerified = { afterPhoneCheck?.invoke(); afterPhoneCheck = null },
+                    onNoScreenLock = { afterPhoneCheck = null; toast(R.string.no_screen_lock) },
+                )
+                // Opens the vault with the phone's lock, for when no PIN is set or one is being set up again.
+                val withPhone = { then: () -> Unit ->
+                    afterPhoneCheck = { if (vault.unlockWithPhone()) then() else toast(R.string.phone_lock_failed) }
+                    phoneCheck()
+                }
                 val push = { s: Screen -> stack = stack + s }
+                val replaceTop = { s: Screen -> stack = stack.dropLast(1) + s }
                 val pop = {
                     val rest = stack.dropLast(1)
                     // A search opened from the home or Labels screen is gone once the note leaves composition (its
@@ -104,17 +171,27 @@ class MainActivity : ComponentActivity() {
                     val searchBelow = stack.last() is Screen.Editor && (rest.lastOrNull() as? Screen.Notes)?.focusSearch == true
                     stack = if (searchBelow) rest.dropLast(1) else rest
                 }
-                val newNote = { folderId: Long, labelId: Long? -> push(Screen.Editor(UUID.randomUUID().toString(), null, folderId, labelId)) }
+                val newNote = { folderId: Long, labelId: Long?, locked: Boolean ->
+                    push(Screen.Editor(UUID.randomUUID().toString(), null, folderId, labelId, locked))
+                }
                 BackHandler(enabled = stack.size > 1, onBack = pop)
 
                 when (val screen = stack.last()) {
                     is Screen.Folders -> FoldersScreen(
                         repository = repository,
                         onOpenFolder = { push(Screen.Notes(it)) },
+                        onOpenLocked = {
+                            when {
+                                vault.hasPin.value -> push(Screen.Pin(PinMode.UNLOCK))
+                                // No PIN: the phone's own lock is what opens them.
+                                vault.exists -> withPhone { push(Screen.LockedNotes) }
+                                else -> push(Screen.LockedNotes)
+                            }
+                        },
                         onOpenColor = { push(Screen.Notes(null, color = it)) },
                         onOpenRecentlyDeleted = { push(Screen.RecentlyDeleted) },
                         onOpenLabels = { push(Screen.Labels) },
-                        onNewNote = { newNote(DEFAULT_FOLDER_ID, null) },
+                        onNewNote = { newNote(DEFAULT_FOLDER_ID, null, false) },
                         onOpenSettings = { push(Screen.Settings) },
                         onSearch = { push(Screen.Notes(null, focusSearch = true)) },
                     )
@@ -128,8 +205,68 @@ class MainActivity : ComponentActivity() {
                         initialColor = screen.color,
                         onBack = pop,
                         onOpenNote = { push(Screen.Editor(UUID.randomUUID().toString(), it.id, it.folderId)) },
-                        onNewNote = { newNote(screen.folderId ?: DEFAULT_FOLDER_ID, screen.labelId) },
+                        onNewNote = { newNote(screen.folderId ?: DEFAULT_FOLDER_ID, screen.labelId, false) },
+                        canLock = hasPin || vault.exists,
+                        onLockNeedsPin = { push(Screen.Pin(PinMode.CREATE, lockNoteId = it)) },
+                        message = message,
+                        onMessageShown = { message = null },
                     )
+                    is Screen.LockedNotes -> NotesScreen(
+                        repository = repository,
+                        folderId = null,
+                        labelId = null,
+                        sort = sort,
+                        groupByDate = groupByDate,
+                        focusSearch = false,
+                        initialColor = null,
+                        onBack = pop,
+                        onOpenNote = { push(Screen.Editor(UUID.randomUUID().toString(), it.id, it.folderId)) },
+                        onNewNote = { newNote(DEFAULT_FOLDER_ID, null, true) },
+                        locked = true,
+                        canLock = true,
+                    )
+                    is Screen.Pin -> key(screen) {
+                        PinScreen(
+                            mode = screen.mode,
+                            vault = vault,
+                            title = when (screen.mode) {
+                                PinMode.CHANGE -> stringResource(R.string.change_pin)
+                                PinMode.REMOVE -> stringResource(R.string.remove_pin)
+                                PinMode.CREATE -> stringResource(if (screen.lockNoteId != null) R.string.lock_note else R.string.set_up_pin)
+                                PinMode.UNLOCK, PinMode.RESET -> null
+                            },
+                            showChangedNotice = screen.changedNotice,
+                            onDone = {
+                                when (screen.mode) {
+                                    PinMode.UNLOCK -> replaceTop(Screen.LockedNotes)
+                                    PinMode.CREATE -> {
+                                        val id = screen.lockNoteId
+                                        if (id != null) repository.scope.launch { repository.lock(listOf(id)) }
+                                        message = if (id != null) R.string.note_locked_hidden else R.string.pin_created
+                                        pop()
+                                    }
+                                    PinMode.CHANGE -> { message = R.string.pin_changed; pop() }
+                                    PinMode.REMOVE -> { message = R.string.pin_removed; pop() }
+                                    // The phone's lock only allowed a new PIN; getting in still takes that PIN.
+                                    PinMode.RESET -> {
+                                        val then = screen.then
+                                        if (then != null && (then == PinMode.UNLOCK || then == PinMode.REMOVE)) {
+                                            // Opened by the phone's lock only to set the PIN; getting in takes the new PIN.
+                                            vault.close()
+                                            replaceTop(Screen.Pin(then, changedNotice = true))
+                                        } else {
+                                            message = R.string.pin_changed
+                                            pop()
+                                        }
+                                    }
+                                }
+                            },
+                            onForgotVerified = {
+                                if (vault.unlockWithPhone()) replaceTop(Screen.Pin(PinMode.RESET, then = screen.mode)) else toast(R.string.phone_lock_failed)
+                            },
+                            onClose = pop,
+                        )
+                    }
                     is Screen.Editor -> key(screen.draftKey) {
                         EditorScreen(
                             repository = repository,
@@ -137,6 +274,7 @@ class MainActivity : ComponentActivity() {
                             noteId = screen.noteId,
                             folderId = screen.folderId,
                             labelId = screen.labelId,
+                            locked = screen.locked,
                             lineDividers = lineDividers,
                             onNoteCreated = { id ->
                                 // Recorded in the saved back stack so a restored process reopens this note
@@ -153,11 +291,22 @@ class MainActivity : ComponentActivity() {
                         repository = repository,
                         onBack = pop,
                         onOpenLabel = { push(Screen.Notes(null, labelId = it)) },
-                        onNewNote = { newNote(DEFAULT_FOLDER_ID, null) },
+                        onNewNote = { newNote(DEFAULT_FOLDER_ID, null, false) },
                         onSearch = { push(Screen.Notes(null, focusSearch = true)) },
                     )
                     is Screen.RecentlyDeleted -> RecentlyDeletedScreen(repository = repository, onBack = pop)
-                    is Screen.Settings -> SettingsScreen(settings = settings, account = account, onBack = pop)
+                    is Screen.Settings -> SettingsScreen(
+                        settings = settings,
+                        account = account,
+                        vault = vault,
+                        onBack = pop,
+                        onPin = { mode ->
+                            // A PIN set up again after it was removed needs the vault opened by the phone's lock.
+                            if (mode == PinMode.CREATE && vault.exists) withPhone { push(Screen.Pin(mode)) } else push(Screen.Pin(mode))
+                        },
+                        message = message,
+                        onMessageShown = { message = null },
+                    )
                 }
             } }
         }

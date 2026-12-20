@@ -21,6 +21,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -29,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -37,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,13 +62,16 @@ import com.aungheinmin.notes.data.noteColor
 import com.aungheinmin.notes.ui.theme.LocalNoteColors
 import com.aungheinmin.notes.ui.theme.label
 import com.aungheinmin.notes.ui.theme.swatch
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 
 /**
  * [folderId] null shows every folder's notes; [labelId] narrows them to one label. [initialColor] starts the list
- * filtered to that color.
+ * filtered to that color. [locked] makes this the Locked notes list, which shows only locked notes; every other
+ * list leaves them out, and has no search or new note. Lock note before any PIN was ever set calls [onLockNeedsPin]
+ * so one can be set up first.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,6 +86,11 @@ fun NotesScreen(
     onBack: () -> Unit,
     onOpenNote: (Note) -> Unit,
     onNewNote: () -> Unit,
+    locked: Boolean = false,
+    canLock: Boolean = false,
+    onLockNeedsPin: (Long) -> Unit = {},
+    message: Int? = null,
+    onMessageShown: () -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val searchInput = remember { PlatformTextInputController() }
@@ -89,8 +103,8 @@ fun NotesScreen(
             searchFocused = true
         }
     }
-    val all by remember(folderId, labelId) { repository.notes(folderId, "", labelId) }.collectAsStateWithLifecycle(null)
-    val notes by remember(folderId, labelId, query) { repository.notes(folderId, query, labelId) }.collectAsStateWithLifecycle(null)
+    val all by remember(folderId, labelId, locked) { repository.notes(folderId, "", labelId, locked) }.collectAsStateWithLifecycle(null)
+    val notes by remember(folderId, labelId, locked, query) { repository.notes(folderId, query, labelId, locked) }.collectAsStateWithLifecycle(null)
     val label by remember(labelId) { labelId?.let(repository::label) ?: flowOf(null) }.collectAsStateWithLifecycle(null)
     val labels by remember { repository.labelSummaries() }.collectAsStateWithLifecycle(emptyList())
     val noteLabels by remember { repository.noteLabels() }.collectAsStateWithLifecycle(emptyMap())
@@ -126,7 +140,29 @@ fun NotesScreen(
     var menuFor by rememberSaveable { mutableStateOf<Long?>(null) }
     var moving by rememberSaveable { mutableStateOf<Long?>(null) }
 
+    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    val screenScope = rememberCoroutineScope()
+    val undoLabel = stringResource(R.string.undo)
+    val announce = { text: String, undo: () -> Unit ->
+        screenScope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            if (snackbar.showSnackbar(text, actionLabel = undoLabel, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) undo()
+        }
+    }
+    LaunchedEffect(message) {
+        message?.let {
+            // Launched apart from this effect, which restarts as soon as the message is marked shown.
+            screenScope.launch { snackbar.showSnackbar(context.getString(it), duration = SnackbarDuration.Short) }
+            onMessageShown()
+        }
+    }
+    val folderNames = folders.associate { it.id to folderName(it.id, it.name) }
+    val lockedMessage = stringResource(R.string.note_locked_hidden)
+    val unlockedMessage = { folder: Long -> context.getString(R.string.note_unlocked, folderNames[folder].orEmpty()) }
+
     val title = when {
+        locked -> stringResource(R.string.locked_notes)
         labelId != null -> label?.name.orEmpty()
         folderId == null -> stringResource(R.string.all_notes)
         else -> folder?.let { folderName(it.id, it.name) }.orEmpty()
@@ -135,6 +171,7 @@ fun NotesScreen(
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             if (!searching) LargeTopAppBar(
                 title = { Text(myanmarText(title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -155,7 +192,7 @@ fun NotesScreen(
             )
         },
         bottomBar = {
-            SearchBottomBar(
+            if (!locked) SearchBottomBar(
                 query = query,
                 onQueryChange = { query = it },
                 onCompose = onNewNote,
@@ -245,6 +282,8 @@ fun NotesScreen(
                         Text(
                             if (labelsToken && query.isBlank() && color == null) {
                                 stringResource(R.string.no_notes_with_labels)
+                            } else if (locked && query.isBlank() && color == null) {
+                                stringResource(R.string.no_locked_notes)
                             } else {
                                 emptyMessage(query.trim(), color)
                             },
@@ -284,6 +323,20 @@ fun NotesScreen(
             onMove = { moving = note.id },
             onDelete = { repository.scope.launch { repository.delete(listOf(note.id)) } },
             onLabels = { labelsFor = note.id },
+            onToggleLock = {
+                val id = note.id
+                when {
+                    note.locked -> {
+                        repository.scope.launch { repository.unlock(listOf(id)) }
+                        announce(unlockedMessage(note.folderId)) { repository.scope.launch { repository.lock(listOf(id)) } }
+                    }
+                    canLock -> {
+                        val locking = repository.scope.async { repository.lock(listOf(id)) }
+                        announce(lockedMessage) { repository.scope.launch { repository.undoLock(locking.await()) } }
+                    }
+                    else -> onLockNeedsPin(id)
+                }
+            },
         )
     }
 

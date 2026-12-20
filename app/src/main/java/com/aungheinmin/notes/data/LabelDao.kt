@@ -12,7 +12,7 @@ abstract class LabelDao {
         """
         SELECT l.id, l.name,
           (SELECT COUNT(*) FROM note_labels nl JOIN notes n ON n.id = nl.noteId
-           WHERE nl.labelId = l.id AND n.deletedAt IS NULL) AS noteCount
+           WHERE nl.labelId = l.id AND n.deletedAt IS NULL AND n.locked = 0) AS noteCount
         FROM labels l
         ORDER BY l.name COLLATE NOCASE, l.id
         """

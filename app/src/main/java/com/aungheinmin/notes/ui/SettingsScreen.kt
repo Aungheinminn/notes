@@ -64,6 +64,8 @@ import com.aungheinmin.notes.data.AccountState
 import com.aungheinmin.notes.data.AppLanguage
 import com.aungheinmin.notes.data.GoogleProfile
 import com.aungheinmin.notes.data.NoteSort
+import com.aungheinmin.notes.data.PinMode
+import com.aungheinmin.notes.data.Vault
 import com.aungheinmin.notes.data.Settings
 import com.aungheinmin.notes.data.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -75,7 +77,17 @@ import java.net.URL
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: Settings, account: AccountRepository, onBack: () -> Unit) {
+fun SettingsScreen(
+    settings: Settings,
+    account: AccountRepository,
+    vault: Vault,
+    onBack: () -> Unit,
+    onPin: (PinMode) -> Unit,
+    message: Int? = null,
+    onMessageShown: () -> Unit = {},
+) {
+    val hasPin by vault.hasPin.collectAsStateWithLifecycle()
+    var confirmRemovePin by rememberSaveable { mutableStateOf(false) }
     val themeMode by settings.themeMode.collectAsStateWithLifecycle()
     val sort by settings.sort.collectAsStateWithLifecycle()
     val groupByDate by settings.groupByDate.collectAsStateWithLifecycle()
@@ -101,6 +113,13 @@ fun SettingsScreen(settings: Settings, account: AccountRepository, onBack: () ->
                 actionLabel = retry?.let { context.getString(R.string.retry) },
             )
             if (result == SnackbarResult.ActionPerformed) retry?.invoke()
+        }
+    }
+
+    LaunchedEffect(message) {
+        message?.let {
+            showMessage(it)
+            onMessageShown()
         }
     }
 
@@ -274,8 +293,51 @@ fun SettingsScreen(settings: Settings, account: AccountRepository, onBack: () ->
                 Footnote(stringResource(R.string.note_colors_setting_hint))
             }
 
+            item { SectionHeader(stringResource(R.string.locked_notes)) }
+            item {
+                val rows = if (hasPin) 2 else 1
+                GroupedRow(index = 0, count = rows, onClick = { onPin(if (hasPin) PinMode.CHANGE else PinMode.CREATE) }) {
+                    Text(
+                        stringResource(if (hasPin) R.string.change_pin else R.string.set_up_pin),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(NotesIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (hasPin) {
+                    GroupedRow(index = 1, count = rows, onClick = {
+                        // Without a PIN the phone's lock is the only way into locked notes, so it has to exist.
+                        if (vault.phoneLockAvailable) confirmRemovePin = true else showMessage(R.string.remove_pin_needs_screen_lock)
+                    }) {
+                        Text(
+                            stringResource(R.string.remove_pin),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
             item { Footnote(stringResource(R.string.settings_footer), top = 24.dp) }
         }
+    }
+
+    if (confirmRemovePin) {
+        AlertDialog(
+            onDismissRequest = { confirmRemovePin = false },
+            title = { Text(stringResource(R.string.remove_pin_title)) },
+            text = { Text(stringResource(R.string.remove_pin_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRemovePin = false
+                    onPin(PinMode.REMOVE)
+                }) {
+                    Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmRemovePin = false }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 
     if (confirmSignOut) {

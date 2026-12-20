@@ -186,6 +186,7 @@ fun NoteActionsSheet(
     onMove: () -> Unit,
     onDelete: () -> Unit,
     onLabels: () -> Unit,
+    onToggleLock: () -> Unit,
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -218,6 +219,10 @@ fun NoteActionsSheet(
         ) { closeThen(onTogglePin) }
         SheetItem(NotesIcons.MoveToFolder, stringResource(R.string.move)) { closeThen(onMove) }
         SheetItem(NotesIcons.Tag, stringResource(R.string.labels)) { closeThen(onLabels) }
+        SheetItem(
+            icon = if (note.locked) NotesIcons.Unlock else NotesIcons.Lock,
+            label = stringResource(if (note.locked) R.string.unlock else R.string.lock_note),
+        ) { closeThen(onToggleLock) }
         SheetItem(NotesIcons.Delete, stringResource(R.string.delete), MaterialTheme.colorScheme.error) {
             closeThen(onDelete)
         }
