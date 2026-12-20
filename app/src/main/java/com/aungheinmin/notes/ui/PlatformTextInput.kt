@@ -1,14 +1,10 @@
 package com.aungheinmin.notes.ui
 
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.text.Editable
 import android.text.InputType
-import android.text.Spanned
-import android.text.TextPaint
 import android.text.TextWatcher
-import android.text.style.MetricAffectingSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -86,7 +82,6 @@ fun PlatformTextInput(
 
     AndroidView(
         factory = { context ->
-            val myanmar = ResourcesCompat.getFont(context, R.font.noto_sans_myanmar)
             EditText(context).apply {
                 background = null
                 setPadding(0, 0, 0, 0)
@@ -100,16 +95,13 @@ fun PlatformTextInput(
                 } else {
                     isSingleLine = true
                 }
+                // After the input type and line mode, which can reset it.
+                typeface = ResourcesCompat.getFont(context, R.font.noto_sans_myanmar)
                 setText(value)
-                myanmar?.let { text.markMyanmar(it) }
                 addTextChangedListener(object : TextWatcher {
                     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                     override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-                    override fun afterTextChanged(s: Editable?) {
-                        if (s == null) return
-                        myanmar?.let { s.markMyanmar(it) }
-                        currentOnValueChange(s.toString())
-                    }
+                    override fun afterTextChanged(s: Editable?) = currentOnValueChange(s?.toString().orEmpty())
                 })
                 setOnFocusChangeListener { _, hasFocus -> currentOnFocusChange(hasFocus) }
                 setOnEditorActionListener { _, actionId, _ ->
@@ -150,32 +142,4 @@ fun PlatformTextInput(
         },
         modifier = if (focusRequester != null) modifier.focusRequester(focusRequester) else modifier,
     )
-}
-
-/**
- * Sets the bundled Myanmar font on just the Myanmar runs, as [addMyanmarFont] does for Compose text, so Latin keeps
- * the system font's metrics.
- */
-private fun Editable.markMyanmar(typeface: Typeface) {
-    getSpans(0, length, MyanmarTypefaceSpan::class.java).forEach(::removeSpan)
-    var i = 0
-    while (i < length) {
-        if (!isMyanmar(this[i])) {
-            i++
-            continue
-        }
-        val start = i
-        while (i < length && isMyanmar(this[i])) i++
-        setSpan(MyanmarTypefaceSpan(typeface), start, i, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-    }
-}
-
-private class MyanmarTypefaceSpan(private val typeface: Typeface) : MetricAffectingSpan() {
-    override fun updateDrawState(paint: TextPaint) {
-        paint.typeface = typeface
-    }
-
-    override fun updateMeasureState(paint: TextPaint) {
-        paint.typeface = typeface
-    }
 }
