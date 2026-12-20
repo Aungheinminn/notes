@@ -74,7 +74,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -89,6 +88,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -137,7 +137,7 @@ import com.aungheinmin.notes.data.toggleList
 import com.aungheinmin.notes.data.toggleMark
 import com.aungheinmin.notes.data.toggleQuote
 import com.aungheinmin.notes.ui.theme.label
-import com.aungheinmin.notes.ui.theme.swatch
+import com.aungheinmin.notes.ui.theme.onTint
 import com.aungheinmin.notes.ui.theme.tint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
@@ -566,8 +566,11 @@ fun EditorScreen(
     val unsaved by draft.unsaved.collectAsStateWithLifecycle()
     val noteColor = note?.noteColor ?: unsaved.color
     val pinned = note?.pinned ?: unsaved.pinned
-    val surface = MaterialTheme.colorScheme.surfaceContainer
-    val background = if (noteColor == NoteColor.DEFAULT) surface else lerp(surface, noteColor.tint, 0.7f)
+    val background = MaterialTheme.colorScheme.background
+    val barColor = if (noteColor == NoteColor.DEFAULT) background else noteColor.tint
+    val barIcons = if (noteColor == NoteColor.DEFAULT) primary else noteColor.onTint
+    val titleHint = myanmarText(stringResource(R.string.style_title))
+    val hintColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
     var colorSheet by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -577,21 +580,21 @@ fun EditorScreen(
                 navigationIcon = {
                     Row {
                         IconButton(onClick = close) {
-                            Icon(NotesIcons.Back, contentDescription = stringResource(R.string.back), tint = primary)
+                            Icon(NotesIcons.Back, contentDescription = stringResource(R.string.back), tint = barIcons)
                         }
                         if (editing) {
                             IconButton(onClick = ::undo, enabled = canUndo) {
                                 Icon(
                                     NotesIcons.Undo,
                                     contentDescription = stringResource(R.string.undo),
-                                    tint = if (canUndo) primary else primary.copy(alpha = 0.38f),
+                                    tint = if (canUndo) barIcons else barIcons.copy(alpha = 0.38f),
                                 )
                             }
                             IconButton(onClick = ::redo, enabled = canRedo) {
                                 Icon(
                                     NotesIcons.Redo,
                                     contentDescription = stringResource(R.string.redo),
-                                    tint = if (canRedo) primary else primary.copy(alpha = 0.38f),
+                                    tint = if (canRedo) barIcons else barIcons.copy(alpha = 0.38f),
                                 )
                             }
                         }
@@ -614,14 +617,14 @@ fun EditorScreen(
                             Icon(
                                 if (pinned) NotesIcons.PushPin else NotesIcons.PushPinOutline,
                                 contentDescription = stringResource(R.string.pin),
-                                tint = primary,
+                                tint = barIcons,
                             )
                         }
                     }
                     if (!editing) {
                         if (value.doc.text.isNotBlank()) {
                             IconButton(onClick = { shareNote(context, value.doc.plainText(drawingLabel)) }) {
-                                Icon(NotesIcons.Share, contentDescription = stringResource(R.string.share), tint = primary)
+                                Icon(NotesIcons.Share, contentDescription = stringResource(R.string.share), tint = barIcons)
                             }
                         }
                         if (current != null) {
@@ -634,7 +637,7 @@ fun EditorScreen(
                                 }
                                 onClose()
                             }) {
-                                Icon(NotesIcons.Delete, contentDescription = stringResource(R.string.delete), tint = primary)
+                                Icon(NotesIcons.Delete, contentDescription = stringResource(R.string.delete), tint = barIcons)
                             }
                         }
                     } else {
@@ -650,7 +653,7 @@ fun EditorScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor),
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -698,7 +701,12 @@ fun EditorScreen(
                                     else -> commit(change)
                                 }
                             },
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                // The Burmese UI's font would give Latin text its tall line metrics; Myanmar runs
+                                // get it from the transformation instead.
+                                fontFamily = FontFamily.Default,
+                            ),
                             cursorBrush = SolidColor(primary),
                             visualTransformation = transformation,
                             onTextLayout = { layout = it },
@@ -711,6 +719,7 @@ fun EditorScreen(
                                             .drawBehind {
                                                 layout?.let {
                                                     if (lineDividers) drawRuledLines(value.doc, it, ruleColor)
+                                                    drawTitleHint(value.doc, it, titleHint, hintColor, measurer)
                                                     drawLineDecorations(value.doc, it, richColors, measurer, flashLines, flashAlpha.value)
                                                     calcAnswer?.let { answer ->
                                                         drawCalcHint(value.doc, it, value.selectionStart, answer, calcColor, measurer)
@@ -836,12 +845,15 @@ fun EditorScreen(
     }
 }
 
-/** An 18dp ring in the note's color with a dot inside it, or an empty ring for Default. */
+/**
+ * An 18dp ring with a dot inside it, or an empty ring for Default. A colored note's top bar is already its color,
+ * so the dot takes the bar's icon color to stay visible.
+ */
 @Composable
 private fun NoteColorDot(color: NoteColor) {
-    val ring = if (color == NoteColor.DEFAULT) MaterialTheme.colorScheme.primary.copy(alpha = 0.75f) else color.swatch
+    val ring = if (color == NoteColor.DEFAULT) MaterialTheme.colorScheme.primary.copy(alpha = 0.75f) else color.onTint
     Box(Modifier.size(18.dp).border(1.5.dp, ring, CircleShape), contentAlignment = Alignment.Center) {
-        if (color != NoteColor.DEFAULT) Box(Modifier.size(10.dp).background(color.swatch, CircleShape))
+        if (color != NoteColor.DEFAULT) Box(Modifier.size(10.dp).background(ring, CircleShape))
     }
 }
 

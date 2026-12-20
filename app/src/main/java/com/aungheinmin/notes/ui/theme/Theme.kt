@@ -77,8 +77,9 @@ fun NotesTheme(dark: Boolean, content: @Composable () -> Unit) {
 }
 
 /**
- * The font only has Myanmar glyphs, so Latin text still falls back to the system font. Bundling it keeps Burmese
- * readable on phones whose system Myanmar font is a custom one (such as Yamin) that misplaces Unicode marks.
+ * Bundled so Burmese stays readable on phones whose system Myanmar font is a custom one (such as Yamin) that
+ * misplaces Unicode marks. It only has Myanmar glyphs, and its line metrics are far taller than Latin fonts', so
+ * outside the Burmese UI it is set only on Myanmar runs (see addMyanmarFont).
  */
 val NotoSansMyanmar = FontFamily(
     Font(R.font.noto_sans_myanmar_regular, FontWeight.Normal),
@@ -105,7 +106,7 @@ private fun Typography.map(transform: TextStyle.() -> TextStyle) = copy(
     labelSmall = labelSmall.transform(),
 )
 
-private val DefaultTypography = Typography().map { copy(fontFamily = NotoSansMyanmar) }
+private val DefaultTypography = Typography()
 
 /** Material's fixed line heights are sized for Latin text and cut off the stacked marks in Burmese words. */
-private val BurmeseTypography = DefaultTypography.map { copy(lineHeight = TextUnit.Unspecified) }
+private val BurmeseTypography = DefaultTypography.map { copy(fontFamily = NotoSansMyanmar, lineHeight = TextUnit.Unspecified) }

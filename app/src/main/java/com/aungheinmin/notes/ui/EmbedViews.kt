@@ -239,6 +239,7 @@ private fun TableCell(
                 lineHeight = 20.sp,
             ),
             cursorBrush = SolidColor(accent),
+            visualTransformation = MyanmarFontTransformation,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { onDown() }),
             modifier = Modifier

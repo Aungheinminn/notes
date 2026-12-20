@@ -96,7 +96,9 @@ data class RichColors(
 /**
  * Shows the doc's styles over the plain text the field edits. Offsets map one to one; the only addition is a
  * zero-width space at the end so an empty last line can still carry its paragraph style, which places the caret
- * after its box or marker. A table or drawing line is an invisible character on a line [embedHeights] pixels tall
+ * after its box or marker. Every line is its own paragraph, and a paragraph style already starts a new line, so
+ * line breaks are shown as zero-width spaces: a paragraph ending in a real line break gets a second, empty layout
+ * line that the caret can't reach but that still takes up a line's height. A table or drawing line is an invisible character on a line [embedHeights] pixels tall
  * (by embed ordinal), leaving room for the block the editor lays over it.
  */
 class RichTransformation(
@@ -109,8 +111,8 @@ class RichTransformation(
         if (text.text != doc.text) return TransformedText(text, OffsetMapping.Identity)
         val length = text.length
         val styled = buildAnnotatedString {
-            append(text.text)
-            append('​')
+            append(text.text.replace('\n', '\u200B'))
+            append('\u200B')
             var embeds = 0
             doc.lines.forEachIndexed { i, line ->
                 val start = doc.lineStart(i)
@@ -128,6 +130,7 @@ class RichTransformation(
                 addMarks(line, start)
                 for (link in findLinks(line.text)) addStyle(linkStyle(line.check == true), start + link.first, start + link.last + 1)
             }
+            addMyanmarFont(text.text)
         }
         return TransformedText(styled, object : OffsetMapping {
             override fun originalToTransformed(offset: Int): Int = offset
@@ -213,6 +216,16 @@ fun DrawScope.drawCalcHint(doc: RichDoc, layout: TextLayoutResult, caret: Int, a
     val cursor = layout.getCursorRect(caret)
     val baseline = layout.getLineBaseline(layout.getLineForOffset(caret))
     drawText(result, topLeft = Offset(cursor.left + 2.dp.toPx(), baseline - result.firstBaseline))
+}
+
+/** [hint] faintly in the first line while it is empty, where the note's title goes. */
+fun DrawScope.drawTitleHint(doc: RichDoc, layout: TextLayoutResult, hint: AnnotatedString, color: Color, measurer: TextMeasurer) {
+    if (layout.layoutInput.text.length != doc.text.length + 1) return
+    val first = doc.lines.first()
+    if (first.text.isNotEmpty() || first.embed != null) return
+    val look = lineLook(doc.effectiveStyle(0))
+    val result = measurer.measure(hint, TextStyle(color = color, fontSize = look.size, fontWeight = look.weight, fontFamily = look.family))
+    drawText(result, topLeft = Offset(geometry(first).textX.toPx(), layout.getLineBaseline(0) - result.firstBaseline))
 }
 
 /** The web address under [position] in the text layout, or null. */

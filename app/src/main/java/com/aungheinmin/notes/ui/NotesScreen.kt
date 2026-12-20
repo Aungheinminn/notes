@@ -94,7 +94,7 @@ fun NotesScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LargeTopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(myanmarText(title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -180,7 +180,7 @@ fun NotesScreen(
                 Column {
                     folders.forEach { target ->
                         Text(
-                            target.name,
+                            myanmarText(target.name),
                             style = MaterialTheme.typography.bodyLarge,
                             color = if (target.id == folderId) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
                             modifier = Modifier
