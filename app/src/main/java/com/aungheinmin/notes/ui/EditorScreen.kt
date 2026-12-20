@@ -824,7 +824,7 @@ fun EditorScreen(
             // Kept out of the scrolling text so the ruled lines never run through them, and hidden while typing to
             // leave the room to the text.
             if (labelNames.isNotEmpty() && !editing) {
-                LabelTags(
+                LabelChips(
                     names = labelNames,
                     onClick = { labelSheet = true },
                     modifier = Modifier
