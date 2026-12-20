@@ -6,6 +6,10 @@ This pre-release is for testing the fix for typing that stops after a backspace.
 
 **Search, folder and label names, table cells:** these boxes are now set up the same way as Kashy's, which doesn't have this problem.
 
+**Floating toolbar:** the toolbar at the bottom of a note now floats over it, and the tick (Done) closes the keyboard.
+
+**Taller lines:** a little more space between lines.
+
 Please check typing and backspace with your Burmese and English keyboards, plus how headings, checklists, lists and the ruled lines look.
 
 ## Install
