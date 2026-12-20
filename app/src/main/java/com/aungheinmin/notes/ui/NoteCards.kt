@@ -56,6 +56,7 @@ import com.aungheinmin.notes.data.noteTitle
 import com.aungheinmin.notes.ui.theme.LocalDarkTheme
 import com.aungheinmin.notes.ui.theme.label
 import com.aungheinmin.notes.ui.theme.swatch
+import com.aungheinmin.notes.ui.theme.onTint
 import com.aungheinmin.notes.ui.theme.tint
 import kotlinx.coroutines.launch
 
@@ -90,7 +91,7 @@ fun NoteCard(
     modifier: Modifier = Modifier,
 ) {
     val tint = note.noteColor.tint
-    val onCard = MaterialTheme.colorScheme.onSurface
+    val onCard = note.noteColor.onTint
     Box(modifier.padding(horizontal = 12.dp, vertical = 4.dp).clip(CardShape)) {
         Column(
             Modifier
@@ -105,6 +106,7 @@ fun NoteCard(
                     highlighted(noteTitle(note.body) ?: stringResource(R.string.new_note), query),
                     style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp),
                     fontWeight = FontWeight.Bold,
+                    color = onCard,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -113,7 +115,7 @@ fun NoteCard(
                     Icon(
                         NotesIcons.PushPin,
                         contentDescription = stringResource(R.string.pinned),
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = if (note.noteColor == NoteColor.DEFAULT) MaterialTheme.colorScheme.primary else onCard,
                         modifier = Modifier.padding(start = 5.dp).size(13.dp),
                     )
                 }

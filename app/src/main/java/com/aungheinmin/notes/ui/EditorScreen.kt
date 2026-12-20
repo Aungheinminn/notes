@@ -138,6 +138,7 @@ import com.aungheinmin.notes.data.toggleMark
 import com.aungheinmin.notes.data.toggleQuote
 import com.aungheinmin.notes.ui.theme.label
 import com.aungheinmin.notes.ui.theme.swatch
+import com.aungheinmin.notes.ui.theme.onTint
 import com.aungheinmin.notes.ui.theme.tint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
@@ -568,6 +569,7 @@ fun EditorScreen(
     val pinned = note?.pinned ?: unsaved.pinned
     val background = MaterialTheme.colorScheme.background
     val barColor = if (noteColor == NoteColor.DEFAULT) background else noteColor.tint
+    val barIcons = if (noteColor == NoteColor.DEFAULT) primary else noteColor.onTint
     val titleHint = myanmarText(stringResource(R.string.style_title))
     val hintColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
     var colorSheet by remember { mutableStateOf(false) }
@@ -579,21 +581,21 @@ fun EditorScreen(
                 navigationIcon = {
                     Row {
                         IconButton(onClick = close) {
-                            Icon(NotesIcons.Back, contentDescription = stringResource(R.string.back), tint = primary)
+                            Icon(NotesIcons.Back, contentDescription = stringResource(R.string.back), tint = barIcons)
                         }
                         if (editing) {
                             IconButton(onClick = ::undo, enabled = canUndo) {
                                 Icon(
                                     NotesIcons.Undo,
                                     contentDescription = stringResource(R.string.undo),
-                                    tint = if (canUndo) primary else primary.copy(alpha = 0.38f),
+                                    tint = if (canUndo) barIcons else barIcons.copy(alpha = 0.38f),
                                 )
                             }
                             IconButton(onClick = ::redo, enabled = canRedo) {
                                 Icon(
                                     NotesIcons.Redo,
                                     contentDescription = stringResource(R.string.redo),
-                                    tint = if (canRedo) primary else primary.copy(alpha = 0.38f),
+                                    tint = if (canRedo) barIcons else barIcons.copy(alpha = 0.38f),
                                 )
                             }
                         }
@@ -616,14 +618,14 @@ fun EditorScreen(
                             Icon(
                                 if (pinned) NotesIcons.PushPin else NotesIcons.PushPinOutline,
                                 contentDescription = stringResource(R.string.pin),
-                                tint = primary,
+                                tint = barIcons,
                             )
                         }
                     }
                     if (!editing) {
                         if (value.doc.text.isNotBlank()) {
                             IconButton(onClick = { shareNote(context, value.doc.plainText(drawingLabel)) }) {
-                                Icon(NotesIcons.Share, contentDescription = stringResource(R.string.share), tint = primary)
+                                Icon(NotesIcons.Share, contentDescription = stringResource(R.string.share), tint = barIcons)
                             }
                         }
                         if (current != null) {
@@ -636,7 +638,7 @@ fun EditorScreen(
                                 }
                                 onClose()
                             }) {
-                                Icon(NotesIcons.Delete, contentDescription = stringResource(R.string.delete), tint = primary)
+                                Icon(NotesIcons.Delete, contentDescription = stringResource(R.string.delete), tint = barIcons)
                             }
                         }
                     } else {
