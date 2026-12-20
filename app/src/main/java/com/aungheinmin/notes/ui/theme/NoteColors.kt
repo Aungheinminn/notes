@@ -3,9 +3,16 @@ package com.aungheinmin.notes.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.aungheinmin.notes.R
 import com.aungheinmin.notes.data.NoteColor
+
+/**
+ * Whether note colors are on in Settings. When off the app shows and offers no colors anywhere, but every note keeps
+ * the color it has, so turning them back on brings them all back.
+ */
+val LocalNoteColors = compositionLocalOf { true }
 
 private class NotePalette(val swatchLight: Color, val swatchDark: Color)
 

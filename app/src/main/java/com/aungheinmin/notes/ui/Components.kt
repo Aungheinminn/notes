@@ -39,7 +39,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
@@ -125,7 +123,8 @@ fun SectionHeader(text: String) {
 }
 
 /**
- * The bottom toolbar on list screens: a search pill, and one pill holding New Label and New Note. The search pill is
+ * The bottom toolbar on list screens: a search pill, and a round button that makes a note on a tap and offers New
+ * note and New label on a hold. The search pill is
  * a live field, or, with [onSearchClick], a button that opens search elsewhere. While search is in use the field
  * takes the whole bar with a close button; closing clears it and brings the actions back. It rides above the
  * keyboard while typing. A [token] is a filter picked from search suggestions, shown in the field before the text;
@@ -147,6 +146,8 @@ fun SearchBottomBar(
     stepActive: Boolean = false,
     onClose: () -> Unit = {},
     onSearchingChange: (Boolean) -> Unit = {},
+    /** On the Labels screen a tap on the round button makes a label instead of a note. */
+    labelFirst: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     val searching = onSearchClick == null && (focused || query.isNotEmpty() || token != null || stepActive)
@@ -222,17 +223,13 @@ fun SearchBottomBar(
             enter = fadeIn() + expandHorizontally(expandFrom = Alignment.Start),
             exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.Start),
         ) {
-            Row(
-                Modifier
-                    .padding(start = 8.dp)
-                    .height(BottomControlSize)
-                    .floatingPill(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BarAction(NotesIcons.Tag, stringResource(R.string.new_label), onNewLabel)
-                VerticalDivider(Modifier.height(20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                BarAction(NotesIcons.Compose, stringResource(R.string.new_note), onCompose)
-            }
+            NewMenuButton(
+                size = BottomControlSize,
+                onNewNote = onCompose,
+                onNewLabel = onNewLabel,
+                labelFirst = labelFirst,
+                modifier = Modifier.padding(start = 10.dp),
+            )
         }
     }
 }
@@ -247,16 +244,6 @@ fun Modifier.floatingPill(): Modifier = this
         CircleShape,
     )
     .clip(CircleShape)
-
-@Composable
-private fun BarAction(icon: ImageVector, description: String, onClick: () -> Unit) {
-    Box(
-        Modifier.size(width = 48.dp, height = BottomControlSize).clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = description, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-    }
-}
 
 /** A filter shown inside the search field: a tag icon, or a [dot] of a note color, then [text]. */
 class SearchToken(val text: String, val dot: Color? = null)

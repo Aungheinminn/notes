@@ -80,6 +80,7 @@ fun SettingsScreen(settings: Settings, account: AccountRepository, onBack: () ->
     val sort by settings.sort.collectAsStateWithLifecycle()
     val groupByDate by settings.groupByDate.collectAsStateWithLifecycle()
     val lineDividers by settings.lineDividers.collectAsStateWithLifecycle()
+    val noteColors by settings.noteColors.collectAsStateWithLifecycle()
     val language by settings.language.collectAsStateWithLifecycle()
     val accountState by account.state.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -262,6 +263,15 @@ fun SettingsScreen(settings: Settings, account: AccountRepository, onBack: () ->
                     Switch(checked = lineDividers, onCheckedChange = { settings.setLineDividers(it) })
                 }
                 Footnote(stringResource(R.string.line_dividers_hint))
+            }
+            item {
+                Box(Modifier.padding(top = 20.dp)) {
+                    GroupedRow(index = 0, count = 1, onClick = { settings.setNoteColors(!noteColors) }) {
+                        Text(stringResource(R.string.note_colors_setting), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Switch(checked = noteColors, onCheckedChange = { settings.setNoteColors(it) })
+                    }
+                }
+                Footnote(stringResource(R.string.note_colors_setting_hint))
             }
 
             item { Footnote(stringResource(R.string.settings_footer), top = 24.dp) }

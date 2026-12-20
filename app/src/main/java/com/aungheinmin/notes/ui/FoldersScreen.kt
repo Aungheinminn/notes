@@ -40,6 +40,7 @@ import com.aungheinmin.notes.data.DEFAULT_FOLDER_ID
 import com.aungheinmin.notes.data.FolderSummary
 import com.aungheinmin.notes.data.NoteColor
 import com.aungheinmin.notes.data.NotesRepository
+import com.aungheinmin.notes.ui.theme.LocalNoteColors
 import com.aungheinmin.notes.ui.theme.label
 import com.aungheinmin.notes.ui.theme.swatch
 import kotlinx.coroutines.launch
@@ -62,6 +63,7 @@ fun FoldersScreen(
     val labels by remember { repository.labelSummaries() }.collectAsStateWithLifecycle(emptyList())
     var creatingLabel by rememberSaveable { mutableStateOf(false) }
     val colorCounts by remember { repository.colorCounts() }.collectAsStateWithLifecycle(emptyList())
+    val noteColors = LocalNoteColors.current
 
     var creating by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -155,7 +157,7 @@ fun FoldersScreen(
                     )
                 }
             }
-            if (colorCounts.isNotEmpty()) {
+            if (noteColors && colorCounts.isNotEmpty()) {
                 item(key = "colors-header") {
                     Text(
                         stringResource(R.string.colors),

@@ -53,6 +53,7 @@ import com.aungheinmin.notes.data.NotesRepository
 import com.aungheinmin.notes.data.filterChipColors
 import com.aungheinmin.notes.data.labelsMatch
 import com.aungheinmin.notes.data.noteColor
+import com.aungheinmin.notes.ui.theme.LocalNoteColors
 import com.aungheinmin.notes.ui.theme.label
 import com.aungheinmin.notes.ui.theme.swatch
 import kotlinx.coroutines.flow.flowOf
@@ -100,6 +101,14 @@ fun NotesScreen(
     var labelsToken by rememberSaveable { mutableStateOf(false) }
     var colorToken by rememberSaveable { mutableStateOf<NoteColor?>(null) }
     var pickingColor by rememberSaveable { mutableStateOf(false) }
+    val noteColors = LocalNoteColors.current
+    LaunchedEffect(noteColors) {
+        if (!noteColors) {
+            colorFilter = null
+            colorToken = null
+            pickingColor = false
+        }
+    }
     var searching by remember { mutableStateOf(false) }
     // One level up: color results -> colors -> Suggested.
     val searchBack: () -> Unit = {
@@ -154,11 +163,12 @@ fun NotesScreen(
                 searchController = searchInput,
                 token = when {
                     labelsToken -> SearchToken(stringResource(R.string.labels))
-                    else -> colorToken?.let { SearchToken(stringResource(it.label), it.swatch) }
+                    noteColors -> colorToken?.let { SearchToken(stringResource(it.label), it.swatch) }
+                    else -> null
                 },
                 onClearToken = { labelsToken = false; colorToken = null; pickingColor = false },
                 onTokenBackspace = searchBack,
-                stepActive = pickingColor,
+                stepActive = noteColors && pickingColor,
                 onClose = { labelsToken = false; colorToken = null; pickingColor = false },
                 onSearchingChange = { searching = it },
             )
@@ -170,8 +180,10 @@ fun NotesScreen(
             contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 16.dp),
         ) {
             val scope = all.orEmpty()
-            if (searching && query.isEmpty() && !labelsToken && colorToken == null) {
-                if (pickingColor) {
+            // With colors off, a label's list has nothing to suggest, so it keeps showing its notes.
+            val suggest = noteColors || labelId == null
+            if (suggest && searching && query.isEmpty() && !labelsToken && (!noteColors || colorToken == null)) {
+                if (noteColors && pickingColor) {
                     item(key = "suggested-back") {
                         TextButton(onClick = { pickingColor = false }, modifier = Modifier.padding(start = 4.dp)) {
                             Icon(NotesIcons.Back, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(18.dp))
@@ -194,7 +206,7 @@ fun NotesScreen(
                     item(key = "suggested") { SectionHeader(stringResource(R.string.suggested)) }
                     val rows = listOfNotNull(
                         if (labelId == null) Triple(NotesIcons.Tag, R.string.notes_with_labels, scope.count { !noteLabels[it.id].isNullOrEmpty() }) else null,
-                        Triple(NotesIcons.Palette, R.string.notes_with_color, scope.count { it.noteColor != NoteColor.DEFAULT }),
+                        if (noteColors) Triple(NotesIcons.Palette, R.string.notes_with_color, scope.count { it.noteColor != NoteColor.DEFAULT }) else null,
                     )
                     itemsIndexed(rows, key = { _, row -> "suggestion-${row.second}" }) { i, (icon, name, count) ->
                         FolderRow(
@@ -209,13 +221,13 @@ fun NotesScreen(
                 }
                 return@LazyColumn
             }
-            if (colorToken == null) {
+            if (noteColors && colorToken == null) {
                 item(key = "chips") {
                     ColorFilterChips(filterChipColors, colorFilter) { colorFilter = it }
                 }
             }
             val matched = notes ?: return@LazyColumn
-            val color = colorToken ?: colorFilter
+            val color = if (noteColors) colorToken ?: colorFilter else null
             // With the Labels token, typed text also finds notes by their label names.
             val labelMatch = { note: Note -> labelsToken && labelsMatch(noteLabels[note.id].orEmpty().map { it.name }, query) }
             val found = if (labelsToken && query.isNotBlank()) {
@@ -256,8 +268,6 @@ fun NotesScreen(
                         query = query,
                         onClick = { onOpenNote(note) },
                         onLongClick = { menuFor = note.id },
-                        labels = noteLabels[note.id].orEmpty().map { it.name },
-                        highlightLabels = labelsToken,
                     )
                 }
             }

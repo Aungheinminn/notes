@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,8 +31,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -49,18 +49,17 @@ import androidx.compose.ui.unit.sp
 import com.aungheinmin.notes.R
 import com.aungheinmin.notes.data.Note
 import com.aungheinmin.notes.data.NoteColor
-import com.aungheinmin.notes.data.cardPreview
 import com.aungheinmin.notes.data.matchRanges
 import com.aungheinmin.notes.data.noteColor
 import com.aungheinmin.notes.data.noteTitle
 import com.aungheinmin.notes.ui.theme.LocalDarkTheme
+import com.aungheinmin.notes.ui.theme.LocalNoteColors
 import com.aungheinmin.notes.ui.theme.label
 import com.aungheinmin.notes.ui.theme.swatch
-import com.aungheinmin.notes.ui.theme.onTint
-import com.aungheinmin.notes.ui.theme.tint
 import kotlinx.coroutines.launch
 
-private val CardShape = RoundedCornerShape(16.dp)
+private val CardShape = RoundedCornerShape(topStart = 0.dp, bottomStart = 0.dp, topEnd = 12.dp, bottomEnd = 12.dp)
+private val EdgeWidth = 4.dp
 private val ChipShape = RoundedCornerShape(16.dp)
 
 @Composable
@@ -79,7 +78,7 @@ private fun highlighted(text: String, query: String): AnnotatedString {
     }
 }
 
-/** One note in a list, as a card in its color's tint. [query] is highlighted wherever it appears. */
+/** One note in a list: its title and date on a neutral card edged in the note's color. [query] is highlighted in the title. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NoteCard(
@@ -89,63 +88,45 @@ fun NoteCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
-    labels: List<String> = emptyList(),
-    /** Whether [query] is also highlighted in the label names, when the search matched them. */
-    highlightLabels: Boolean = false,
 ) {
-    val tint = note.noteColor.tint
-    val onCard = note.noteColor.onTint
-    Box(modifier.padding(horizontal = 12.dp, vertical = 4.dp).clip(CardShape)) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(tint)
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 11.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    highlighted(noteTitle(note.body) ?: stringResource(R.string.new_note), query),
-                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp),
-                    fontWeight = FontWeight.Bold,
-                    color = onCard,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (note.pinned) {
-                    Icon(
-                        NotesIcons.PushPin,
-                        contentDescription = stringResource(R.string.pinned),
-                        tint = if (note.noteColor == NoteColor.DEFAULT) MaterialTheme.colorScheme.primary else onCard,
-                        modifier = Modifier.padding(start = 5.dp).size(13.dp),
-                    )
-                }
-            }
+    val scheme = MaterialTheme.colorScheme
+    val edge = if (LocalNoteColors.current) note.noteColor.swatch else null
+    Row(
+        modifier
+            .padding(horizontal = 12.dp, vertical = 3.dp)
+            .fillMaxWidth()
+            .clip(CardShape)
+            .background(scheme.surfaceContainer)
+            .then(if (edge != null) Modifier.drawBehind { drawRect(edge, size = Size(EdgeWidth.toPx(), size.height)) } else Modifier)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(start = if (edge != null) EdgeWidth + 12.dp else 14.dp, end = 14.dp, top = 11.dp, bottom = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.weight(1f).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                highlighted(cardPreview(note.body, query) ?: stringResource(R.string.no_additional_text), query),
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp),
-                color = lerp(tint, onCard, 0.62f),
-                maxLines = 2,
+                highlighted(noteTitle(note.body) ?: stringResource(R.string.new_note), query),
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurface,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
-            val meta = lerp(tint, onCard, 0.52f)
-            val metaStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp)
-            Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(formatNoteDate(date), style = metaStyle, color = meta)
-                if (labels.isNotEmpty()) {
-                    Icon(NotesIcons.Tag, contentDescription = null, tint = meta, modifier = Modifier.padding(start = 10.dp, end = 4.dp).size(11.dp))
-                    Text(
-                        labels.joinToString(", ").let { if (highlightLabels) highlighted(it, query) else myanmarText(it) },
-                        style = metaStyle,
-                        color = meta,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            if (note.pinned) {
+                Icon(
+                    NotesIcons.PushPin,
+                    contentDescription = stringResource(R.string.pinned),
+                    tint = scheme.primary,
+                    modifier = Modifier.padding(start = 5.dp).size(13.dp),
+                )
             }
         }
+        Text(
+            formatNoteDate(date),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
+            color = scheme.onSurfaceVariant,
+            maxLines = 1,
+        )
     }
 }
 
@@ -223,12 +204,14 @@ fun NoteActionsSheet(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
         )
-        NoteColorGrid(
-            selected = note.noteColor,
-            onSelect = onSetColor,
-            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-        )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        if (LocalNoteColors.current) {
+            NoteColorGrid(
+                selected = note.noteColor,
+                onSelect = onSetColor,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
         SheetItem(
             icon = if (note.pinned) NotesIcons.PushPin else NotesIcons.PushPinOutline,
             label = stringResource(if (note.pinned) R.string.unpin else R.string.pin),

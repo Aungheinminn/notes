@@ -15,6 +15,9 @@
 
     <string name="labels">Labels</string>
     <string name="new_label">New Label</string>
+    <string name="new_note_row">New note</string>
+    <string name="close_menu">Close menu</string>
+    <string name="more_options">More options</string>
     <string name="new_label_row">New label</string>
     <string name="label_name">Label name</string>
     <string name="rename_label">Rename Label</string>
@@ -121,6 +124,8 @@
     <string name="editor_section">Editor</string>
     <string name="line_dividers">Lines under text</string>
     <string name="line_dividers_hint">Draws a ruled line under every line in all notes.</string>
+    <string name="note_colors_setting">Note colors</string>
+    <string name="note_colors_setting_hint">When off, notes show no colors and can’t be colored. Notes keep their colors for when you turn this back on.</string>
     <string name="settings_footer">Notes are stored on this phone.</string>
 
     <string name="account">Account</string>

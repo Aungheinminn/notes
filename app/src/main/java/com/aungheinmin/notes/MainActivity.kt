@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +28,7 @@ import com.aungheinmin.notes.ui.LabelsScreen
 import com.aungheinmin.notes.ui.NotesScreen
 import com.aungheinmin.notes.ui.RecentlyDeletedScreen
 import com.aungheinmin.notes.ui.SettingsScreen
+import com.aungheinmin.notes.ui.theme.LocalNoteColors
 import com.aungheinmin.notes.ui.theme.isDarkTheme
 import com.aungheinmin.notes.ui.theme.NotesTheme
 import java.io.Serializable
@@ -77,6 +79,7 @@ class MainActivity : ComponentActivity() {
             val sort by settings.sort.collectAsStateWithLifecycle()
             val groupByDate by settings.groupByDate.collectAsStateWithLifecycle()
             val lineDividers by settings.lineDividers.collectAsStateWithLifecycle()
+            val noteColors by settings.noteColors.collectAsStateWithLifecycle()
             val language by settings.language.collectAsStateWithLifecycle()
             LaunchedEffect(language) { if (language != startLanguage) recreate() }
             val dark = isDarkTheme(themeMode)
@@ -91,7 +94,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose {}
             }
-            NotesTheme(dark) {
+            NotesTheme(dark) { CompositionLocalProvider(LocalNoteColors provides noteColors) {
                 var stack by rememberSaveable { mutableStateOf<List<Screen>>(listOf(Screen.Folders)) }
                 val push = { s: Screen -> stack = stack + s }
                 val pop = {
@@ -156,7 +159,7 @@ class MainActivity : ComponentActivity() {
                     is Screen.RecentlyDeleted -> RecentlyDeletedScreen(repository = repository, onBack = pop)
                     is Screen.Settings -> SettingsScreen(settings = settings, account = account, onBack = pop)
                 }
-            }
+            } }
         }
     }
 }

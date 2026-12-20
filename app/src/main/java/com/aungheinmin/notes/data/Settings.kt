@@ -27,6 +27,9 @@ class Settings(context: Context) {
     private val _lineDividers = MutableStateFlow(prefs.getBoolean(KEY_LINE_DIVIDERS, false))
     val lineDividers: StateFlow<Boolean> = _lineDividers.asStateFlow()
 
+    private val _noteColors = MutableStateFlow(prefs.getBoolean(KEY_NOTE_COLORS, true))
+    val noteColors: StateFlow<Boolean> = _noteColors.asStateFlow()
+
     private val _language = MutableStateFlow(readLanguage(prefs))
     val language: StateFlow<AppLanguage> = _language.asStateFlow()
 
@@ -56,6 +59,11 @@ class Settings(context: Context) {
         _lineDividers.value = enabled
     }
 
+    fun setNoteColors(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_NOTE_COLORS, enabled).apply()
+        _noteColors.value = enabled
+    }
+
     private inline fun <reified T : Enum<T>> enumPref(key: String, default: T): T =
         runCatching { enumValueOf<T>(prefs.getString(key, null)!!) }.getOrDefault(default)
 
@@ -66,6 +74,7 @@ class Settings(context: Context) {
         private const val KEY_SORT = "sort"
         private const val KEY_GROUP_BY_DATE = "group_by_date"
         private const val KEY_LINE_DIVIDERS = "line_dividers"
+        private const val KEY_NOTE_COLORS = "note_colors"
 
         private fun readLanguage(prefs: SharedPreferences) =
             runCatching { AppLanguage.valueOf(prefs.getString(KEY_LANGUAGE, null)!!) }.getOrDefault(AppLanguage.SYSTEM)

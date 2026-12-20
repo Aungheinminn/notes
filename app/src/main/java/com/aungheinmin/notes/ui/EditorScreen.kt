@@ -124,6 +124,7 @@ import com.aungheinmin.notes.data.toggleChecklist
 import com.aungheinmin.notes.data.toggleList
 import com.aungheinmin.notes.data.toggleMark
 import com.aungheinmin.notes.data.toggleQuote
+import com.aungheinmin.notes.ui.theme.LocalNoteColors
 import com.aungheinmin.notes.ui.theme.label
 import com.aungheinmin.notes.ui.theme.onTint
 import com.aungheinmin.notes.ui.theme.tint
@@ -142,6 +143,10 @@ private val CaretMargin = 56.dp
 private val ToolbarRoom = 58.dp
 private val BlockMargin = 8.dp
 private val DrawingHeight = 220.dp
+
+// A new note opens with blank lines under the title, so the body can be tapped into straight away instead of
+// pressing Enter first. Left untouched they are blank, so the note is still discarded as empty.
+private val NewNoteDoc = RichDoc(List(4) { RichLine() })
 
 private val RichValueSaver = listSaver<RichValue, Any>(
     save = { listOf(it.doc.toJson(), it.selectionStart, it.selectionEnd) },
@@ -172,7 +177,9 @@ fun EditorScreen(
     LaunchedEffect(draft) { draft.id.collect { it?.let(latestOnNoteCreated) } }
     val note by remember(id) { id?.let(repository::note) ?: flowOf(null) }.collectAsStateWithLifecycle(null)
 
-    var value by rememberSaveable(stateSaver = RichValueSaver) { mutableStateOf(RichValue(RichDoc.EMPTY)) }
+    var value by rememberSaveable(stateSaver = RichValueSaver) {
+        mutableStateOf(RichValue(if (noteId == null) NewNoteDoc else RichDoc.EMPTY))
+    }
     var loaded by rememberSaveable { mutableStateOf(noteId == null) }
     LaunchedEffect(Unit) {
         if (!loaded && noteId != null) {
@@ -582,7 +589,8 @@ fun EditorScreen(
     }
 
     val unsaved by draft.unsaved.collectAsStateWithLifecycle()
-    val noteColor = note?.noteColor ?: unsaved.color
+    val noteColors = LocalNoteColors.current
+    val noteColor = if (noteColors) note?.noteColor ?: unsaved.color else NoteColor.DEFAULT
     val allLabels by remember { repository.labelSummaries() }.collectAsStateWithLifecycle(emptyList())
     val noteLabels by remember { repository.noteLabels() }.collectAsStateWithLifecycle(emptyMap())
     val labelIds = id?.let { saved -> noteLabels[saved].orEmpty().map { it.labelId }.toSet() } ?: unsaved.labels
@@ -626,12 +634,14 @@ fun EditorScreen(
                 actions = {
                     val current = note
                     if (current != null || id == null) {
-                        val colorDescription = stringResource(R.string.note_color_named, stringResource(noteColor.label))
-                        IconButton(
-                            onClick = { colorSheet = true },
-                            modifier = Modifier.semantics { contentDescription = colorDescription },
-                        ) {
-                            NoteColorDot(noteColor)
+                        if (noteColors) {
+                            val colorDescription = stringResource(R.string.note_color_named, stringResource(noteColor.label))
+                            IconButton(
+                                onClick = { colorSheet = true },
+                                modifier = Modifier.semantics { contentDescription = colorDescription },
+                            ) {
+                                NoteColorDot(noteColor)
+                            }
                         }
                         val labelsDescription = if (labelNames.isEmpty()) {
                             stringResource(R.string.labels)
@@ -845,7 +855,7 @@ fun EditorScreen(
         )
     }
 
-    if (colorSheet) {
+    if (colorSheet && noteColors) {
         ModalBottomSheet(onDismissRequest = { colorSheet = false }) {
             Text(
                 stringResource(R.string.note_color),
