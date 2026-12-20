@@ -94,7 +94,13 @@ class MainActivity : ComponentActivity() {
             NotesTheme(dark) {
                 var stack by rememberSaveable { mutableStateOf<List<Screen>>(listOf(Screen.Folders)) }
                 val push = { s: Screen -> stack = stack + s }
-                val pop = { stack = stack.dropLast(1) }
+                val pop = {
+                    val rest = stack.dropLast(1)
+                    // A search opened from the home or Labels screen is gone once the note leaves composition (its
+                    // query isn't kept), so leaving a note opened from it goes back to where the search started.
+                    val searchBelow = stack.last() is Screen.Editor && (rest.lastOrNull() as? Screen.Notes)?.focusSearch == true
+                    stack = if (searchBelow) rest.dropLast(1) else rest
+                }
                 val newNote = { folderId: Long, labelId: Long? -> push(Screen.Editor(UUID.randomUUID().toString(), null, folderId, labelId)) }
                 BackHandler(enabled = stack.size > 1, onBack = pop)
 
