@@ -44,13 +44,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aungheinmin.notes.R
 import com.aungheinmin.notes.data.LabelSummary
@@ -271,15 +271,19 @@ private fun SheetRow(onClick: () -> Unit, content: @Composable RowScope.() -> Un
     )
 }
 
-/** A note's labels as small pills, sized as in the mockup; tapping any of them calls [onClick]. */
+/**
+ * A note's labels as small pills, sized as in the mockup; tapping any of them calls [onClick]. Sized in dp, text
+ * included, so a large system font size doesn't blow them up to several times the mockup.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LabelChips(names: List<String>, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val textSize = with(LocalDensity.current) { 12.dp.toSp() }
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         names.forEach { name ->
             Row(
                 Modifier
-                    .heightIn(min = 26.dp)
+                    .height(26.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable(onClick = onClick)
@@ -290,7 +294,7 @@ fun LabelChips(names: List<String>, onClick: () -> Unit, modifier: Modifier = Mo
                 Icon(NotesIcons.Tag, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(12.dp))
                 Text(
                     myanmarText(name),
-                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                    style = MaterialTheme.typography.labelMedium.copy(fontSize = textSize, lineHeight = textSize, fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
