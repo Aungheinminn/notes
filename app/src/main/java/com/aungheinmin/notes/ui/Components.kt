@@ -156,6 +156,7 @@ fun SearchBottomBar(
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                visualTransformation = MyanmarFontTransformation,
                 modifier = if (searchFocus != null) pill.focusRequester(searchFocus) else pill,
                 decorationBox = { field ->
                     Row(
@@ -279,6 +280,7 @@ fun FolderNameDialog(
                 onValueChange = { name = it },
                 placeholder = { Text(stringResource(R.string.folder_name)) },
                 singleLine = true,
+                visualTransformation = MyanmarFontTransformation,
                 modifier = Modifier.focusRequester(focus),
             )
         },

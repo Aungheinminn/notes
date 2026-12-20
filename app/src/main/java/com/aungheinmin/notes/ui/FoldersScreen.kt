@@ -208,7 +208,7 @@ fun FoldersScreen(
 private fun DeleteFolderDialog(folder: FolderSummary, repository: NotesRepository, onDone: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text(stringResource(R.string.delete_folder_title, folder.name)) },
+        title = { Text(myanmarText(stringResource(R.string.delete_folder_title, folder.name))) },
         text = { Text(stringResource(R.string.delete_folder_message)) },
         confirmButton = {
             TextButton(onClick = {
@@ -235,7 +235,7 @@ private fun FolderRow(
     GroupedRow(index = index, count = count, onClick = onClick, onLongClick = onLongClick) {
         leading()
         Text(
-            name,
+            myanmarText(name),
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

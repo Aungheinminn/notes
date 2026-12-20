@@ -320,7 +320,7 @@ private fun RowScope.ProfileRow(state: AccountState.SignedIn) {
     val title = state.name ?: state.email.orEmpty()
     Avatar(initial = title.firstOrNull()?.uppercaseChar()?.toString().orEmpty(), photoUrl = state.photoUrl)
     Column(Modifier.weight(1f)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(myanmarText(title), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (state.name != null && state.email != null) {
             Text(
                 state.email,

@@ -69,11 +69,12 @@ private fun searchHighlight(): Color =
 @Composable
 private fun highlighted(text: String, query: String): AnnotatedString {
     val ranges = matchRanges(text, query)
-    if (ranges.isEmpty()) return AnnotatedString(text)
+    if (ranges.isEmpty()) return myanmarText(text)
     val style = SpanStyle(background = searchHighlight())
     return buildAnnotatedString {
         append(text)
         ranges.forEach { addStyle(style, it.first, it.last + 1) }
+        addMyanmarFont(text)
     }
 }
 
