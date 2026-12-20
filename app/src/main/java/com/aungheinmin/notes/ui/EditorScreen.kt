@@ -570,6 +570,7 @@ fun EditorScreen(
     val labelIds = id?.let { saved -> noteLabels[saved].orEmpty().map { it.labelId }.toSet() } ?: unsaved.labels
     val labelNames = allLabels.filter { it.id in labelIds }.map { it.name }
     var labelSheet by remember { mutableStateOf(false) }
+    var tagsHeight by remember { mutableIntStateOf(0) }
     val background = MaterialTheme.colorScheme.background
     val barColor = if (noteColor == NoteColor.DEFAULT) background else noteColor.tint
     val barIcons = if (noteColor == NoteColor.DEFAULT) primary else noteColor.onTint
@@ -670,7 +671,8 @@ fun EditorScreen(
                 .imePadding(),
         ) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val viewport = maxHeight
+                val tagsRoom = if (labelNames.isEmpty()) 0.dp else with(density) { tagsHeight.toDp() }
+                val viewport = maxHeight - tagsRoom
                 Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                     note?.let {
                         Text(
@@ -819,19 +821,19 @@ fun EditorScreen(
                             }
                         }
                     }
+                    // At the end of the note, like tags: they scroll with the text, and a short note leaves them at
+                    // the foot of the page. The field gives up their height, so the ruled lines stop above them.
+                    if (labelNames.isNotEmpty()) {
+                        LabelChips(
+                            names = labelNames,
+                            onClick = { labelSheet = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onSizeChanged { tagsHeight = it.height }
+                                .padding(horizontal = TextPaddingH, vertical = 12.dp),
+                        )
+                    }
                 }
-            }
-            // Kept out of the scrolling text so the ruled lines never run through them, and hidden while typing to
-            // leave the room to the text.
-            if (labelNames.isNotEmpty() && !editing) {
-                LabelChips(
-                    names = labelNames,
-                    onClick = { labelSheet = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(background)
-                        .padding(horizontal = TextPaddingH, vertical = 12.dp),
-                )
             }
             if (panelOpen) {
                 FormatPanel(
