@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 import java.security.MessageDigest
 
 /** Stands in for the Keystore key that only opens after the phone's lock was passed. */
-class FakeDeviceLock(var available: Boolean = true) : DeviceLock {
+class FakeDeviceLock(override var available: Boolean = true) : DeviceLock {
     var passed = false
 
     override fun wrap(secret: ByteArray): ByteArray? = if (available) secret.reversedArray() else null
