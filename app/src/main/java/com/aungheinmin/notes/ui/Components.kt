@@ -1,5 +1,7 @@
 package com.aungheinmin.notes.ui
 
+import com.aungheinmin.notes.ui.theme.LocalDarkTheme
+import androidx.compose.ui.draw.shadow
 import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.border
 import androidx.compose.runtime.withFrameNanos
@@ -152,7 +154,6 @@ fun SearchBottomBar(
     Row(
         modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -161,8 +162,7 @@ fun SearchBottomBar(
         val pill = Modifier
             .weight(1f)
             .height(BottomControlSize)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .floatingPill()
         if (onSearchClick != null) {
             Row(
                 pill.clickable(onClick = onSearchClick).padding(horizontal = 14.dp),
@@ -226,8 +226,7 @@ fun SearchBottomBar(
                 Modifier
                     .padding(start = 8.dp)
                     .height(BottomControlSize)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    .floatingPill(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BarAction(NotesIcons.Tag, stringResource(R.string.new_label), onNewLabel)
@@ -237,6 +236,17 @@ fun SearchBottomBar(
         }
     }
 }
+
+/** A pill floating over a list or note that scrolls on under it: a shadow, and white over a light page. */
+@Composable
+fun Modifier.floatingPill(): Modifier = this
+    .shadow(6.dp, CircleShape)
+    .background(
+        // Dark mode needs a step lighter than the page to stand off it.
+        if (LocalDarkTheme.current) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest,
+        CircleShape,
+    )
+    .clip(CircleShape)
 
 @Composable
 private fun BarAction(icon: ImageVector, description: String, onClick: () -> Unit) {

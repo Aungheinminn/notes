@@ -103,8 +103,9 @@ fun FoldersScreen(
         },
     ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(bottom = 16.dp),
+            // The bottom bar floats, so the list runs on under it.
+            modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
+            contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 16.dp),
         ) {
             val rows = 1 + folders.size
             item(key = "all") {
