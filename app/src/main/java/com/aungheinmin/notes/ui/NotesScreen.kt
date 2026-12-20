@@ -211,7 +211,7 @@ fun NotesScreen(
             }
             if (colorToken == null) {
                 item(key = "chips") {
-                    ColorFilterChips(filterChipColors(scope, colorFilter), colorFilter) { colorFilter = it }
+                    ColorFilterChips(filterChipColors, colorFilter) { colorFilter = it }
                 }
             }
             val matched = notes ?: return@LazyColumn
