@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -101,7 +102,14 @@ fun LabelsScreen(
             )
         },
         bottomBar = {
-            SearchBottomBar(query = "", onQueryChange = {}, onCompose = onNewNote, onNewLabel = { creating = true }, onSearchClick = onSearch)
+            SearchBottomBar(
+                query = "",
+                onQueryChange = {},
+                onCompose = onNewNote,
+                onNewLabel = { creating = true },
+                onSearchClick = onSearch,
+                labelFirst = true,
+            )
         },
     ) { padding ->
         // The bottom bar floats, so the list runs on under it.
@@ -111,12 +119,19 @@ fun LabelsScreen(
         ) {
             if (labels.isEmpty()) {
                 item(key = "empty") {
-                    Box(Modifier.fillMaxWidth().padding(top = 64.dp, start = 32.dp, end = 32.dp), contentAlignment = Alignment.Center) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(top = 64.dp, start = 32.dp, end = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         Text(
                             stringResource(R.string.no_labels_yet),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
+                        TextButton(onClick = { creating = true }, modifier = Modifier.padding(top = 8.dp)) {
+                            Icon(NotesIcons.TagPlus, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+                            Text(stringResource(R.string.new_label_row))
+                        }
                     }
                 }
             }

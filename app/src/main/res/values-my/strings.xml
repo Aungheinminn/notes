@@ -15,6 +15,9 @@
 
     <string name="labels">တံဆိပ်များ</string>
     <string name="new_label">တံဆိပ်အသစ်</string>
+    <string name="new_note_row">မှတ်စုအသစ်</string>
+    <string name="close_menu">မီနူး ပိတ်ရန်</string>
+    <string name="more_options">နောက်ထပ် ရွေးချယ်စရာများ</string>
     <string name="new_label_row">တံဆိပ်အသစ်</string>
     <string name="label_name">တံဆိပ်အမည်</string>
     <string name="rename_label">တံဆိပ်အမည်ပြောင်းရန်</string>
@@ -118,6 +121,8 @@
     <string name="editor_section">စာရေးနေရာ</string>
     <string name="line_dividers">စာကြောင်းအောက် မျဉ်းများ</string>
     <string name="line_dividers_hint">မှတ်စုအားလုံးတွင် စာကြောင်းတိုင်းအောက်၌ မျဉ်းဆွဲပေးပါသည်။</string>
+    <string name="note_colors_setting">မှတ်စုအရောင်များ</string>
+    <string name="note_colors_setting_hint">ပိတ်ထားပါက မှတ်စုများတွင် အရောင်မပြတော့ဘဲ အရောင်ပြောင်း၍လည်း မရပါ။ ပြန်ဖွင့်သည့်အခါ မှတ်စုများ၏ အရောင်များ ပြန်ပေါ်လာပါမည်။</string>
     <string name="settings_footer">မှတ်စုများကို ဤဖုန်းတွင်သာ သိမ်းထားပါသည်။</string>
 
     <string name="account">အကောင့်</string>
