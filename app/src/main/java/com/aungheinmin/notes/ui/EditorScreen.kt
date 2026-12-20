@@ -717,14 +717,17 @@ fun EditorScreen(
                             visualTransformation = transformation,
                             onTextLayout = { layout = it },
                             decorationBox = { inner ->
-                                Box(Modifier.padding(horizontal = TextPaddingH, vertical = TextPaddingV)) {
+                                // Full width on purpose: sized to its content, the box (and the rules drawn across it)
+                                // shrinks to the text's width on some phones.
+                                Box(Modifier.fillMaxWidth().padding(horizontal = TextPaddingH, vertical = TextPaddingV)) {
                                     Box(
                                         Modifier
+                                            .fillMaxWidth()
                                             .then(if (lineDividers) Modifier.heightIn(min = viewport - TextPaddingV * 2) else Modifier)
                                             .bringIntoViewRequester(bringIntoView)
                                             .drawBehind {
                                                 layout?.let {
-                                                    if (lineDividers) drawRuledLines(value.doc, it, ruleColor)
+                                                    if (lineDividers) drawRuledLines(value.doc, it, ruleColor, bleed = TextPaddingH.toPx())
                                                     drawTitleHint(value.doc, it, titleHint, hintColor, measurer)
                                                     drawLineDecorations(value.doc, it, richColors, measurer, flashLines, flashAlpha.value)
                                                     calcAnswer?.let { answer ->
