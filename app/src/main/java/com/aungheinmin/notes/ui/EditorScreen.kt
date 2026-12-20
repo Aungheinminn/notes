@@ -13,8 +13,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -153,8 +151,6 @@ private const val SAVE_DELAY_MS = 400L
 private const val FLASH_MS = 1_100
 private val TextPaddingH = 20.dp
 private val TextPaddingV = 4.dp
-private val LabelChipsGap = 16.dp
-private val LabelChipsRoom = 64.dp
 private val BlockMargin = 8.dp
 private val DrawingHeight = 220.dp
 
@@ -822,20 +818,20 @@ fun EditorScreen(
                                 }
                             }
                         }
-                        if (labelNames.isNotEmpty() && laidOut != null) {
-                            val bottom = laidOut.getLineBottom(laidOut.lineCount - 1).roundToInt()
-                            LabelChips(
-                                names = labelNames,
-                                onClick = { labelSheet = true },
-                                modifier = Modifier
-                                    .offset { IntOffset(0, (TextPaddingV + LabelChipsGap).roundToPx() + bottom) }
-                                    .padding(horizontal = TextPaddingH),
-                            )
-                        }
                     }
-                    // The chips are laid over the field below its last line, so leave room to scroll them into view.
-                    if (labelNames.isNotEmpty()) Spacer(Modifier.height(LabelChipsRoom))
                 }
+            }
+            // Kept out of the scrolling text so the ruled lines never run through them, and hidden while typing to
+            // leave the room to the text.
+            if (labelNames.isNotEmpty() && !editing) {
+                LabelChips(
+                    names = labelNames,
+                    onClick = { labelSheet = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(background)
+                        .padding(horizontal = TextPaddingH, vertical = 8.dp),
+                )
             }
             if (panelOpen) {
                 FormatPanel(
