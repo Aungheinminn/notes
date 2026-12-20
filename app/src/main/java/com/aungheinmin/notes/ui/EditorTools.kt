@@ -52,7 +52,7 @@ import com.aungheinmin.notes.data.LineStyle
 import com.aungheinmin.notes.data.ListKind
 import com.aungheinmin.notes.data.Marks
 
-/** The rounded bar of editor tools: Aa, Checklist, Table and Pen. [compact] shrinks it to half the width. */
+/** The rounded bar of editor tools: Aa, Checklist, Table and Pen. [compact] shrinks it to half the width, without Aa. */
 @Composable
 fun EditorToolbar(
     onFormat: () -> Unit,
@@ -73,9 +73,12 @@ fun EditorToolbar(
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val format = stringResource(R.string.format)
-        ToolbarButton(onClick = onFormat, modifier = Modifier.semantics { contentDescription = format }) {
-            Text(stringResource(R.string.format_short), color = accent, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+        // Formatting only means something while typing.
+        if (!compact) {
+            val format = stringResource(R.string.format)
+            ToolbarButton(onClick = onFormat, modifier = Modifier.semantics { contentDescription = format }) {
+                Text(stringResource(R.string.format_short), color = accent, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+            }
         }
         ToolbarButton(onClick = onChecklist) {
             Icon(NotesIcons.Checklist, contentDescription = stringResource(R.string.checklist), tint = accent)
