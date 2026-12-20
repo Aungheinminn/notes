@@ -23,6 +23,7 @@ import com.aungheinmin.notes.data.NoteColor
 import com.aungheinmin.notes.data.Settings
 import com.aungheinmin.notes.ui.EditorScreen
 import com.aungheinmin.notes.ui.FoldersScreen
+import com.aungheinmin.notes.ui.LabelsScreen
 import com.aungheinmin.notes.ui.NotesScreen
 import com.aungheinmin.notes.ui.RecentlyDeletedScreen
 import com.aungheinmin.notes.ui.SettingsScreen
@@ -35,8 +36,14 @@ import java.util.UUID
 /** Serializable so the back stack survives rotation and process death through rememberSaveable. */
 private sealed interface Screen : Serializable {
     data object Folders : Screen
-    data class Notes(val folderId: Long?, val focusSearch: Boolean = false, val color: NoteColor? = null) : Screen
-    data class Editor(val draftKey: String, val noteId: Long?, val folderId: Long) : Screen
+    data class Notes(
+        val folderId: Long?,
+        val focusSearch: Boolean = false,
+        val color: NoteColor? = null,
+        val labelId: Long? = null,
+    ) : Screen
+    data class Editor(val draftKey: String, val noteId: Long?, val folderId: Long, val labelId: Long? = null) : Screen
+    data object Labels : Screen
     data object RecentlyDeleted : Screen
     data object Settings : Screen
 }
@@ -88,7 +95,7 @@ class MainActivity : ComponentActivity() {
                 var stack by rememberSaveable { mutableStateOf<List<Screen>>(listOf(Screen.Folders)) }
                 val push = { s: Screen -> stack = stack + s }
                 val pop = { stack = stack.dropLast(1) }
-                val newNote = { folderId: Long -> push(Screen.Editor(UUID.randomUUID().toString(), null, folderId)) }
+                val newNote = { folderId: Long, labelId: Long? -> push(Screen.Editor(UUID.randomUUID().toString(), null, folderId, labelId)) }
                 BackHandler(enabled = stack.size > 1, onBack = pop)
 
                 when (val screen = stack.last()) {
@@ -97,20 +104,22 @@ class MainActivity : ComponentActivity() {
                         onOpenFolder = { push(Screen.Notes(it)) },
                         onOpenColor = { push(Screen.Notes(null, color = it)) },
                         onOpenRecentlyDeleted = { push(Screen.RecentlyDeleted) },
-                        onNewNote = { newNote(DEFAULT_FOLDER_ID) },
+                        onOpenLabels = { push(Screen.Labels) },
+                        onNewNote = { newNote(DEFAULT_FOLDER_ID, null) },
                         onOpenSettings = { push(Screen.Settings) },
                         onSearch = { push(Screen.Notes(null, focusSearch = true)) },
                     )
                     is Screen.Notes -> NotesScreen(
                         repository = repository,
                         folderId = screen.folderId,
+                        labelId = screen.labelId,
                         sort = sort,
                         groupByDate = groupByDate,
                         focusSearch = screen.focusSearch,
                         initialColor = screen.color,
                         onBack = pop,
                         onOpenNote = { push(Screen.Editor(UUID.randomUUID().toString(), it.id, it.folderId)) },
-                        onNewNote = { newNote(screen.folderId ?: DEFAULT_FOLDER_ID) },
+                        onNewNote = { newNote(screen.folderId ?: DEFAULT_FOLDER_ID, screen.labelId) },
                     )
                     is Screen.Editor -> key(screen.draftKey) {
                         EditorScreen(
@@ -118,6 +127,7 @@ class MainActivity : ComponentActivity() {
                             draftKey = screen.draftKey,
                             noteId = screen.noteId,
                             folderId = screen.folderId,
+                            labelId = screen.labelId,
                             lineDividers = lineDividers,
                             onNoteCreated = { id ->
                                 // Recorded in the saved back stack so a restored process reopens this note
@@ -130,6 +140,13 @@ class MainActivity : ComponentActivity() {
                             onClose = pop,
                         )
                     }
+                    is Screen.Labels -> LabelsScreen(
+                        repository = repository,
+                        onBack = pop,
+                        onOpenLabel = { push(Screen.Notes(null, labelId = it)) },
+                        onNewNote = { newNote(DEFAULT_FOLDER_ID, null) },
+                        onSearch = { push(Screen.Notes(null, focusSearch = true)) },
+                    )
                     is Screen.RecentlyDeleted -> RecentlyDeletedScreen(repository = repository, onBack = pop)
                     is Screen.Settings -> SettingsScreen(settings = settings, account = account, onBack = pop)
                 }

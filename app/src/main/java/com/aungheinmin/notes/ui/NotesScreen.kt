@@ -52,12 +52,16 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 
-/** [folderId] null shows every folder's notes. [initialColor] starts the list filtered to that color. */
+/**
+ * [folderId] null shows every folder's notes; [labelId] narrows them to one label. [initialColor] starts the list
+ * filtered to that color.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotesScreen(
     repository: NotesRepository,
     folderId: Long?,
+    labelId: Long?,
     sort: NoteSort,
     groupByDate: Boolean,
     focusSearch: Boolean,
@@ -77,8 +81,13 @@ fun NotesScreen(
             searchFocused = true
         }
     }
-    val all by remember(folderId) { repository.notes(folderId, "") }.collectAsStateWithLifecycle(null)
-    val notes by remember(folderId, query) { repository.notes(folderId, query) }.collectAsStateWithLifecycle(null)
+    val all by remember(folderId, labelId) { repository.notes(folderId, "", labelId) }.collectAsStateWithLifecycle(null)
+    val notes by remember(folderId, labelId, query) { repository.notes(folderId, query, labelId) }.collectAsStateWithLifecycle(null)
+    val label by remember(labelId) { labelId?.let(repository::label) ?: flowOf(null) }.collectAsStateWithLifecycle(null)
+    val labels by remember { repository.labelSummaries() }.collectAsStateWithLifecycle(emptyList())
+    val noteLabels by remember { repository.noteLabels() }.collectAsStateWithLifecycle(emptyMap())
+    var creatingLabel by rememberSaveable { mutableStateOf(false) }
+    var labelsFor by rememberSaveable { mutableStateOf<Long?>(null) }
     var colorFilter by rememberSaveable { mutableStateOf(initialColor) }
     val folder by remember(folderId) { folderId?.let(repository::folder) ?: flowOf(null) }
         .collectAsStateWithLifecycle(null)
@@ -87,7 +96,11 @@ fun NotesScreen(
     var menuFor by rememberSaveable { mutableStateOf<Long?>(null) }
     var moving by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    val title = if (folderId == null) stringResource(R.string.all_notes) else folder?.name.orEmpty()
+    val title = when {
+        labelId != null -> label?.name.orEmpty()
+        folderId == null -> stringResource(R.string.all_notes)
+        else -> folder?.name.orEmpty()
+    }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
@@ -116,6 +129,7 @@ fun NotesScreen(
                 query = query,
                 onQueryChange = { query = it },
                 onCompose = onNewNote,
+                onNewLabel = { creatingLabel = true },
                 searchFocus = searchFocus,
             )
         },
@@ -154,6 +168,7 @@ fun NotesScreen(
                         query = query,
                         onClick = { onOpenNote(note) },
                         onLongClick = { menuFor = note.id },
+                        labels = noteLabels[note.id].orEmpty().map { it.name },
                     )
                 }
             }
@@ -169,7 +184,27 @@ fun NotesScreen(
             onTogglePin = { repository.scope.launch { repository.setPinned(note.id, !note.pinned) } },
             onMove = { moving = note.id },
             onDelete = { repository.scope.launch { repository.delete(listOf(note.id)) } },
+            onLabels = { labelsFor = note.id },
         )
+    }
+
+    labelsFor?.let { noteId ->
+        LabelSheet(
+            labels = labels,
+            selected = noteLabels[noteId].orEmpty().map { it.labelId }.toSet(),
+            onToggle = { id, on -> repository.scope.launch { repository.setLabel(noteId, id, on) } },
+            onCreate = { name ->
+                repository.scope.launch { repository.createLabel(name)?.let { repository.setLabel(noteId, it, true) } }
+            },
+            onDismiss = { labelsFor = null },
+        )
+    }
+
+    if (creatingLabel) {
+        NewLabelDialog(labels, onDismiss = { creatingLabel = false }) { name ->
+            creatingLabel = false
+            repository.scope.launch { repository.createLabel(name) }
+        }
     }
 
     moving?.let { noteId ->

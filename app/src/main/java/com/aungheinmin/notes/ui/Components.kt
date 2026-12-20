@@ -1,5 +1,10 @@
 package com.aungheinmin.notes.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -32,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -115,18 +125,24 @@ fun SectionHeader(text: String) {
 }
 
 /**
- * The bottom toolbar on list screens: a search pill and the compose button. The pill is a live search field, or,
- * with [onSearchClick], a button that opens search elsewhere. It rides above the keyboard while typing.
+ * The bottom toolbar on list screens: a search pill, and one pill holding New Label and New Note. The search pill is
+ * a live field, or, with [onSearchClick], a button that opens search elsewhere. While search is in use the field
+ * takes the whole bar with a close button; closing clears it and brings the actions back. It rides above the
+ * keyboard while typing.
  */
 @Composable
 fun SearchBottomBar(
     query: String,
     onQueryChange: (String) -> Unit,
     onCompose: () -> Unit,
+    onNewLabel: () -> Unit,
     modifier: Modifier = Modifier,
     onSearchClick: (() -> Unit)? = null,
     searchFocus: FocusRequester? = null,
 ) {
+    var focused by remember { mutableStateOf(false) }
+    val searching = onSearchClick == null && (focused || query.isNotEmpty())
+    val focusManager = LocalFocusManager.current
     Row(
         modifier
             .fillMaxWidth()
@@ -134,9 +150,8 @@ fun SearchBottomBar(
             .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // The pill and the compose button share one height so they line up as a pair.
+        // The two pills share one height so they line up as a pair.
         val pill = Modifier
             .weight(1f)
             .height(BottomControlSize)
@@ -150,6 +165,7 @@ fun SearchBottomBar(
                 SearchPlaceholder()
             }
         } else {
+            val field = if (searchFocus != null) pill.focusRequester(searchFocus) else pill
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
@@ -157,8 +173,8 @@ fun SearchBottomBar(
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 visualTransformation = MyanmarFontTransformation,
-                modifier = if (searchFocus != null) pill.focusRequester(searchFocus) else pill,
-                decorationBox = { field ->
+                modifier = field.onFocusChanged { focused = it.isFocused },
+                decorationBox = { inner ->
                     Row(
                         Modifier.fillMaxHeight().padding(start = 14.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -173,42 +189,56 @@ fun SearchBottomBar(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            field()
+                            inner()
                         }
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(36.dp)) {
-                                Box(
-                                    Modifier.size(20.dp).background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        NotesIcons.CloseBold,
-                                        contentDescription = stringResource(R.string.clear),
-                                        tint = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                        modifier = Modifier.size(12.dp),
-                                    )
-                                }
+                        if (searching) {
+                            IconButton(
+                                onClick = {
+                                    onQueryChange("")
+                                    focusManager.clearFocus()
+                                },
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Icon(
+                                    NotesIcons.Close,
+                                    contentDescription = stringResource(R.string.close_search),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
                             }
                         }
                     }
                 },
             )
         }
-        Box(
-            Modifier
-                .size(BottomControlSize)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(onClick = onCompose),
-            contentAlignment = Alignment.Center,
+        AnimatedVisibility(
+            visible = !searching,
+            enter = fadeIn() + expandHorizontally(expandFrom = Alignment.Start),
+            exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.Start),
         ) {
-            Icon(
-                NotesIcons.Compose,
-                contentDescription = stringResource(R.string.new_note),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
-            )
+            Row(
+                Modifier
+                    .padding(start = 8.dp)
+                    .height(BottomControlSize)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BarAction(NotesIcons.Tag, stringResource(R.string.new_label), onNewLabel)
+                VerticalDivider(Modifier.height(20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                BarAction(NotesIcons.Compose, stringResource(R.string.new_note), onCompose)
+            }
         }
+    }
+}
+
+@Composable
+private fun BarAction(icon: ImageVector, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(width = 48.dp, height = BottomControlSize).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = description, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -265,10 +295,14 @@ fun FolderNameDialog(
     title: String,
     confirmLabel: String,
     initial: String = "",
+    placeholder: String = stringResource(R.string.folder_name),
+    /** A reason the name can't be used, shown under the field, or null when it's fine. */
+    error: (String) -> String? = { null },
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf(initial) }
+    val problem = name.trim().takeIf { it.isNotEmpty() }?.let(error)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
@@ -278,14 +312,16 @@ fun FolderNameDialog(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                placeholder = { Text(stringResource(R.string.folder_name)) },
+                placeholder = { Text(placeholder) },
+                isError = problem != null,
+                supportingText = problem?.let { { Text(myanmarText(it)) } },
                 singleLine = true,
                 visualTransformation = MyanmarFontTransformation,
                 modifier = Modifier.focusRequester(focus),
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) { Text(confirmLabel) }
+            TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank() && problem == null) { Text(confirmLabel) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }

@@ -51,6 +51,7 @@ fun FoldersScreen(
     onOpenFolder: (Long?) -> Unit,
     onOpenColor: (NoteColor) -> Unit,
     onOpenRecentlyDeleted: () -> Unit,
+    onOpenLabels: () -> Unit,
     onNewNote: () -> Unit,
     onOpenSettings: () -> Unit,
     onSearch: () -> Unit,
@@ -58,6 +59,8 @@ fun FoldersScreen(
     val folders by remember { repository.folderSummaries() }.collectAsStateWithLifecycle(emptyList())
     val total by remember { repository.noteCount() }.collectAsStateWithLifecycle(0)
     val deletedCount by remember { repository.deletedCount() }.collectAsStateWithLifecycle(0)
+    val labels by remember { repository.labelSummaries() }.collectAsStateWithLifecycle(emptyList())
+    var creatingLabel by rememberSaveable { mutableStateOf(false) }
     val colorCounts by remember { repository.colorCounts() }.collectAsStateWithLifecycle(emptyList())
 
     var creating by rememberSaveable { mutableStateOf(false) }
@@ -96,7 +99,7 @@ fun FoldersScreen(
             )
         },
         bottomBar = {
-            SearchBottomBar(query = "", onQueryChange = {}, onCompose = onNewNote, onSearchClick = onSearch)
+            SearchBottomBar(query = "", onQueryChange = {}, onCompose = onNewNote, onNewLabel = { creatingLabel = true }, onSearchClick = onSearch)
         },
     ) { padding ->
         LazyColumn(
@@ -137,6 +140,18 @@ fun FoldersScreen(
                             )
                         }
                     }
+                }
+            }
+            item(key = "labels") {
+                Box(Modifier.padding(top = 20.dp)) {
+                    FolderRow(
+                        index = 0,
+                        count = 1,
+                        leading = { FolderIcon(NotesIcons.Tag) },
+                        name = stringResource(R.string.labels),
+                        noteCount = labels.size,
+                        onClick = onOpenLabels,
+                    )
                 }
             }
             if (colorCounts.isNotEmpty()) {
@@ -202,6 +217,13 @@ fun FoldersScreen(
     }
 
     folders.find { it.id == deleting }?.let { folder -> DeleteFolderDialog(folder, repository) { deleting = null } }
+
+    if (creatingLabel) {
+        NewLabelDialog(labels, onDismiss = { creatingLabel = false }) { name ->
+            creatingLabel = false
+            repository.scope.launch { repository.createLabel(name) }
+        }
+    }
 }
 
 @Composable
@@ -223,7 +245,7 @@ private fun DeleteFolderDialog(folder: FolderSummary, repository: NotesRepositor
 }
 
 @Composable
-private fun FolderRow(
+internal fun FolderRow(
     index: Int,
     count: Int,
     leading: @Composable () -> Unit,
@@ -251,6 +273,6 @@ private fun FolderRow(
 }
 
 @Composable
-private fun FolderIcon(icon: ImageVector) {
+internal fun FolderIcon(icon: ImageVector) {
     Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
 }

@@ -36,11 +36,13 @@ class NotesRepository(
 ) {
     private val notes = database.noteDao()
     private val folders = database.folderDao()
+    private val labels = database.labelDao()
     private val drafts = mutableMapOf<String, NoteDraft>()
 
     fun folderSummaries(): Flow<List<FolderSummary>> = folders.observeSummaries()
     fun folder(id: Long): Flow<Folder?> = folders.observe(id)
-    fun notes(folderId: Long?, query: String): Flow<List<Note>> = notes.observeNotes(folderId, likePattern(query))
+    fun notes(folderId: Long?, query: String, labelId: Long? = null): Flow<List<Note>> =
+        notes.observeNotes(folderId, labelId, likePattern(query))
     fun note(id: Long): Flow<Note?> = notes.observe(id)
     fun noteCount(): Flow<Int> = notes.observeCount()
 
@@ -54,6 +56,27 @@ class NotesRepository(
     suspend fun createFolder(name: String): Long = folders.insert(Folder(name = name.trim()))
     suspend fun renameFolder(id: Long, name: String) = folders.rename(id, name.trim())
     suspend fun deleteFolder(id: Long) = folders.delete(id, clock())
+
+    fun labelSummaries(): Flow<List<LabelSummary>> = labels.observeSummaries()
+    fun label(id: Long): Flow<Label?> = labels.observe(id)
+
+    /** Each note's labels by name, for note cards and the editor. */
+    fun noteLabels(): Flow<Map<Long, List<NoteLabelName>>> = labels.observeNoteLabels().map { rows -> rows.groupBy { it.noteId } }
+
+    /** Whether another label already has [name], ignoring case. */
+    suspend fun labelNameTaken(name: String, except: Long = 0): Boolean = labels.findByName(name.trim(), except) != null
+
+    /** Null when the name is taken. */
+    suspend fun createLabel(name: String): Long? =
+        if (labelNameTaken(name)) null else labels.insert(Label(name = name.trim()))
+
+    suspend fun renameLabel(id: Long, name: String) {
+        if (!labelNameTaken(name, except = id)) labels.rename(id, name.trim())
+    }
+
+    suspend fun deleteLabel(id: Long) = labels.delete(id)
+    suspend fun setLabel(noteId: Long, labelId: Long, on: Boolean) =
+        if (on) labels.attach(noteId, labelId) else labels.detach(noteId, labelId)
 
     suspend fun get(id: Long): Note? = notes.get(id)
 
@@ -78,8 +101,8 @@ class NotesRepository(
      * Kept here rather than in the editor so the same draft carries on across a rotation; otherwise a note
      * still being inserted when the activity is recreated would be inserted twice.
      */
-    fun draft(key: String, noteId: Long?, folderId: Long): NoteDraft =
-        drafts.getOrPut(key) { NoteDraft(this, noteId, folderId) }
+    fun draft(key: String, noteId: Long?, folderId: Long, labelId: Long? = null): NoteDraft =
+        drafts.getOrPut(key) { NoteDraft(this, noteId, folderId, labelId) }
 
     fun releaseDraft(key: String) {
         drafts.remove(key)
@@ -91,15 +114,23 @@ class NoteDraft internal constructor(
     private val repository: NotesRepository,
     noteId: Long?,
     private val folderId: Long,
+    labelId: Long? = null,
 ) {
     private val mutex = Mutex()
     private val _id = MutableStateFlow(noteId)
     val id: StateFlow<Long?> = _id.asStateFlow()
 
-    /** Pin and color chosen before the note has been saved; they are applied when it is first inserted. */
-    data class Unsaved(val pinned: Boolean = false, val color: NoteColor = NoteColor.DEFAULT)
+    /**
+     * Pin, color and labels chosen before the note has been saved; they are applied when it is first inserted. A
+     * note started from a label's list starts with that label.
+     */
+    data class Unsaved(
+        val pinned: Boolean = false,
+        val color: NoteColor = NoteColor.DEFAULT,
+        val labels: Set<Long> = emptySet(),
+    )
 
-    private val _unsaved = MutableStateFlow(Unsaved())
+    private val _unsaved = MutableStateFlow(Unsaved(labels = setOfNotNull(labelId)))
     val unsaved: StateFlow<Unsaved> = _unsaved.asStateFlow()
 
     suspend fun setPinned(pinned: Boolean) = mutex.withLock {
@@ -110,6 +141,16 @@ class NoteDraft internal constructor(
     suspend fun setColor(color: NoteColor) = mutex.withLock {
         val current = _id.value
         if (current != null) repository.setColor(listOf(current), color) else _unsaved.value = _unsaved.value.copy(color = color)
+    }
+
+    suspend fun setLabel(labelId: Long, on: Boolean) = mutex.withLock {
+        val current = _id.value
+        if (current != null) {
+            repository.setLabel(current, labelId, on)
+        } else {
+            val labels = _unsaved.value.labels
+            _unsaved.value = _unsaved.value.copy(labels = if (on) labels + labelId else labels - labelId)
+        }
     }
 
     /** [body] and [doc] are always saved together, so the plain text never drifts from the rich content. */
@@ -135,6 +176,7 @@ class NoteDraft internal constructor(
             val unsaved = _unsaved.value
             if (unsaved.pinned) repository.setPinned(created, true)
             if (unsaved.color != NoteColor.DEFAULT) repository.setColor(listOf(created), unsaved.color)
+            unsaved.labels.forEach { repository.setLabel(created, it, true) }
             _id.value = created
         }
     }

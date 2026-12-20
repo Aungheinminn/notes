@@ -89,6 +89,7 @@ fun NoteCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    labels: List<String> = emptyList(),
 ) {
     val tint = note.noteColor.tint
     val onCard = note.noteColor.onTint
@@ -127,12 +128,21 @@ fun NoteCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                formatNoteDate(date),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
-                color = lerp(tint, onCard, 0.52f),
-                modifier = Modifier.padding(top = 2.dp),
-            )
+            val meta = lerp(tint, onCard, 0.52f)
+            val metaStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 14.sp)
+            Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(formatNoteDate(date), style = metaStyle, color = meta)
+                if (labels.isNotEmpty()) {
+                    Icon(NotesIcons.Tag, contentDescription = null, tint = meta, modifier = Modifier.padding(start = 10.dp, end = 4.dp).size(11.dp))
+                    Text(
+                        myanmarText(labels.joinToString(", ")),
+                        style = metaStyle,
+                        color = meta,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
@@ -192,6 +202,7 @@ fun NoteActionsSheet(
     onTogglePin: () -> Unit,
     onMove: () -> Unit,
     onDelete: () -> Unit,
+    onLabels: () -> Unit,
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -221,6 +232,7 @@ fun NoteActionsSheet(
             label = stringResource(if (note.pinned) R.string.unpin else R.string.pin),
         ) { closeThen(onTogglePin) }
         SheetItem(NotesIcons.MoveToFolder, stringResource(R.string.move)) { closeThen(onMove) }
+        SheetItem(NotesIcons.Tag, stringResource(R.string.labels)) { closeThen(onLabels) }
         SheetItem(NotesIcons.Delete, stringResource(R.string.delete), MaterialTheme.colorScheme.error) {
             closeThen(onDelete)
         }

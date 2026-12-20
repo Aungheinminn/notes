@@ -1,0 +1,35 @@
+package com.aungheinmin.notes.data
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "labels")
+data class Label(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+)
+
+/**
+ * Which notes carry which labels. Kept apart from [Note] so deleting a label only drops its rows here, by the
+ * labelId index, and never rewrites the notes themselves.
+ */
+@Entity(
+    tableName = "note_labels",
+    primaryKeys = ["noteId", "labelId"],
+    foreignKeys = [
+        ForeignKey(entity = Note::class, parentColumns = ["id"], childColumns = ["noteId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = Label::class, parentColumns = ["id"], childColumns = ["labelId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("labelId")],
+)
+data class NoteLabel(val noteId: Long, val labelId: Long)
+
+data class LabelSummary(
+    val id: Long,
+    val name: String,
+    val noteCount: Int,
+)
+
+data class NoteLabelName(val noteId: Long, val labelId: Long, val name: String)
