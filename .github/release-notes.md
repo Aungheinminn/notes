@@ -1,12 +1,12 @@
 ## What's new
 
-**Keep typing after backspace:** typing no longer stops after a backspace, with Burmese or English keyboards. Notes, search, folder and label names, and table cells all use Android's own text field now, which keyboards are built for.
+**Slimmer note list:** each note in a list is now one line, its title and date, on a plain card with the note's color as a stripe down the left edge.
 
-**Floating bars:** the toolbar in a note and the search and New Note bar on your lists float over the page, and the page scrolls on under them. With the keyboard closed, the note's toolbar shrinks to the left half, without Aa.
+**Note colors switch:** turn off Note colors in Settings to hide colors everywhere: the stripes, color filters, and the color pickers in notes and folders.
 
-**Done closes the keyboard:** the tick in a note now puts the keyboard away.
+**Room under the title:** a new note starts with three empty lines under the title, so you can start writing without pressing Enter first.
 
-**Taller lines:** a little more space between lines in a note.
+**New button:** tap the round button to start a note (or a label on the Labels screen). Hold it, or slide up from it, to choose New note or New label, and let go on the one you want. It turns into an × while the menu is open. An empty Labels screen also has a New label button.
 
 ## Install
 
