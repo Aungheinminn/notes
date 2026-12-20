@@ -26,6 +26,11 @@
     <string name="close_search">ရှာဖွေမှု ပိတ်ရန်</string>
 
     <string name="search">ရှာရန်</string>
+    <string name="suggested">အကြံပြုချက်များ</string>
+    <string name="notes_with_labels">တံဆိပ်ပါသော မှတ်စုများ</string>
+    <string name="notes_with_color">အရောင်ပါသော မှတ်စုများ</string>
+    <string name="remove_search_filter">%1$s ကို ဖယ်ရန်</string>
+    <string name="no_notes_with_labels">တံဆိပ်ပါသော မှတ်စုမရှိပါ</string>
     <string name="pinned">ပင်ထိုးထားသည်</string>
     <string name="notes">မှတ်စုများ</string>
     <string name="no_notes">မှတ်စုမရှိပါ</string>
