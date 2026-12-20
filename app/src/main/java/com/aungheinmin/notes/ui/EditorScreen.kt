@@ -824,13 +824,13 @@ fun EditorScreen(
             // Kept out of the scrolling text so the ruled lines never run through them, and hidden while typing to
             // leave the room to the text.
             if (labelNames.isNotEmpty() && !editing) {
-                LabelChips(
+                LabelTags(
                     names = labelNames,
                     onClick = { labelSheet = true },
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(background)
-                        .padding(horizontal = TextPaddingH, vertical = 8.dp),
+                        .padding(horizontal = TextPaddingH, vertical = 12.dp),
                 )
             }
             if (panelOpen) {
