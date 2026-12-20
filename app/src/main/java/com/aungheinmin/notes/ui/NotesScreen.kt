@@ -35,7 +35,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -79,13 +78,13 @@ fun NotesScreen(
     onNewNote: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val searchFocus = remember { FocusRequester() }
+    val searchInput = remember { PlatformTextInputController() }
     var searchFocused by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (focusSearch && !searchFocused) {
             // The bottom bar is laid out by Scaffold after composition, so wait a frame for the field to attach.
             withFrameNanos {}
-            searchFocus.requestFocus()
+            searchInput.focus()
             searchFocused = true
         }
     }
@@ -152,7 +151,7 @@ fun NotesScreen(
                 onQueryChange = { query = it },
                 onCompose = onNewNote,
                 onNewLabel = { creatingLabel = true },
-                searchFocus = searchFocus,
+                searchController = searchInput,
                 token = when {
                     labelsToken -> SearchToken(stringResource(R.string.labels))
                     else -> colorToken?.let { SearchToken(stringResource(it.label), it.swatch) }
@@ -326,7 +325,7 @@ fun NotesScreen(
 
 private fun colorCounts(notes: List<Note>): List<Pair<NoteColor, Int>> {
     val counts = notes.groupingBy { it.noteColor }.eachCount()
-    return NoteColor.entries.filter { it != NoteColor.DEFAULT && it in counts }.map { it to counts.getValue(it) }
+    return filterChipColors.map { it to (counts[it] ?: 0) }
 }
 
 @Composable

@@ -1,5 +1,8 @@
 package com.aungheinmin.notes.ui
 
+import android.view.inputmethod.EditorInfo
+import androidx.compose.foundation.border
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -15,18 +18,10 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -40,7 +35,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
@@ -54,11 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
@@ -148,7 +138,7 @@ fun SearchBottomBar(
     onNewLabel: () -> Unit,
     modifier: Modifier = Modifier,
     onSearchClick: (() -> Unit)? = null,
-    searchFocus: FocusRequester? = null,
+    searchController: PlatformTextInputController? = remember { PlatformTextInputController() },
     token: SearchToken? = null,
     onClearToken: () -> Unit = {},
     onTokenBackspace: () -> Unit = onClearToken,
@@ -159,7 +149,6 @@ fun SearchBottomBar(
     var focused by remember { mutableStateOf(false) }
     val searching = onSearchClick == null && (focused || query.isNotEmpty() || token != null || stepActive)
     LaunchedEffect(searching) { onSearchingChange(searching) }
-    val focusManager = LocalFocusManager.current
     Row(
         modifier
             .fillMaxWidth()
@@ -182,59 +171,51 @@ fun SearchBottomBar(
                 SearchPlaceholder()
             }
         } else {
-            val field = if (searchFocus != null) pill.focusRequester(searchFocus) else pill
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                visualTransformation = MyanmarFontTransformation,
-                modifier = field
-                    .onFocusChanged { focused = it.isFocused }
-                    .onPreviewKeyEvent { event ->
-                        val removes = token != null && query.isEmpty() && event.key == Key.Backspace
-                        if (removes && event.type == KeyEventType.KeyDown) onTokenBackspace()
-                        removes
-                    },
-                decorationBox = { inner ->
-                    Row(
-                        Modifier.fillMaxHeight().padding(start = 14.dp, end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SearchIcon()
-                        if (token != null) SearchTokenChip(token, onClearToken)
-                        // The field stays in one place in the tree so it keeps focus when the placeholder goes.
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                            if (query.isEmpty() && token == null) {
-                                Text(
-                                    stringResource(R.string.search),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            inner()
-                        }
-                        if (searching) {
-                            IconButton(
-                                onClick = {
-                                    onQueryChange("")
-                                    onClose()
-                                    focusManager.clearFocus()
-                                },
-                                modifier = Modifier.size(36.dp),
-                            ) {
-                                Icon(
-                                    NotesIcons.Close,
-                                    contentDescription = stringResource(R.string.close_search),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
+            Row(
+                pill.padding(start = 14.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SearchIcon()
+                if (token != null) SearchTokenChip(token, onClearToken)
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty() && token == null) {
+                        Text(
+                            stringResource(R.string.search),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                },
-            )
+                    PlatformTextInput(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorColor = MaterialTheme.colorScheme.primary,
+                        imeAction = EditorInfo.IME_ACTION_SEARCH,
+                        onImeAction = { searchController?.clearFocus() },
+                        onFocusChange = { focused = it },
+                        onEmptyBackspace = if (token != null) onTokenBackspace else null,
+                        controller = searchController,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (searching) {
+                    IconButton(
+                        onClick = {
+                            onQueryChange("")
+                            onClose()
+                            searchController?.clearFocus()
+                        },
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            NotesIcons.Close,
+                            contentDescription = stringResource(R.string.close_search),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
         }
         AnimatedVisibility(
             visible = !searching,
@@ -360,22 +341,55 @@ fun FolderNameDialog(
 ) {
     var name by rememberSaveable { mutableStateOf(initial) }
     val problem = name.trim().takeIf { it.isNotEmpty() }?.let(error)
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    val input = remember { PlatformTextInputController() }
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        // The dialog's window attaches the field after the first frame.
+        withFrameNanos {}
+        input.focus()
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                placeholder = { Text(placeholder) },
-                isError = problem != null,
-                supportingText = problem?.let { { Text(myanmarText(it)) } },
-                singleLine = true,
-                visualTransformation = MyanmarFontTransformation,
-                modifier = Modifier.focusRequester(focus),
-            )
+            Column {
+                val colors = MaterialTheme.colorScheme
+                val edge = when {
+                    problem != null -> colors.error
+                    focused -> colors.primary
+                    else -> colors.outline
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .border(if (focused || problem != null) 2.dp else 1.dp, edge, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (name.isEmpty()) {
+                        Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                    }
+                    PlatformTextInput(
+                        value = name,
+                        onValueChange = { name = it },
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+                        cursorColor = if (problem != null) colors.error else colors.primary,
+                        onImeAction = { if (name.isNotBlank() && problem == null) onConfirm(name) },
+                        onFocusChange = { focused = it },
+                        controller = input,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (problem != null) {
+                    Text(
+                        myanmarText(problem),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.error,
+                        modifier = Modifier.padding(start = 16.dp, top = 4.dp),
+                    )
+                }
+            }
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank() && problem == null) { Text(confirmLabel) }

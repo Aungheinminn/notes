@@ -1,5 +1,6 @@
 package com.aungheinmin.notes.ui
 
+import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,9 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,41 +38,29 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke as StrokeStyle
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
@@ -193,9 +179,6 @@ private fun TableCell(
     onTab: (back: Boolean) -> Unit,
     onDown: () -> Unit,
 ) {
-    var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
-    // Undo and redo change the cell from outside.
-    LaunchedEffect(text) { if (field.text != text) field = TextFieldValue(text, TextRange(text.length)) }
     var focused by remember { mutableStateOf(false) }
     val latestFocus by rememberUpdatedState(onFocus)
     // A cell taken away by undo while focused never reports losing focus.
@@ -218,43 +201,21 @@ private fun TableCell(
                 }
             },
     ) {
-        BasicTextField(
-            value = field,
-            onValueChange = { next ->
-                if ('\n' in next.text) {
-                    val enter = next.text.length == field.text.length + 1 &&
-                        next.text.count { it == '\n' } == field.text.count { it == '\n' } + 1
-                    if (enter) {
-                        onDown()
-                        return@BasicTextField
-                    }
-                }
-                val clean = next.copy(text = next.text.replace('\n', ' '))
-                field = clean
-                if (clean.text != text) onText(clean.text)
+        PlatformTextInput(
+            value = text,
+            onValueChange = { next -> if (next != text) onText(next.replace('\n', ' ')) },
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp),
+            cursorColor = accent,
+            wrap = true,
+            imeAction = EditorInfo.IME_ACTION_NEXT,
+            onImeAction = onDown,
+            onFocusChange = {
+                focused = it
+                onFocus(it)
             },
-            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-            ),
-            cursorBrush = SolidColor(accent),
-            visualTransformation = MyanmarFontTransformation,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-            keyboardActions = KeyboardActions(onNext = { onDown() }),
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusRequester(requester)
-                .onFocusChanged {
-                    focused = it.isFocused
-                    onFocus(it.isFocused)
-                }
-                .onPreviewKeyEvent { event ->
-                    if (event.key != Key.Tab) return@onPreviewKeyEvent false
-                    if (event.type == KeyEventType.KeyDown) onTab(event.isShiftPressed)
-                    true
-                }
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+            onTab = onTab,
+            focusRequester = requester,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
         )
     }
 }
