@@ -90,6 +90,8 @@ fun NoteCard(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     labels: List<String> = emptyList(),
+    /** Whether [query] is also highlighted in the label names, when the search matched them. */
+    highlightLabels: Boolean = false,
 ) {
     val tint = note.noteColor.tint
     val onCard = note.noteColor.onTint
@@ -135,7 +137,7 @@ fun NoteCard(
                 if (labels.isNotEmpty()) {
                     Icon(NotesIcons.Tag, contentDescription = null, tint = meta, modifier = Modifier.padding(start = 10.dp, end = 4.dp).size(11.dp))
                     Text(
-                        myanmarText(labels.joinToString(", ")),
+                        labels.joinToString(", ").let { if (highlightLabels) highlighted(it, query) else myanmarText(it) },
                         style = metaStyle,
                         color = meta,
                         maxLines = 1,

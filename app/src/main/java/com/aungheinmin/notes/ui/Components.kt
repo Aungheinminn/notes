@@ -16,7 +16,13 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -128,7 +134,9 @@ fun SectionHeader(text: String) {
  * The bottom toolbar on list screens: a search pill, and one pill holding New Label and New Note. The search pill is
  * a live field, or, with [onSearchClick], a button that opens search elsewhere. While search is in use the field
  * takes the whole bar with a close button; closing clears it and brings the actions back. It rides above the
- * keyboard while typing.
+ * keyboard while typing. A [token] is a filter picked from search suggestions, shown in the field before the text;
+ * backspace in an empty field calls [onTokenBackspace]. [stepActive] keeps search open while a suggestion step is
+ * showing with nothing typed and the field unfocused. Closing calls [onClose] after clearing the text.
  */
 @Composable
 fun SearchBottomBar(
@@ -139,9 +147,16 @@ fun SearchBottomBar(
     modifier: Modifier = Modifier,
     onSearchClick: (() -> Unit)? = null,
     searchFocus: FocusRequester? = null,
+    token: SearchToken? = null,
+    onClearToken: () -> Unit = {},
+    onTokenBackspace: () -> Unit = onClearToken,
+    stepActive: Boolean = false,
+    onClose: () -> Unit = {},
+    onSearchingChange: (Boolean) -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
-    val searching = onSearchClick == null && (focused || query.isNotEmpty())
+    val searching = onSearchClick == null && (focused || query.isNotEmpty() || token != null || stepActive)
+    LaunchedEffect(searching) { onSearchingChange(searching) }
     val focusManager = LocalFocusManager.current
     Row(
         modifier
@@ -173,16 +188,23 @@ fun SearchBottomBar(
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 visualTransformation = MyanmarFontTransformation,
-                modifier = field.onFocusChanged { focused = it.isFocused },
+                modifier = field
+                    .onFocusChanged { focused = it.isFocused }
+                    .onPreviewKeyEvent { event ->
+                        val removes = token != null && query.isEmpty() && event.key == Key.Backspace
+                        if (removes && event.type == KeyEventType.KeyDown) onTokenBackspace()
+                        removes
+                    },
                 decorationBox = { inner ->
                     Row(
                         Modifier.fillMaxHeight().padding(start = 14.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         SearchIcon()
+                        if (token != null) SearchTokenChip(token, onClearToken)
                         // The field stays in one place in the tree so it keeps focus when the placeholder goes.
                         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                            if (query.isEmpty()) {
+                            if (query.isEmpty() && token == null) {
                                 Text(
                                     stringResource(R.string.search),
                                     style = MaterialTheme.typography.bodyLarge,
@@ -195,6 +217,7 @@ fun SearchBottomBar(
                             IconButton(
                                 onClick = {
                                     onQueryChange("")
+                                    onClose()
                                     focusManager.clearFocus()
                                 },
                                 modifier = Modifier.size(36.dp),
@@ -239,6 +262,38 @@ private fun BarAction(icon: ImageVector, description: String, onClick: () -> Uni
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = description, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** A filter shown inside the search field: a tag icon, or a [dot] of a note color, then [text]. */
+class SearchToken(val text: String, val dot: Color? = null)
+
+@Composable
+private fun SearchTokenChip(token: SearchToken, onClear: () -> Unit) {
+    val description = stringResource(R.string.remove_search_filter, token.text)
+    Row(
+        Modifier
+            .padding(end = 6.dp)
+            .height(30.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+            .clickable(role = Role.Button, onClickLabel = description, onClick = onClear)
+            .padding(start = 10.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (token.dot != null) {
+            Box(Modifier.size(9.dp).clip(CircleShape).background(token.dot))
+        } else {
+            Icon(NotesIcons.Tag, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+        }
+        Text(
+            token.text,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+        )
+        Icon(NotesIcons.Close, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
     }
 }
 

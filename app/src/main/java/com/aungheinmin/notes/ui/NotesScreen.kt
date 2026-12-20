@@ -1,5 +1,7 @@
 package com.aungheinmin.notes.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,6 +9,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -29,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -46,8 +52,10 @@ import com.aungheinmin.notes.data.arrangeNotes
 import com.aungheinmin.notes.data.sortTime
 import com.aungheinmin.notes.data.NotesRepository
 import com.aungheinmin.notes.data.filterChipColors
+import com.aungheinmin.notes.data.labelsMatch
 import com.aungheinmin.notes.data.noteColor
 import com.aungheinmin.notes.ui.theme.label
+import com.aungheinmin.notes.ui.theme.swatch
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.time.ZoneId
@@ -89,6 +97,20 @@ fun NotesScreen(
     var creatingLabel by rememberSaveable { mutableStateOf(false) }
     var labelsFor by rememberSaveable { mutableStateOf<Long?>(null) }
     var colorFilter by rememberSaveable { mutableStateOf(initialColor) }
+    // Search suggestions: a Labels token, or a color token picked on the colors step.
+    var labelsToken by rememberSaveable { mutableStateOf(false) }
+    var colorToken by rememberSaveable { mutableStateOf<NoteColor?>(null) }
+    var pickingColor by rememberSaveable { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
+    // One level up: color results -> colors -> Suggested.
+    val searchBack: () -> Unit = {
+        when {
+            colorToken != null -> { colorToken = null; pickingColor = true }
+            labelsToken -> labelsToken = false
+            else -> pickingColor = false
+        }
+    }
+    BackHandler(enabled = labelsToken || colorToken != null || pickingColor, onBack = searchBack)
     val folder by remember(folderId) { folderId?.let(repository::folder) ?: flowOf(null) }
         .collectAsStateWithLifecycle(null)
     val folders by remember { repository.folderSummaries() }.collectAsStateWithLifecycle(emptyList())
@@ -106,7 +128,7 @@ fun NotesScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
+            if (!searching) LargeTopAppBar(
                 title = { Text(myanmarText(title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -131,6 +153,15 @@ fun NotesScreen(
                 onCompose = onNewNote,
                 onNewLabel = { creatingLabel = true },
                 searchFocus = searchFocus,
+                token = when {
+                    labelsToken -> SearchToken(stringResource(R.string.labels))
+                    else -> colorToken?.let { SearchToken(stringResource(it.label), it.swatch) }
+                },
+                onClearToken = { labelsToken = false; colorToken = null; pickingColor = false },
+                onTokenBackspace = searchBack,
+                stepActive = pickingColor,
+                onClose = { labelsToken = false; colorToken = null; pickingColor = false },
+                onSearchingChange = { searching = it },
             )
         },
     ) { padding ->
@@ -138,16 +169,73 @@ fun NotesScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
-            item(key = "chips") {
-                ColorFilterChips(filterChipColors(all.orEmpty(), colorFilter), colorFilter) { colorFilter = it }
+            val scope = all.orEmpty()
+            if (searching && query.isEmpty() && !labelsToken && colorToken == null) {
+                if (pickingColor) {
+                    item(key = "suggested-back") {
+                        TextButton(onClick = { pickingColor = false }, modifier = Modifier.padding(start = 4.dp)) {
+                            Icon(NotesIcons.Back, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(18.dp))
+                            Text(stringResource(R.string.suggested))
+                        }
+                    }
+                    item(key = "colors-header") { SectionHeader(stringResource(R.string.notes_with_color)) }
+                    val counts = colorCounts(scope)
+                    itemsIndexed(counts, key = { _, (color, _) -> "pick-${color.name}" }) { i, (color, count) ->
+                        FolderRow(
+                            index = i,
+                            count = counts.size,
+                            leading = { Box(Modifier.padding(5.dp).size(14.dp).clip(CircleShape).background(color.swatch)) },
+                            name = stringResource(color.label),
+                            noteCount = count,
+                            onClick = { colorToken = color },
+                        )
+                    }
+                } else {
+                    item(key = "suggested") { SectionHeader(stringResource(R.string.suggested)) }
+                    val rows = listOfNotNull(
+                        if (labelId == null) Triple(NotesIcons.Tag, R.string.notes_with_labels, scope.count { !noteLabels[it.id].isNullOrEmpty() }) else null,
+                        Triple(NotesIcons.Palette, R.string.notes_with_color, scope.count { it.noteColor != NoteColor.DEFAULT }),
+                    )
+                    itemsIndexed(rows, key = { _, row -> "suggestion-${row.second}" }) { i, (icon, name, count) ->
+                        FolderRow(
+                            index = i,
+                            count = rows.size,
+                            leading = { FolderIcon(icon) },
+                            name = stringResource(name),
+                            noteCount = count,
+                            onClick = { if (name == R.string.notes_with_labels) labelsToken = true else pickingColor = true },
+                        )
+                    }
+                }
+                return@LazyColumn
+            }
+            if (colorToken == null) {
+                item(key = "chips") {
+                    ColorFilterChips(filterChipColors(scope, colorFilter), colorFilter) { colorFilter = it }
+                }
             }
             val matched = notes ?: return@LazyColumn
-            val list = colorFilter?.let { color -> matched.filter { it.noteColor == color } } ?: matched
+            val color = colorToken ?: colorFilter
+            // With the Labels token, typed text also finds notes by their label names.
+            val labelMatch = { note: Note -> labelsToken && labelsMatch(noteLabels[note.id].orEmpty().map { it.name }, query) }
+            val found = if (labelsToken && query.isNotBlank()) {
+                val ids = matched.mapTo(HashSet()) { it.id }
+                scope.filter { it.id in ids || labelMatch(it) }
+            } else {
+                matched
+            }
+            val list = found.filter { note ->
+                (color == null || note.noteColor == color) && (!labelsToken || !noteLabels[note.id].isNullOrEmpty())
+            }
             if (list.isEmpty()) {
                 item(key = "empty") {
                     Box(Modifier.fillMaxWidth().padding(top = 64.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.Center) {
                         Text(
-                            emptyMessage(query.trim(), colorFilter),
+                            if (labelsToken && query.isBlank() && color == null) {
+                                stringResource(R.string.no_notes_with_labels)
+                            } else {
+                                emptyMessage(query.trim(), color)
+                            },
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
@@ -169,6 +257,7 @@ fun NotesScreen(
                         onClick = { onOpenNote(note) },
                         onLongClick = { menuFor = note.id },
                         labels = noteLabels[note.id].orEmpty().map { it.name },
+                        highlightLabels = labelsToken,
                     )
                 }
             }
@@ -233,6 +322,11 @@ fun NotesScreen(
             dismissButton = { TextButton(onClick = { moving = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+private fun colorCounts(notes: List<Note>): List<Pair<NoteColor, Int>> {
+    val counts = notes.groupingBy { it.noteColor }.eachCount()
+    return NoteColor.entries.filter { it != NoteColor.DEFAULT && it in counts }.map { it to counts.getValue(it) }
 }
 
 @Composable

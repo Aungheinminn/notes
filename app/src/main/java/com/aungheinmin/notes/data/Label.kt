@@ -33,3 +33,9 @@ data class LabelSummary(
 )
 
 data class NoteLabelName(val noteId: Long, val labelId: Long, val name: String)
+
+/** Whether any of [names] contains [query], ignoring case. A blank query matches nothing. */
+fun labelsMatch(names: List<String>, query: String): Boolean {
+    val q = query.trim()
+    return q.isNotEmpty() && names.any { it.contains(q, ignoreCase = true) }
+}

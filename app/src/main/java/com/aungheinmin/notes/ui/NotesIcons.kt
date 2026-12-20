@@ -30,6 +30,17 @@ object NotesIcons {
         )
     }
     val Search by lazy { outline("Search", circle(11f, 11f, 8f), "m21 21-4.3-4.3") }
+    val Palette by lazy {
+        outline(
+            "Palette",
+            "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z",
+            circle(13.5f, 6.5f, 0.5f),
+            circle(17.5f, 10.5f, 0.5f),
+            circle(6.5f, 12.5f, 0.5f),
+            circle(8.5f, 7.5f, 0.5f),
+            filled = setOf(1, 2, 3, 4),
+        )
+    }
 
     val Settings by lazy {
         outline(
