@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
@@ -33,7 +31,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -66,30 +63,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -145,12 +132,9 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import kotlin.math.roundToInt
 
 private const val SAVE_DELAY_MS = 400L
 private const val FLASH_MS = 1_100
-private val TextPaddingH = 20.dp
-private val TextPaddingV = 4.dp
 private val CaretMargin = 56.dp
 private val BlockMargin = 8.dp
 private val DrawingHeight = 220.dp
@@ -185,13 +169,11 @@ fun EditorScreen(
     val note by remember(id) { id?.let(repository::note) ?: flowOf(null) }.collectAsStateWithLifecycle(null)
 
     var value by rememberSaveable(stateSaver = RichValueSaver) { mutableStateOf(RichValue(RichDoc.EMPTY)) }
-    var field by remember { mutableStateOf(TextFieldValue(value.doc.text, TextRange(value.selectionStart, value.selectionEnd))) }
     var loaded by rememberSaveable { mutableStateOf(noteId == null) }
     LaunchedEffect(Unit) {
         if (!loaded && noteId != null) {
             val doc = repository.get(noteId)?.let { loadRichDoc(it.body, it.doc) } ?: RichDoc.EMPTY
             value = RichValue(doc)
-            field = TextFieldValue(doc.text)
             loaded = true
         }
     }
@@ -246,9 +228,9 @@ fun EditorScreen(
     val context = LocalContext.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val focus = remember { FocusRequester() }
+    val editor = remember { RichEditorController() }
     val focusManager = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
+    val rootView = LocalView.current
     var focused by remember { mutableStateOf(false) }
     var panelOpen by rememberSaveable { mutableStateOf(false) }
     // Tables and drawings are known by their ordinal among the doc's embeds, which typing elsewhere doesn't change.
@@ -266,26 +248,33 @@ fun EditorScreen(
     LaunchedEffect(Unit) {
         if (noteId == null) {
             withFrameNanos {}
-            focus.requestFocus()
+            editor.focus(showKeyboard = true)
         }
+    }
+
+    fun endEditing() {
+        // Table cells are platform text fields too, so whichever view has focus gives it up.
+        rootView.findFocus()?.clearFocus()
+        editor.clearFocus()
+        focusManager.clearFocus()
     }
 
     // Dismissing the keyboard ends editing, so the tools go back to acting at the end of the note.
     val imeVisible = WindowInsets.isImeVisible
     val imeWasVisible = remember { booleanArrayOf(false) }
     LaunchedEffect(imeVisible) {
-        if (imeWasVisible[0] && !imeVisible && !panelOpen) focusManager.clearFocus()
+        if (imeWasVisible[0] && !imeVisible && !panelOpen) endEditing()
         imeWasVisible[0] = imeVisible
     }
     // Focusing the field to open the panel can bring the keyboard up after it was told to hide.
-    LaunchedEffect(imeVisible, panelOpen) { if (imeVisible && panelOpen) keyboard?.hide() }
+    LaunchedEffect(imeVisible, panelOpen) { if (imeVisible && panelOpen) editor.hideKeyboard() }
     val imeHeight = WindowInsets.ime.getBottom(density) - WindowInsets.navigationBars.getBottom(density)
     var keyboardHeight by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(imeHeight) { if (imeHeight > keyboardHeight) keyboardHeight = imeHeight }
 
     BackHandler(enabled = panelOpen) {
         panelOpen = false
-        focusManager.clearFocus()
+        endEditing()
     }
 
     val flashAlpha = remember { Animatable(0f) }
@@ -297,13 +286,12 @@ fun EditorScreen(
         flashAlpha.animateTo(0f, tween(FLASH_MS, easing = LinearOutSlowInEasing))
     }
 
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var embedTops by remember { mutableStateOf<List<Int>>(emptyList()) }
     val bringIntoView = remember { BringIntoViewRequester() }
     val scroll = rememberScrollState()
 
     fun show(next: RichValue) {
         value = next
-        field = TextFieldValue(next.doc.text, TextRange(next.selectionStart, next.selectionEnd))
     }
 
     fun commit(change: RichChange) {
@@ -322,8 +310,7 @@ fun EditorScreen(
         // One frame to compose the new text and one to lay it out.
         withFrameNanos {}
         withFrameNanos {}
-        val l = layout ?: return
-        val cursor = l.getCursorRect(value.selectionEnd.coerceIn(0, l.layoutInput.text.length))
+        val cursor = editor.caretRect(value.selectionEnd) ?: return
         val margin = with(density) { CaretMargin.toPx() }
         bringIntoView.bringIntoView(Rect(cursor.left, cursor.top - margin, cursor.right, cursor.bottom + margin))
     }
@@ -340,12 +327,9 @@ fun EditorScreen(
         scope.launch {
             // The block is measured a frame after it is laid out, and its line is resized in the frame after that.
             repeat(4) { withFrameNanos {} }
-            val l = layout ?: return@launch
-            val doc = value.doc
-            if (line > doc.lines.lastIndex || l.layoutInput.text.length != doc.text.length + 1) return@launch
-            val i = l.getLineForOffset(doc.lineStart(line))
+            val rect = editor.lineRect(line) ?: return@launch
             val margin = with(density) { 24.dp.toPx() }
-            bringIntoView.bringIntoView(Rect(0f, l.getLineTop(i) - margin, 1f, l.getLineBottom(i) + margin))
+            bringIntoView.bringIntoView(Rect(rect.left, rect.top - margin, rect.right, rect.bottom + margin))
         }
     }
 
@@ -368,12 +352,10 @@ fun EditorScreen(
     /** Not editing: tools never use a caret remembered from before, they start a new line at the end. */
     fun startAtEnd(checklist: Boolean, openPanel: Boolean) {
         commit(appendLine(value.doc, checklist))
-        focus.requestFocus()
+        editor.focus(showKeyboard = !openPanel)
         if (openPanel) {
             panelOpen = true
-            keyboard?.hide()
-        } else {
-            keyboard?.show()
+            editor.hideKeyboard()
         }
         revealCaret()
     }
@@ -437,14 +419,14 @@ fun EditorScreen(
     }
 
     fun insertDrawing() {
-        val width = layout?.size?.width?.takeIf { it > 0 }
+        val width = editor.textWidth
         val aspect = width?.let { quantize(with(density) { DrawingHeight.toPx() } / it).coerceIn(0.2f, 2f) }
             ?: DrawingBlock.DEFAULT_ASPECT
         val change = insertEmbed(value.doc, DrawingBlock(aspect = aspect), insertionLine())
         panelOpen = false
         commit(change)
-        focusManager.clearFocus()
-        keyboard?.hide()
+        endEditing()
+        editor.hideKeyboard()
         val line = change.lines?.first ?: return
         openDrawing = value.doc.embedLines.indexOf(line)
         revealLine(line)
@@ -454,8 +436,8 @@ fun EditorScreen(
         if (openDrawing == ordinal) return
         finishDrawing(removeEmpty = false)
         panelOpen = false
-        focusManager.clearFocus()
-        keyboard?.hide()
+        endEditing()
+        editor.hideKeyboard()
         openDrawing = ordinal
     }
 
@@ -463,8 +445,7 @@ fun EditorScreen(
     fun leaveTable(ordinal: Int, showKeyboard: Boolean) {
         val line = value.doc.embedLines.getOrNull(ordinal) ?: return
         commit(lineAfterEmbed(value, line))
-        focus.requestFocus()
-        if (showKeyboard) keyboard?.show()
+        editor.focus(showKeyboard)
         revealCaret()
     }
 
@@ -512,7 +493,7 @@ fun EditorScreen(
         if (cell != null && inTable) leaveTable(cell.embed, showKeyboard = false)
         if (editing) {
             panelOpen = true
-            keyboard?.hide()
+            editor.hideKeyboard()
         } else {
             startAtEnd(checklist = false, openPanel = true)
         }
@@ -525,7 +506,7 @@ fun EditorScreen(
     BackHandler(enabled = drawingOpen) { finishDrawing(removeEmpty = true) }
     val closePanel: () -> Unit = {
         panelOpen = false
-        if (focused) keyboard?.show() else focus.requestFocus()
+        if (focused) editor.showKeyboard() else editor.focus(showKeyboard = true)
     }
     val formatActions = object : FormatActions {
         override fun style(style: LineStyle) = commit(applyLineStyle(value, style))
@@ -534,6 +515,28 @@ fun EditorScreen(
         override fun list(kind: ListKind) = commit(toggleList(value, kind))
         override fun indent(delta: Int) = commit(changeIndent(value, delta))
         override fun quote() = commit(toggleQuote(value))
+    }
+
+    /** The keyboard's edit; returns whether the doc kept the text as typed. */
+    fun onTextInput(text: String, start: Int, end: Int): Boolean {
+        val change = applyTextInput(value, text, start, end)
+        return when {
+            change == null -> {
+                value = value.withSelection(start, end)
+                true
+            }
+            // Taking the edit as typed leaves the keyboard's word in progress alone.
+            change.value.doc.text == text && change.value.selectionStart == start && change.value.selectionEnd == end -> {
+                history.record(value, change.value, change.kind)
+                historyVersion++
+                value = change.value
+                true
+            }
+            else -> {
+                commit(change)
+                change.value.doc.text == text
+            }
+        }
     }
 
     val onCheckboxTap by rememberUpdatedState { line: Int ->
@@ -547,28 +550,29 @@ fun EditorScreen(
     val onLinkTap by rememberUpdatedState { link: String -> runCatching { uriHandler.openUri(linkUrl(link)) } }
 
     val primary = MaterialTheme.colorScheme.primary
-    val richColors = RichColors(
-        text = textColors,
-        muted = MaterialTheme.colorScheme.onSurfaceVariant,
-        accent = primary,
-        onAccent = MaterialTheme.colorScheme.onPrimary,
-    )
+    val colors = MaterialTheme.colorScheme
+    val lookColors = textColors
+    val look = remember(colors, lookColors, lineDividers) {
+        EditorLook(
+            text = lookColors.map { it.toArgb() },
+            muted = colors.onSurfaceVariant.toArgb(),
+            accent = primary.toArgb(),
+            onAccent = colors.onPrimary.toArgb(),
+            rule = if (lineDividers) colors.outlineVariant.toArgb() else null,
+            hint = colors.onSurfaceVariant.copy(alpha = 0.6f).toArgb(),
+            calc = primary.copy(alpha = 0.6f).toArgb(),
+            highlight = primary.copy(alpha = 0.3f).toArgb(),
+        )
+    }
     val embedHeights = remember { mutableStateMapOf<Int, Int>() }
-    val embedTops = remember { HashMap<Int, Int>() }
     val fallbackHeight = with(density) { 120.dp.roundToPx() }
     val heights = embedLines.indices.map { embedHeights[it] ?: fallbackHeight }
-    val transformation = remember(value.doc, richColors, density, heights) {
-        RichTransformation(value.doc, richColors, density, heights)
-    }
-    val measurer = rememberTextMeasurer()
     val calcAnswer = remember(value, focused) {
         if (!focused || !value.collapsed) return@remember null
         val i = value.doc.lineAt(value.selectionStart)
         val line = value.doc.lines[i]
         if (line.embed != null) null else calcResult(line.text, value.selectionStart - value.doc.lineStart(i))
     }
-    val ruleColor = MaterialTheme.colorScheme.outlineVariant
-    val calcColor = primary.copy(alpha = 0.6f)
 
     val unsaved by draft.unsaved.collectAsStateWithLifecycle()
     val noteColor = note?.noteColor ?: unsaved.color
@@ -582,8 +586,7 @@ fun EditorScreen(
     val background = MaterialTheme.colorScheme.background
     val barColor = if (noteColor == NoteColor.DEFAULT) background else noteColor.tint
     val barIcons = if (noteColor == NoteColor.DEFAULT) primary else noteColor.onTint
-    val titleHint = myanmarText(stringResource(R.string.style_title))
-    val hintColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+    val titleHint = stringResource(R.string.style_title)
     var colorSheet by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -656,7 +659,7 @@ fun EditorScreen(
                             onClick = {
                                 panelOpen = false
                                 finishDrawing(removeEmpty = true)
-                                focusManager.clearFocus()
+                                endEditing()
                             },
                             modifier = Modifier.padding(horizontal = 4.dp).size(44.dp),
                         ) {
@@ -692,87 +695,40 @@ fun EditorScreen(
                         )
                     }
                     if (loaded) Box(Modifier.fillMaxWidth()) {
-                        BasicTextField(
-                            value = field,
-                            onValueChange = { new ->
-                                val change = applyTextInput(value, new.text, new.selection.start, new.selection.end)
-                                when {
-                                    change == null -> {
-                                        field = new
-                                        value = value.withSelection(new.selection.start, new.selection.end)
-                                    }
-                                    // Taking the field's own value keeps the keyboard's word in progress intact.
-                                    change.value.doc.text == new.text &&
-                                        change.value.selectionStart == new.selection.start &&
-                                        change.value.selectionEnd == new.selection.end -> {
-                                        history.record(value, change.value, change.kind)
-                                        historyVersion++
-                                        value = change.value
-                                        field = new
-                                    }
-                                    else -> commit(change)
+                        val viewportPx = with(density) { viewport.roundToPx() }
+                        AndroidView(
+                            factory = { RichEditText(it).also { view -> editor.view = view } },
+                            update = { view ->
+                                view.configure(look, density, heights, viewportPx)
+                                view.titleHint = titleHint
+                                view.calcAnswer = calcAnswer
+                                view.linksOpen = linksOpen
+                                view.flashLines = flashLines
+                                view.flashAlpha = flashAlpha.value
+                                view.onTextInput = { text, start, end -> onTextInput(text, start, end) }
+                                view.onSelection = { start, end ->
+                                    if (start != value.selectionStart || end != value.selectionEnd) value = value.withSelection(start, end)
                                 }
-                            },
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
-                                // The Burmese UI's font would give Latin text its tall line metrics; Myanmar runs
-                                // get it from the transformation instead.
-                                fontFamily = FontFamily.Default,
-                            ),
-                            cursorBrush = SolidColor(primary),
-                            visualTransformation = transformation,
-                            onTextLayout = { layout = it },
-                            decorationBox = { inner ->
-                                // Full width on purpose: sized to its content, the box (and the rules drawn across it)
-                                // shrinks to the text's width on some phones.
-                                Box(Modifier.fillMaxWidth().padding(horizontal = TextPaddingH, vertical = TextPaddingV)) {
-                                    Box(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .then(if (lineDividers) Modifier.heightIn(min = viewport - TextPaddingV * 2) else Modifier)
-                                            .bringIntoViewRequester(bringIntoView)
-                                            .drawBehind {
-                                                layout?.let {
-                                                    if (lineDividers) drawRuledLines(value.doc, it, ruleColor, bleed = TextPaddingH.toPx())
-                                                    drawTitleHint(value.doc, it, titleHint, hintColor, measurer)
-                                                    drawLineDecorations(value.doc, it, richColors, measurer, flashLines, flashAlpha.value)
-                                                    calcAnswer?.let { answer ->
-                                                        drawCalcHint(value.doc, it, value.selectionStart, answer, calcColor, measurer)
-                                                    }
-                                                }
-                                            },
-                                    ) { inner() }
+                                view.onCheckbox = { onCheckboxTap(it) }
+                                view.onLink = { onLinkTap(it) }
+                                view.onTextTap = { onTextTap() }
+                                view.onEmbedTops = { embedTops = it }
+                                view.setOnFocusChangeListener { _, hasFocus ->
+                                    focused = hasFocus
+                                    if (hasFocus) finishDrawing(removeEmpty = false)
                                 }
+                                view.show(value.doc, value.selectionStart, value.selectionEnd)
                             },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                // Tall enough that tapping anywhere below the text still lands in the field.
-                                .heightIn(min = viewport)
-                                .textTaps(
-                                    layout = { layout },
-                                    doc = { value.doc },
-                                    onCheckbox = { onCheckboxTap(it) },
-                                    linksOpen = { linksOpen },
-                                    onLink = { onLinkTap(it) },
-                                    onText = { onTextTap() },
-                                )
-                                .focusRequester(focus)
-                                .onFocusChanged {
-                                    focused = it.isFocused
-                                    if (it.isFocused) finishDrawing(removeEmpty = false)
-                                },
+                            onRelease = { if (editor.view === it) editor.view = null },
+                            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoView),
                         )
-                        val laidOut = layout?.takeIf { it.layoutInput.text.length == value.doc.text.length + 1 }
                         embedLines.forEachIndexed { ordinal, line ->
-                            val top = laidOut?.let { it.getLineTop(it.getLineForOffset(value.doc.lineStart(line))).roundToInt() }
-                                ?: embedTops[ordinal]
-                                ?: return@forEachIndexed
-                            embedTops[ordinal] = top
+                            val top = embedTops.getOrNull(ordinal) ?: return@forEachIndexed
                             key(ordinal) {
                                 Box(
                                     Modifier
                                         .fillMaxWidth()
-                                        .offset { IntOffset(0, TextPaddingV.roundToPx() + top) }
+                                        .offset { IntOffset(0, top) }
                                         .padding(horizontal = TextPaddingH)
                                         .onSizeChanged { embedHeights[ordinal] = it.height }
                                         // Taking the touch here keeps taps around the block out of the text beneath.
@@ -893,43 +849,6 @@ private fun NoteColorDot(color: NoteColor) {
     val ring = if (color == NoteColor.DEFAULT) MaterialTheme.colorScheme.primary.copy(alpha = 0.75f) else color.onTint
     Box(Modifier.size(18.dp).border(1.5.dp, ring, CircleShape), contentAlignment = Alignment.Center) {
         if (color != NoteColor.DEFAULT) Box(Modifier.size(10.dp).background(ring, CircleShape))
-    }
-}
-
-/**
- * Toggles a checklist box when it is tapped, and reports other short taps on the text. Runs on the Initial pass so
- * a box tap is taken before the text field moves the cursor; everything else passes through untouched.
- */
-private fun Modifier.textTaps(
-    layout: () -> TextLayoutResult?,
-    doc: () -> RichDoc,
-    onCheckbox: (line: Int) -> Unit,
-    linksOpen: () -> Boolean,
-    onLink: (String) -> Unit,
-    onText: () -> Unit,
-): Modifier = pointerInput(Unit) {
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        val result = layout() ?: return@awaitEachGesture
-        val inText = down.position - Offset(TextPaddingH.toPx(), TextPaddingV.toPx())
-        val line = checkboxAt(doc(), result, inText, this)
-        val link = if (line == null && linksOpen()) linkAt(doc(), result, inText) else null
-        if (link != null) {
-            down.consume()
-            val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
-            up.consume()
-            if (up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) onLink(link)
-            return@awaitEachGesture
-        }
-        if (line == null) {
-            val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
-            if (up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) onText()
-            return@awaitEachGesture
-        }
-        down.consume()
-        val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
-        up.consume()
-        onCheckbox(line)
     }
 }
 
