@@ -137,7 +137,6 @@ import com.aungheinmin.notes.data.toggleList
 import com.aungheinmin.notes.data.toggleMark
 import com.aungheinmin.notes.data.toggleQuote
 import com.aungheinmin.notes.ui.theme.label
-import com.aungheinmin.notes.ui.theme.swatch
 import com.aungheinmin.notes.ui.theme.onTint
 import com.aungheinmin.notes.ui.theme.tint
 import kotlinx.coroutines.delay
@@ -846,12 +845,15 @@ fun EditorScreen(
     }
 }
 
-/** An 18dp ring in the note's color with a dot inside it, or an empty ring for Default. */
+/**
+ * An 18dp ring with a dot inside it, or an empty ring for Default. A colored note's top bar is already its color,
+ * so the dot takes the bar's icon color to stay visible.
+ */
 @Composable
 private fun NoteColorDot(color: NoteColor) {
-    val ring = if (color == NoteColor.DEFAULT) MaterialTheme.colorScheme.primary.copy(alpha = 0.75f) else color.swatch
+    val ring = if (color == NoteColor.DEFAULT) MaterialTheme.colorScheme.primary.copy(alpha = 0.75f) else color.onTint
     Box(Modifier.size(18.dp).border(1.5.dp, ring, CircleShape), contentAlignment = Alignment.Center) {
-        if (color != NoteColor.DEFAULT) Box(Modifier.size(10.dp).background(color.swatch, CircleShape))
+        if (color != NoteColor.DEFAULT) Box(Modifier.size(10.dp).background(ring, CircleShape))
     }
 }
 
