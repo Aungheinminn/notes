@@ -694,6 +694,6 @@ private class WeightSpan(private val weight: Int) : MetricAffectingSpan() {
 private fun withAlpha(color: Int, alpha: Float): Int =
     ((color ushr 24) * alpha).roundToInt().coerceIn(0, 255) shl 24 or (color and 0xFFFFFF)
 
-private val CaretInset = 5.dp
+private val CaretInset = 9.dp
 internal val TextPaddingH = 20.dp
 internal val TextPaddingV = 4.dp
