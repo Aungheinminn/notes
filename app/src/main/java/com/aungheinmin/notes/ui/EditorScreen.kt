@@ -571,6 +571,7 @@ fun EditorScreen(
     val labelNames = allLabels.filter { it.id in labelIds }.map { it.name }
     var labelSheet by remember { mutableStateOf(false) }
     var tagsHeight by remember { mutableIntStateOf(0) }
+    var dateHeight by remember { mutableIntStateOf(0) }
     val background = MaterialTheme.colorScheme.background
     val barColor = if (noteColor == NoteColor.DEFAULT) background else noteColor.tint
     val barIcons = if (noteColor == NoteColor.DEFAULT) primary else noteColor.onTint
@@ -671,7 +672,7 @@ fun EditorScreen(
                 .imePadding(),
         ) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val tagsRoom = if (labelNames.isEmpty()) 0.dp else with(density) { tagsHeight.toDp() }
+                val tagsRoom = if (labelNames.isEmpty()) 0.dp else with(density) { (tagsHeight + if (note != null) dateHeight else 0).toDp() }
                 val viewport = maxHeight - tagsRoom
                 Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                     note?.let {
@@ -680,7 +681,7 @@ fun EditorScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                            modifier = Modifier.fillMaxWidth().onSizeChanged { dateHeight = it.height }.padding(bottom = 8.dp),
                         )
                     }
                     if (loaded) Box(Modifier.fillMaxWidth()) {
