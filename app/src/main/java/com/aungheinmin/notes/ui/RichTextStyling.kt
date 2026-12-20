@@ -24,11 +24,11 @@ val textColors: List<Color>
 class LineLook(val size: TextUnit, val lineHeight: TextUnit, val weight: FontWeight)
 
 fun lineLook(style: LineStyle): LineLook = when (style) {
-    LineStyle.TITLE -> LineLook(24.sp, 42.sp, FontWeight.Bold)
-    LineStyle.HEADING -> LineLook(20.sp, 37.sp, FontWeight.Bold)
-    LineStyle.SUBHEADING -> LineLook(17.sp, 35.sp, FontWeight.Medium)
-    LineStyle.BODY -> LineLook(16.sp, 36.sp, FontWeight.Normal)
-    LineStyle.MONOSPACED -> LineLook(14.sp, 32.sp, FontWeight.Normal)
+    LineStyle.TITLE -> LineLook(24.sp, 46.sp, FontWeight.Bold)
+    LineStyle.HEADING -> LineLook(20.sp, 41.sp, FontWeight.Bold)
+    LineStyle.SUBHEADING -> LineLook(17.sp, 39.sp, FontWeight.Medium)
+    LineStyle.BODY -> LineLook(16.sp, 40.sp, FontWeight.Normal)
+    LineStyle.MONOSPACED -> LineLook(14.sp, 36.sp, FontWeight.Normal)
 }
 
 private val IndentStep = 20.dp
