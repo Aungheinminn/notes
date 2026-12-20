@@ -3,12 +3,9 @@ package com.aungheinmin.notes.ui
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import com.aungheinmin.notes.ui.theme.NotoSansMyanmar
 
-private fun isMyanmar(c: Char) = c in 'က'..'႟' || c in 'ꧠ'..'꧿' || c in 'ꩠ'..'ꩿ'
+internal fun isMyanmar(c: Char) = c in 'က'..'႟' || c in 'ꧠ'..'꧿' || c in 'ꩠ'..'ꩿ'
 
 private val MyanmarSpan = SpanStyle(fontFamily = NotoSansMyanmar)
 
@@ -36,9 +33,3 @@ fun AnnotatedString.withMyanmarFont(): AnnotatedString =
     }
 
 fun myanmarText(text: String): AnnotatedString = AnnotatedString(text).withMyanmarFont()
-
-/** For text fields showing what the user typed, such as folder names and table cells. */
-object MyanmarFontTransformation : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText =
-        TransformedText(text.withMyanmarFont(), OffsetMapping.Identity)
-}
