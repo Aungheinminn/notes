@@ -30,6 +30,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -49,6 +50,7 @@ import com.aungheinmin.notes.data.FormatState
 import com.aungheinmin.notes.data.LineStyle
 import com.aungheinmin.notes.data.ListKind
 import com.aungheinmin.notes.data.Marks
+import com.aungheinmin.notes.ui.theme.LocalDarkTheme
 
 /** The rounded bar of editor tools: Aa, Checklist, Table and Pen. */
 @Composable
@@ -65,8 +67,12 @@ fun EditorToolbar(
             .fillMaxWidth()
             .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
             .height(44.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .shadow(6.dp, CircleShape)
+            .background(
+                // White over a light note; dark mode needs a step lighter than the page to stand off it.
+                if (LocalDarkTheme.current) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest,
+                CircleShape,
+            )
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

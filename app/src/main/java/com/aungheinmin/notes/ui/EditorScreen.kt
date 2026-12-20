@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -136,6 +138,8 @@ import java.time.format.FormatStyle
 private const val SAVE_DELAY_MS = 400L
 private const val FLASH_MS = 1_100
 private val CaretMargin = 56.dp
+// The floating toolbar's height with its margins; the note leaves this much room under its end to scroll clear of it.
+private val ToolbarRoom = 58.dp
 private val BlockMargin = 8.dp
 private val DrawingHeight = 220.dp
 
@@ -253,6 +257,7 @@ fun EditorScreen(
     }
 
     fun endEditing() {
+        editor.hideKeyboard()
         // Table cells are platform text fields too, so whichever view has focus gives it up.
         rootView.findFocus()?.clearFocus()
         editor.clearFocus()
@@ -312,7 +317,9 @@ fun EditorScreen(
         withFrameNanos {}
         val cursor = editor.caretRect(value.selectionEnd) ?: return
         val margin = with(density) { CaretMargin.toPx() }
-        bringIntoView.bringIntoView(Rect(cursor.left, cursor.top - margin, cursor.right, cursor.bottom + margin))
+        // The toolbar floats over the bottom of the note, so the caret keeps clear of it as well.
+        val below = margin + if (!panelOpen && !drawingOpen) with(density) { ToolbarRoom.toPx() } else 0f
+        bringIntoView.bringIntoView(Rect(cursor.left, cursor.top - margin, cursor.right, cursor.bottom + below))
     }
 
     fun revealCaret() {
@@ -681,122 +688,136 @@ fun EditorScreen(
                 .consumeWindowInsets(padding)
                 .imePadding(),
         ) {
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val tagsRoom = if (labelNames.isEmpty()) 0.dp else with(density) { (tagsHeight + if (note != null) dateHeight else 0).toDp() }
-                val viewport = maxHeight - tagsRoom
-                Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                    note?.let {
-                        Text(
-                            formatEditedAt(it.updatedAt),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().onSizeChanged { dateHeight = it.height }.padding(bottom = 8.dp),
-                        )
-                    }
-                    if (loaded) Box(Modifier.fillMaxWidth()) {
-                        val viewportPx = with(density) { viewport.roundToPx() }
-                        AndroidView(
-                            factory = { RichEditText(it).also { view -> editor.view = view } },
-                            update = { view ->
-                                view.configure(look, density, heights, viewportPx)
-                                view.titleHint = titleHint
-                                view.calcAnswer = calcAnswer
-                                view.linksOpen = linksOpen
-                                view.flashLines = flashLines
-                                view.flashAlpha = flashAlpha.value
-                                view.onTextInput = { text, start, end -> onTextInput(text, start, end) }
-                                view.onSelection = { start, end ->
-                                    if (start != value.selectionStart || end != value.selectionEnd) value = value.withSelection(start, end)
-                                }
-                                view.onCheckbox = { onCheckboxTap(it) }
-                                view.onLink = { onLinkTap(it) }
-                                view.onTextTap = { onTextTap() }
-                                view.onEmbedTops = { embedTops = it }
-                                view.setOnFocusChangeListener { _, hasFocus ->
-                                    focused = hasFocus
-                                    if (hasFocus) finishDrawing(removeEmpty = false)
-                                }
-                                view.show(value.doc, value.selectionStart, value.selectionEnd)
-                            },
-                            onRelease = { if (editor.view === it) editor.view = null },
-                            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoView),
-                        )
-                        embedLines.forEachIndexed { ordinal, line ->
-                            val top = embedTops.getOrNull(ordinal) ?: return@forEachIndexed
-                            key(ordinal) {
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .offset { IntOffset(0, top) }
-                                        .padding(horizontal = TextPaddingH)
-                                        .onSizeChanged { embedHeights[ordinal] = it.height }
-                                        // Taking the touch here keeps taps around the block out of the text beneath.
-                                        .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false) } }
-                                        .padding(vertical = BlockMargin),
-                                ) {
-                                    when (val embed = value.doc.lines[line].embed) {
-                                        is TableBlock -> TableBlockView(
-                                            table = embed,
-                                            active = activeCell?.embed == ordinal,
-                                            focusRequest = cellFocusRequest?.takeIf { it.embed == ordinal }?.let { it.row to it.column },
-                                            onFocusRequestHandled = { cellFocusRequest = null },
-                                            onCellFocus = { row, column, hasFocus ->
-                                                val cell = CellRef(ordinal, row, column)
-                                                if (hasFocus) {
-                                                    activeCell = cell
-                                                    panelOpen = false
-                                                    finishDrawing(removeEmpty = false)
-                                                } else if (activeCell == cell) {
-                                                    activeCell = null
-                                                }
-                                            },
-                                            onCellText = { row, column, text ->
-                                                updateTable(ordinal, EditKind.Typing) { it.withCell(row, column, text) }
-                                            },
-                                            onTab = { row, column, back -> tableTab(ordinal, row, column, back) },
-                                            onDown = { row, column -> tableDown(ordinal, row, column) },
-                                            onAddRow = { addRow(ordinal) },
-                                            onAddColumn = { addColumn(ordinal) },
-                                            onDelete = { deleteEmbed(ordinal, context.getString(R.string.table_deleted)) },
-                                        )
-                                        is DrawingBlock -> DrawingBlockView(
-                                            drawing = embed,
-                                            open = openDrawing == ordinal,
-                                            tool = drawTool,
-                                            color = drawColor,
-                                            onOpen = { openDrawingAt(ordinal) },
-                                            onStroke = { stroke -> updateDrawing(ordinal) { it.copy(strokes = it.strokes + stroke) } },
-                                            onErase = { gone ->
-                                                updateDrawing(ordinal) { d -> d.copy(strokes = d.strokes.filterIndexed { i, _ -> i !in gone }) }
-                                            },
-                                            onTool = { drawTool = it },
-                                            onColor = {
-                                                drawColor = it
-                                                if (drawTool == DrawTool.ERASER) drawTool = DrawTool.PEN
-                                            },
-                                            onUndoStroke = { updateDrawing(ordinal) { it.copy(strokes = it.strokes.dropLast(1)) } },
-                                            onDelete = { deleteEmbed(ordinal, context.getString(R.string.drawing_deleted)) },
-                                            onDone = { finishDrawing(removeEmpty = true) },
-                                        )
-                                        null -> Unit
+            val toolbarShown = !panelOpen && loaded && !drawingOpen
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val tagsRoom = if (labelNames.isEmpty()) 0.dp else with(density) { (tagsHeight + if (note != null) dateHeight else 0).toDp() }
+                    val toolbarRoom = if (toolbarShown) ToolbarRoom else 0.dp
+                    val viewport = maxHeight - tagsRoom - toolbarRoom
+                    Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                        note?.let {
+                            Text(
+                                formatEditedAt(it.updatedAt),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().onSizeChanged { dateHeight = it.height }.padding(bottom = 8.dp),
+                            )
+                        }
+                        if (loaded) Box(Modifier.fillMaxWidth()) {
+                            val viewportPx = with(density) { viewport.roundToPx() }
+                            AndroidView(
+                                factory = { RichEditText(it).also { view -> editor.view = view } },
+                                update = { view ->
+                                    view.configure(look, density, heights, viewportPx)
+                                    view.titleHint = titleHint
+                                    view.calcAnswer = calcAnswer
+                                    view.linksOpen = linksOpen
+                                    view.flashLines = flashLines
+                                    view.flashAlpha = flashAlpha.value
+                                    view.onTextInput = { text, start, end -> onTextInput(text, start, end) }
+                                    view.onSelection = { start, end ->
+                                        if (start != value.selectionStart || end != value.selectionEnd) value = value.withSelection(start, end)
+                                    }
+                                    view.onCheckbox = { onCheckboxTap(it) }
+                                    view.onLink = { onLinkTap(it) }
+                                    view.onTextTap = { onTextTap() }
+                                    view.onEmbedTops = { embedTops = it }
+                                    view.setOnFocusChangeListener { _, hasFocus ->
+                                        focused = hasFocus
+                                        if (hasFocus) finishDrawing(removeEmpty = false)
+                                    }
+                                    view.show(value.doc, value.selectionStart, value.selectionEnd)
+                                },
+                                onRelease = { if (editor.view === it) editor.view = null },
+                                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoView),
+                            )
+                            embedLines.forEachIndexed { ordinal, line ->
+                                val top = embedTops.getOrNull(ordinal) ?: return@forEachIndexed
+                                key(ordinal) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .offset { IntOffset(0, top) }
+                                            .padding(horizontal = TextPaddingH)
+                                            .onSizeChanged { embedHeights[ordinal] = it.height }
+                                            // Taking the touch here keeps taps around the block out of the text beneath.
+                                            .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false) } }
+                                            .padding(vertical = BlockMargin),
+                                    ) {
+                                        when (val embed = value.doc.lines[line].embed) {
+                                            is TableBlock -> TableBlockView(
+                                                table = embed,
+                                                active = activeCell?.embed == ordinal,
+                                                focusRequest = cellFocusRequest?.takeIf { it.embed == ordinal }?.let { it.row to it.column },
+                                                onFocusRequestHandled = { cellFocusRequest = null },
+                                                onCellFocus = { row, column, hasFocus ->
+                                                    val cell = CellRef(ordinal, row, column)
+                                                    if (hasFocus) {
+                                                        activeCell = cell
+                                                        panelOpen = false
+                                                        finishDrawing(removeEmpty = false)
+                                                    } else if (activeCell == cell) {
+                                                        activeCell = null
+                                                    }
+                                                },
+                                                onCellText = { row, column, text ->
+                                                    updateTable(ordinal, EditKind.Typing) { it.withCell(row, column, text) }
+                                                },
+                                                onTab = { row, column, back -> tableTab(ordinal, row, column, back) },
+                                                onDown = { row, column -> tableDown(ordinal, row, column) },
+                                                onAddRow = { addRow(ordinal) },
+                                                onAddColumn = { addColumn(ordinal) },
+                                                onDelete = { deleteEmbed(ordinal, context.getString(R.string.table_deleted)) },
+                                            )
+                                            is DrawingBlock -> DrawingBlockView(
+                                                drawing = embed,
+                                                open = openDrawing == ordinal,
+                                                tool = drawTool,
+                                                color = drawColor,
+                                                onOpen = { openDrawingAt(ordinal) },
+                                                onStroke = { stroke -> updateDrawing(ordinal) { it.copy(strokes = it.strokes + stroke) } },
+                                                onErase = { gone ->
+                                                    updateDrawing(ordinal) { d -> d.copy(strokes = d.strokes.filterIndexed { i, _ -> i !in gone }) }
+                                                },
+                                                onTool = { drawTool = it },
+                                                onColor = {
+                                                    drawColor = it
+                                                    if (drawTool == DrawTool.ERASER) drawTool = DrawTool.PEN
+                                                },
+                                                onUndoStroke = { updateDrawing(ordinal) { it.copy(strokes = it.strokes.dropLast(1)) } },
+                                                onDelete = { deleteEmbed(ordinal, context.getString(R.string.drawing_deleted)) },
+                                                onDone = { finishDrawing(removeEmpty = true) },
+                                            )
+                                            null -> Unit
+                                        }
                                     }
                                 }
                             }
                         }
+                        // At the end of the note, like tags: they scroll with the text, and a short note leaves them at
+                        // the foot of the page. The field gives up their height, so the ruled lines stop above them.
+                        if (labelNames.isNotEmpty()) {
+                            LabelChips(
+                                names = labelNames,
+                                onClick = { labelSheet = true },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onSizeChanged { tagsHeight = it.height }
+                                    .padding(horizontal = TextPaddingH, vertical = 12.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(toolbarRoom))
                     }
-                    // At the end of the note, like tags: they scroll with the text, and a short note leaves them at
-                    // the foot of the page. The field gives up their height, so the ruled lines stop above them.
-                    if (labelNames.isNotEmpty()) {
-                        LabelChips(
-                            names = labelNames,
-                            onClick = { labelSheet = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onSizeChanged { tagsHeight = it.height }
-                                .padding(horizontal = TextPaddingH, vertical = 12.dp),
-                        )
-                    }
+                }
+                if (toolbarShown) {
+                    EditorToolbar(
+                        onFormat = onFormat,
+                        onChecklist = onChecklist,
+                        onTable = ::insertTable,
+                        onDrawing = ::insertDrawing,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
                 }
             }
             if (panelOpen) {
@@ -806,8 +827,6 @@ fun EditorScreen(
                     onClose = closePanel,
                     minHeight = if (keyboardHeight > 0) with(density) { keyboardHeight.toDp() } else 280.dp,
                 )
-            } else if (loaded && !drawingOpen) {
-                EditorToolbar(onFormat = onFormat, onChecklist = onChecklist, onTable = ::insertTable, onDrawing = ::insertDrawing)
             }
         }
     }
