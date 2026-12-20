@@ -13,6 +13,18 @@
     <string name="delete_folder_title">“%1$s” ကို ဖျက်မလား။</string>
     <string name="delete_folder_message">၎င်းထဲရှိ မှတ်စုများကို မကြာသေးမီက ဖျက်ထားသည် ထဲသို့ ရွှေ့ပါမည်။</string>
 
+    <string name="labels">တံဆိပ်များ</string>
+    <string name="new_label">တံဆိပ်အသစ်</string>
+    <string name="new_label_row">တံဆိပ်အသစ်</string>
+    <string name="label_name">တံဆိပ်အမည်</string>
+    <string name="rename_label">တံဆိပ်အမည်ပြောင်းရန်</string>
+    <string name="delete_label">တံဆိပ်ဖျက်မည်</string>
+    <string name="delete_label_message">ဤတံဆိပ်ပါသော မှတ်စုများထဲရှိ အကြောင်းအရာအားလုံး ကျန်ရှိနေပါမည်။ တံဆိပ်ကိုသာ ဖယ်ရှားပါမည်။</string>
+    <string name="label_exists">“%1$s” အမည်ဖြင့် တံဆိပ်တစ်ခု ရှိပြီးသားဖြစ်သည်။</string>
+    <string name="no_labels_yet">တံဆိပ်များ မရှိသေးပါ။ မည်သည့်ဖိုင်တွဲမှ မှတ်စုများကိုမဆို အုပ်စုဖွဲ့ရန် တံဆိပ်တစ်ခု ဖန်တီးပါ။</string>
+    <string name="labels_named">တံဆိပ်များ- %1$s</string>
+    <string name="close_search">ရှာဖွေမှု ပိတ်ရန်</string>
+
     <string name="search">ရှာရန်</string>
     <string name="pinned">ပင်ထိုးထားသည်</string>
     <string name="notes">မှတ်စုများ</string>

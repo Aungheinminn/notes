@@ -185,9 +185,10 @@ private fun TextLayoutResult.lineSpan(doc: RichDoc, i: Int): IntRange =
 
 /**
  * Ruled lines under every text line in [color], skipping tables and drawings, carried on down to the bottom of the
- * area at body line spacing so an empty page is ruled too.
+ * area at body line spacing so an empty page is ruled too. They run [bleed] px past both sides, out to the screen
+ * edges when that is the text's side padding.
  */
-fun DrawScope.drawRuledLines(doc: RichDoc, layout: TextLayoutResult, color: Color) {
+fun DrawScope.drawRuledLines(doc: RichDoc, layout: TextLayoutResult, color: Color, bleed: Float = 0f) {
     if (layout.layoutInput.text.length != doc.text.length + 1) return
     val stroke = 1.dp.toPx()
     var bottom = 0f
@@ -195,7 +196,7 @@ fun DrawScope.drawRuledLines(doc: RichDoc, layout: TextLayoutResult, color: Colo
         bottom = layout.getLineBottom(l)
         val i = doc.lineAt(layout.getLineStart(l).coerceAtMost(doc.text.length))
         if (doc.lines[i].embed != null) continue
-        drawLine(color, Offset(0f, bottom - stroke / 2), Offset(size.width, bottom - stroke / 2), stroke)
+        drawLine(color, Offset(-bleed, bottom - stroke / 2), Offset(size.width + bleed, bottom - stroke / 2), stroke)
     }
     // Text keeps its line height in proportion to the font size, so under Android 14's nonlinear font scaling a body
     // line is taller than 24.sp.toPx(). Scaling the same way keeps the empty page ruled at the spacing the text uses.
@@ -203,7 +204,7 @@ fun DrawScope.drawRuledLines(doc: RichDoc, layout: TextLayoutResult, color: Colo
     val step = body.size.toPx() * (body.lineHeight.value / body.size.value)
     var y = bottom + step
     while (y <= size.height) {
-        drawLine(color, Offset(0f, y - stroke / 2), Offset(size.width, y - stroke / 2), stroke)
+        drawLine(color, Offset(-bleed, y - stroke / 2), Offset(size.width + bleed, y - stroke / 2), stroke)
         y += step
     }
 }

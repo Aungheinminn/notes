@@ -13,6 +13,18 @@
     <string name="delete_folder_title">Delete “%1$s”?</string>
     <string name="delete_folder_message">Its notes will move to Recently Deleted.</string>
 
+    <string name="labels">Labels</string>
+    <string name="new_label">New Label</string>
+    <string name="new_label_row">New label</string>
+    <string name="label_name">Label name</string>
+    <string name="rename_label">Rename Label</string>
+    <string name="delete_label">Delete Label</string>
+    <string name="delete_label_message">Notes with this label keep everything in them. They only lose the label.</string>
+    <string name="label_exists">There’s already a label called “%1$s”.</string>
+    <string name="no_labels_yet">No labels yet. Make one to group notes from any folder.</string>
+    <string name="labels_named">Labels: %1$s</string>
+    <string name="close_search">Close search</string>
+
     <string name="search">Search</string>
     <string name="pinned">Pinned</string>
     <string name="notes">Notes</string>

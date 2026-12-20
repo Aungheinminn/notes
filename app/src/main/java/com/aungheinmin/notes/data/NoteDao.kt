@@ -7,17 +7,21 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface NoteDao {
-    /** [folderId] null means every folder. [pattern] is already escaped for LIKE with a backslash. */
+    /**
+     * [folderId] null means every folder; [labelId] null means any labels. [pattern] is already escaped for LIKE
+     * with a backslash.
+     */
     @Query(
         """
         SELECT * FROM notes
         WHERE deletedAt IS NULL
           AND (:folderId IS NULL OR folderId = :folderId)
+          AND (:labelId IS NULL OR id IN (SELECT noteId FROM note_labels WHERE labelId = :labelId))
           AND body LIKE '%' || :pattern || '%' ESCAPE '\'
         ORDER BY pinned DESC, updatedAt DESC, id DESC
         """
     )
-    fun observeNotes(folderId: Long?, pattern: String): Flow<List<Note>>
+    fun observeNotes(folderId: Long?, labelId: Long?, pattern: String): Flow<List<Note>>
 
     @Query("SELECT COUNT(*) FROM notes WHERE deletedAt IS NULL")
     fun observeCount(): Flow<Int>

@@ -13,6 +13,8 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -38,7 +40,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -152,6 +153,8 @@ private const val SAVE_DELAY_MS = 400L
 private const val FLASH_MS = 1_100
 private val TextPaddingH = 20.dp
 private val TextPaddingV = 4.dp
+private val LabelChipsGap = 16.dp
+private val LabelChipsRoom = 64.dp
 private val BlockMargin = 8.dp
 private val DrawingHeight = 220.dp
 
@@ -171,11 +174,12 @@ fun EditorScreen(
     draftKey: String,
     noteId: Long?,
     folderId: Long,
+    labelId: Long?,
     lineDividers: Boolean,
     onNoteCreated: (Long) -> Unit,
     onClose: () -> Unit,
 ) {
-    val draft = remember(draftKey) { repository.draft(draftKey, noteId, folderId) }
+    val draft = remember(draftKey) { repository.draft(draftKey, noteId, folderId, labelId) }
     val id by draft.id.collectAsStateWithLifecycle()
     val latestOnNoteCreated by rememberUpdatedState(onNoteCreated)
     // Collected outside composition, which stops after ON_STOP: a first insert that lands while the app is in the
@@ -565,7 +569,11 @@ fun EditorScreen(
 
     val unsaved by draft.unsaved.collectAsStateWithLifecycle()
     val noteColor = note?.noteColor ?: unsaved.color
-    val pinned = note?.pinned ?: unsaved.pinned
+    val allLabels by remember { repository.labelSummaries() }.collectAsStateWithLifecycle(emptyList())
+    val noteLabels by remember { repository.noteLabels() }.collectAsStateWithLifecycle(emptyMap())
+    val labelIds = id?.let { saved -> noteLabels[saved].orEmpty().map { it.labelId }.toSet() } ?: unsaved.labels
+    val labelNames = allLabels.filter { it.id in labelIds }.map { it.name }
+    var labelSheet by remember { mutableStateOf(false) }
     val background = MaterialTheme.colorScheme.background
     val barColor = if (noteColor == NoteColor.DEFAULT) background else noteColor.tint
     val barIcons = if (noteColor == NoteColor.DEFAULT) primary else noteColor.onTint
@@ -610,15 +618,13 @@ fun EditorScreen(
                         ) {
                             NoteColorDot(noteColor)
                         }
-                        IconToggleButton(
-                            checked = pinned,
-                            onCheckedChange = { repository.scope.launch { draft.setPinned(it) } },
-                        ) {
-                            Icon(
-                                if (pinned) NotesIcons.PushPin else NotesIcons.PushPinOutline,
-                                contentDescription = stringResource(R.string.pin),
-                                tint = barIcons,
-                            )
+                        val labelsDescription = if (labelNames.isEmpty()) {
+                            stringResource(R.string.labels)
+                        } else {
+                            stringResource(R.string.labels_named, labelNames.joinToString(", "))
+                        }
+                        IconButton(onClick = { labelSheet = true }) {
+                            Icon(NotesIcons.Tag, contentDescription = labelsDescription, tint = barIcons)
                         }
                     }
                     if (!editing) {
@@ -711,14 +717,17 @@ fun EditorScreen(
                             visualTransformation = transformation,
                             onTextLayout = { layout = it },
                             decorationBox = { inner ->
-                                Box(Modifier.padding(horizontal = TextPaddingH, vertical = TextPaddingV)) {
+                                // Full width on purpose: sized to its content, the box (and the rules drawn across it)
+                                // shrinks to the text's width on some phones.
+                                Box(Modifier.fillMaxWidth().padding(horizontal = TextPaddingH, vertical = TextPaddingV)) {
                                     Box(
                                         Modifier
+                                            .fillMaxWidth()
                                             .then(if (lineDividers) Modifier.heightIn(min = viewport - TextPaddingV * 2) else Modifier)
                                             .bringIntoViewRequester(bringIntoView)
                                             .drawBehind {
                                                 layout?.let {
-                                                    if (lineDividers) drawRuledLines(value.doc, it, ruleColor)
+                                                    if (lineDividers) drawRuledLines(value.doc, it, ruleColor, bleed = TextPaddingH.toPx())
                                                     drawTitleHint(value.doc, it, titleHint, hintColor, measurer)
                                                     drawLineDecorations(value.doc, it, richColors, measurer, flashLines, flashAlpha.value)
                                                     calcAnswer?.let { answer ->
@@ -813,7 +822,19 @@ fun EditorScreen(
                                 }
                             }
                         }
+                        if (labelNames.isNotEmpty() && laidOut != null) {
+                            val bottom = laidOut.getLineBottom(laidOut.lineCount - 1).roundToInt()
+                            LabelChips(
+                                names = labelNames,
+                                onClick = { labelSheet = true },
+                                modifier = Modifier
+                                    .offset { IntOffset(0, (TextPaddingV + LabelChipsGap).roundToPx() + bottom) }
+                                    .padding(horizontal = TextPaddingH),
+                            )
+                        }
                     }
+                    // The chips are laid over the field below its last line, so leave room to scroll them into view.
+                    if (labelNames.isNotEmpty()) Spacer(Modifier.height(LabelChipsRoom))
                 }
             }
             if (panelOpen) {
@@ -827,6 +848,18 @@ fun EditorScreen(
                 EditorToolbar(onFormat = onFormat, onChecklist = onChecklist, onTable = ::insertTable, onDrawing = ::insertDrawing)
             }
         }
+    }
+
+    if (labelSheet) {
+        LabelSheet(
+            labels = allLabels,
+            selected = labelIds,
+            onToggle = { label, on -> repository.scope.launch { draft.setLabel(label, on) } },
+            onCreate = { name ->
+                repository.scope.launch { repository.createLabel(name)?.let { draft.setLabel(it, true) } }
+            },
+            onDismiss = { labelSheet = false },
+        )
     }
 
     if (colorSheet) {

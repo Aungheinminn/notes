@@ -20,6 +20,15 @@ object NotesIcons {
     val Close by lazy { outline("Close", "M18 6 6 18", "m6 6 12 12") }
     val CloseBold by lazy { outline("CloseBold", "M18 6 6 18", "m6 6 12 12", width = 3f) }
     val Plus by lazy { outline("Plus", "M5 12h14", "M12 5v14") }
+    val Tag by lazy {
+        outline(
+            "Tag",
+            "M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 " +
+                "3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z",
+            circle(7.5f, 7.5f, 0.5f),
+            filled = setOf(1),
+        )
+    }
     val Search by lazy { outline("Search", circle(11f, 11f, 8f), "m21 21-4.3-4.3") }
 
     val Settings by lazy {
