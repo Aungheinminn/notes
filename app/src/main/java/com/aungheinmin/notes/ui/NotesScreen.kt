@@ -121,7 +121,7 @@ fun NotesScreen(
     val title = when {
         labelId != null -> label?.name.orEmpty()
         folderId == null -> stringResource(R.string.all_notes)
-        else -> folder?.name.orEmpty()
+        else -> folder?.let { folderName(it.id, it.name) }.orEmpty()
     }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -304,7 +304,7 @@ fun NotesScreen(
                 Column {
                     folders.forEach { target ->
                         Text(
-                            myanmarText(target.name),
+                            myanmarText(folderName(target.id, target.name)),
                             style = MaterialTheme.typography.bodyLarge,
                             color = if (target.id == folderId) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
                             modifier = Modifier

@@ -123,7 +123,7 @@ fun FoldersScreen(
                         index = i + 1,
                         count = rows,
                         leading = { FolderIcon(NotesIcons.Folder) },
-                        name = folder.name,
+                        name = folderName(folder.id, folder.name),
                         noteCount = folder.noteCount,
                         onClick = { onOpenFolder(folder.id) },
                         onLongClick = { menuFor = folder.id },
@@ -207,7 +207,7 @@ fun FoldersScreen(
         FolderNameDialog(
             title = stringResource(R.string.rename_folder),
             confirmLabel = stringResource(R.string.save),
-            initial = folder.name,
+            initial = folderName(folder.id, folder.name),
             onDismiss = { renaming = null },
             onConfirm = { name ->
                 renaming = null

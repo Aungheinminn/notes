@@ -66,6 +66,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aungheinmin.notes.R
+import com.aungheinmin.notes.data.DEFAULT_FOLDER_ID
+import com.aungheinmin.notes.data.DEFAULT_FOLDER_NAME
 import com.aungheinmin.notes.data.NoteDate
 import com.aungheinmin.notes.data.SectionLabel
 import com.aungheinmin.notes.data.noteDate
@@ -383,3 +385,8 @@ fun FolderNameDialog(
         },
     )
 }
+
+/** The default folder is stored as "Notes" in English; it's shown in the app's language until it's renamed. */
+@Composable
+fun folderName(id: Long, name: String): String =
+    if (id == DEFAULT_FOLDER_ID && name == DEFAULT_FOLDER_NAME) stringResource(R.string.notes) else name

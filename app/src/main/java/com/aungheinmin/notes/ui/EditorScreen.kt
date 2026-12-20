@@ -830,7 +830,7 @@ fun EditorScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(background)
-                        .padding(horizontal = TextPaddingH, vertical = 8.dp),
+                        .padding(horizontal = TextPaddingH, vertical = 12.dp),
                 )
             }
             if (panelOpen) {
