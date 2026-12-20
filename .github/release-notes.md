@@ -1,16 +1,12 @@
-## Test build: typing after backspace
+## What's new
 
-This pre-release is for testing the fix for typing that stops after a backspace.
+**Keep typing after backspace:** typing no longer stops after a backspace, with Burmese or English keyboards. Notes, search, folder and label names, and table cells all use Android's own text field now, which keyboards are built for.
 
-**Note editor:** you now type notes in Android's own text field, the kind keyboards are built for, instead of the app's own. Formatting, checklists, lists, tables, drawings and undo work as before.
+**Floating bars:** the toolbar in a note and the search and New Note bar on your lists float over the page, and the page scrolls on under them. With the keyboard closed, the note's toolbar shrinks to the left half, without Aa.
 
-**Search, folder and label names, table cells:** these boxes are now set up the same way as Kashy's, which doesn't have this problem.
+**Done closes the keyboard:** the tick in a note now puts the keyboard away.
 
-**Floating toolbar:** the toolbar at the bottom of a note now floats over it, and the tick (Done) closes the keyboard.
-
-**Taller lines:** a little more space between lines.
-
-Please check typing and backspace with your Burmese and English keyboards, plus how headings, checklists, lists and the ruled lines look.
+**Taller lines:** a little more space between lines in a note.
 
 ## Install
 
