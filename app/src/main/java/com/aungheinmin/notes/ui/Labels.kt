@@ -274,7 +274,7 @@ private fun SheetRow(onClick: () -> Unit, content: @Composable RowScope.() -> Un
 
 /**
  * A note's labels as small pills, sized as in the mockup; tapping any of them calls [onClick]. Sized in dp, text
- * included, so a large system font size doesn't blow them up to several times the mockup.
+ * included, so a large system font size doesn't blow them up.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -284,14 +284,14 @@ fun LabelChips(names: List<String>, onClick: () -> Unit, modifier: Modifier = Mo
         names.forEach { name ->
             Row(
                 Modifier
-                    .height(26.dp)
+                    .height(22.dp)
                     .widthIn(max = 160.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable(onClick = onClick)
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Icon(NotesIcons.Tag, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(12.dp))
                 Text(
