@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -300,13 +299,15 @@ fun NotesScreen(
             val showHeaders = sections.singleOrNull()?.label != SectionLabel.Notes
             sections.forEach { section ->
                 if (showHeaders) item(key = "header-${section.label}") { SectionHeader(sectionTitle(section.label)) }
-                items(section.notes, key = { it.id }) { note ->
+                itemsIndexed(section.notes, key = { _, note -> note.id }) { i, note ->
                     NoteCard(
                         note = note,
                         date = note.sortTime(sort),
                         query = query,
                         onClick = { onOpenNote(note) },
                         onLongClick = { menuFor = note.id },
+                        first = i == 0,
+                        last = i == section.notes.lastIndex,
                     )
                 }
             }

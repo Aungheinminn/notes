@@ -15,10 +15,10 @@
 
     <string name="labels">Labels</string>
     <string name="new_label">New Label</string>
-    <string name="new_note_row">New note</string>
+    <string name="new_note_row">New Note</string>
     <string name="close_menu">Close menu</string>
     <string name="more_options">More options</string>
-    <string name="new_label_row">New label</string>
+    <string name="new_label_row">New Label</string>
     <string name="label_name">Label name</string>
     <string name="rename_label">Rename Label</string>
     <string name="delete_label">Delete Label</string>
@@ -186,8 +186,6 @@
     <string name="enter_pin_to_see">Enter your PIN to see them.</string>
     <string name="forgot_pin">Forgot PIN?</string>
     <string name="set_up_pin_title">Set up a PIN</string>
-    <string name="set_up_pin_sub">Pick 4 numbers. This one PIN opens every note you lock.</string>
-    <string name="set_up_pin_tip">Forget it later? Reset it with your phone’s screen lock.</string>
     <string name="new_pin">Enter a new PIN</string>
     <string name="new_pin_sub">You’ll use it to open your locked notes.</string>
     <string name="confirm_pin">Enter it again</string>

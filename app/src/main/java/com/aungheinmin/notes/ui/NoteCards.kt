@@ -32,8 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -58,7 +60,9 @@ import com.aungheinmin.notes.ui.theme.label
 import com.aungheinmin.notes.ui.theme.swatch
 import kotlinx.coroutines.launch
 
-private val CardShape = RoundedCornerShape(topStart = 0.dp, bottomStart = 0.dp, topEnd = 12.dp, bottomEnd = 12.dp)
+private val CardRadius = 12.dp
+// A step below the shared dark card color, so a long list reads as quieter than the folder rows.
+private val NoteCardDark = Color(0xFF151517)
 private val EdgeWidth = 4.dp
 private val ChipShape = RoundedCornerShape(16.dp)
 
@@ -78,7 +82,11 @@ private fun highlighted(text: String, query: String): AnnotatedString {
     }
 }
 
-/** One note in a list: its title and date on a neutral card edged in the note's color. [query] is highlighted in the title. */
+/**
+ * One note in a list: its title and date on a neutral card edged in the note's color. [query] is highlighted in the
+ * title. Cards of one section join into a single block: only the [first] rounds its top and only the [last] its
+ * bottom, with a hairline between them.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NoteCard(
@@ -88,18 +96,25 @@ fun NoteCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    first: Boolean = true,
+    last: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     val edge = if (LocalNoteColors.current) note.noteColor.swatch else null
+    val start = if (edge != null) EdgeWidth + 12.dp else 14.dp
+    val divider = scheme.outlineVariant.copy(alpha = 0.6f)
     Row(
         modifier
-            .padding(horizontal = 12.dp, vertical = 3.dp)
+            .padding(start = 12.dp, end = 12.dp, top = if (first) 3.dp else 0.dp, bottom = if (last) 3.dp else 0.dp)
             .fillMaxWidth()
-            .clip(CardShape)
-            .background(scheme.surfaceContainer)
-            .then(if (edge != null) Modifier.drawBehind { drawRect(edge, size = Size(EdgeWidth.toPx(), size.height)) } else Modifier)
+            .clip(RoundedCornerShape(topEnd = if (first) CardRadius else 0.dp, bottomEnd = if (last) CardRadius else 0.dp))
+            .background(if (LocalDarkTheme.current) NoteCardDark else scheme.surfaceContainer)
+            .drawBehind {
+                if (edge != null) drawRect(edge, size = Size(EdgeWidth.toPx(), size.height))
+                if (!first) drawLine(divider, Offset(start.toPx(), 0f), Offset(size.width, 0f), Stroke.HairlineWidth)
+            }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(start = if (edge != null) EdgeWidth + 12.dp else 14.dp, end = 14.dp, top = 11.dp, bottom = 11.dp),
+            .padding(start = start, end = 14.dp, top = 11.dp, bottom = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.weight(1f).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {

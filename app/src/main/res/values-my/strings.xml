@@ -179,8 +179,6 @@
     <string name="enter_pin_to_see">ကြည့်ရန် PIN ထည့်ပါ။</string>
     <string name="forgot_pin">PIN မေ့နေပါသလား။</string>
     <string name="set_up_pin_title">PIN သတ်မှတ်ပါ</string>
-    <string name="set_up_pin_sub">ဂဏန်း ၄ လုံး ရွေးပါ။ လော့ခ်ချသော မှတ်စုတိုင်းကို ဤ PIN တစ်ခုတည်းဖြင့် ဖွင့်ရပါမည်။</string>
-    <string name="set_up_pin_tip">နောင်တွင် မေ့သွားပါက ဖုန်း၏ မျက်နှာပြင်လော့ခ်ဖြင့် ပြန်သတ်မှတ်နိုင်ပါသည်။</string>
     <string name="new_pin">PIN အသစ် ထည့်ပါ</string>
     <string name="new_pin_sub">လော့ခ်ချထားသော မှတ်စုများကို ၎င်းဖြင့် ဖွင့်ရပါမည်။</string>
     <string name="confirm_pin">ထပ်မံ ထည့်ပါ</string>
