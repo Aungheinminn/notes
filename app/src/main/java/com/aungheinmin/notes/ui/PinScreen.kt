@@ -11,12 +11,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -48,18 +51,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,6 +87,8 @@ private val PinAccent = Color(0xFF66A0C8)
 private val PinLink = Color(0xFF8FBCE0)
 private val PinError = Color(0xFFFF8A8E)
 private val PinGood = Color(0xFF8FD19E)
+private val PinDisabled = Color(0xFF3A3A3C)
+private val TopBarHeight = 48.dp
 
 /**
  * The full-screen PIN pad for every PIN flow. It saves the new PIN (or removes it for [PinMode.REMOVE]) before
@@ -107,7 +114,7 @@ fun PinScreen(
     var noScreenLock by rememberSaveable { mutableStateOf(false) }
     val shake = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
     val context = LocalContext.current
     val step = flow.current
     // Tries are counted on disk, so a screen opened after the last one was used up starts out blocked.
@@ -116,7 +123,7 @@ fun PinScreen(
     val wrongPin = { left: Int -> context.resources.getQuantityString(R.plurals.wrong_pin, left, left) }
     fun reject(message: String) {
         error = message
-        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        haptics.play(Buzz.Heavy)
         scope.launch {
             for (x in listOf(-14f, 14f, -10f, 10f, -5f, 0f)) shake.animateTo(x, tween(45))
         }
@@ -165,9 +172,17 @@ fun PinScreen(
 
     val verify = rememberDeviceCredentialCheck(onVerified = onForgotVerified, onNoScreenLock = { noScreenLock = true })
 
-    Box(Modifier.fillMaxSize().background(PinBackground)) {
-        Column(Modifier.fillMaxSize().systemBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    val density = LocalDensity.current
+    // Height of everything between the top bar and the keypad, measured so the keypad gets exactly the room left over.
+    var contentHeight by remember { mutableStateOf<Dp?>(null) }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(PinBackground).systemBarsPadding()) {
+        val screenHeight = maxHeight
+        val compact = screenHeight < 760.dp
+        val keypadTop = if (compact) 4.dp else 8.dp
+        val keypadBottom = if (compact) 12.dp else 24.dp
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth().height(TopBarHeight).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val gate = mode == PinMode.UNLOCK
                 IconButton(onClick = onClose) {
                     Icon(
@@ -188,7 +203,12 @@ fun PinScreen(
             }
 
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp)
+                    .onSizeChanged { contentHeight = with(density) { it.height.toDp() } },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val stepLabels = when (mode) {
@@ -198,8 +218,8 @@ fun PinScreen(
                 }
                 if (stepLabels.isNotEmpty()) StepBar(stepLabels, flow.step)
 
-                Spacer(Modifier.height(if (stepLabels.isEmpty()) 24.dp else 20.dp))
-                PinBadge(if (mode == PinMode.UNLOCK) NotesIcons.Lock else NotesIcons.Key, square = mode == PinMode.UNLOCK)
+                Spacer(Modifier.height(if (compact) 12.dp else if (stepLabels.isEmpty()) 24.dp else 20.dp))
+                PinBadge(if (mode == PinMode.UNLOCK) NotesIcons.Lock else NotesIcons.Key, square = mode == PinMode.UNLOCK, size = if (compact) 56.dp else 72.dp)
 
                 val (heading, sub) = when (step) {
                     PinStep.CURRENT -> when (mode) {
@@ -207,48 +227,62 @@ fun PinScreen(
                         PinMode.REMOVE -> R.string.current_pin to R.string.current_pin_remove_sub
                         else -> R.string.current_pin to R.string.current_pin_change_sub
                     }
-                    PinStep.NEW -> if (mode == PinMode.CREATE) R.string.set_up_pin_title to R.string.set_up_pin_sub else R.string.new_pin to R.string.new_pin_sub
+                    PinStep.NEW -> if (mode == PinMode.CREATE) R.string.set_up_pin_title to null else R.string.new_pin to R.string.new_pin_sub
                     PinStep.CONFIRM -> R.string.confirm_pin to R.string.confirm_pin_sub
                 }
                 Text(
                     myanmarText(stringResource(heading)),
                     color = PinText,
-                    fontSize = 22.sp,
+                    fontSize = if (compact) 20.sp else 22.sp,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 20.dp),
+                    modifier = Modifier.padding(top = if (compact) 12.dp else 20.dp),
                 )
-                Text(
-                    myanmarText(stringResource(sub)),
-                    color = PinMuted,
-                    fontSize = 15.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
+                if (sub != null) {
+                    Text(
+                        myanmarText(stringResource(sub)),
+                        color = PinMuted,
+                        fontSize = 15.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
 
-                PinBoxes(digits.length, bad = error != null && digits.isEmpty(), modifier = Modifier.padding(top = 28.dp).offset { IntOffset(shake.value.dp.roundToPx(), 0) })
+                PinBoxes(digits.length, bad = error != null && digits.isEmpty(), locked = blocked, compact = compact, modifier = Modifier.padding(top = if (compact) 18.dp else 28.dp).offset { IntOffset(shake.value.dp.roundToPx(), 0) })
 
-                Box(Modifier.heightIn(min = 40.dp).padding(top = 14.dp), contentAlignment = Alignment.TopCenter) {
-                    val message = error ?: if (blocked) stringResource(R.string.out_of_tries) else null
+                Box(Modifier.heightIn(min = 40.dp).padding(top = if (compact) 10.dp else 14.dp), contentAlignment = Alignment.TopCenter) {
                     when {
-                        message != null -> Text(myanmarText(message), color = PinError, fontSize = 14.sp, textAlign = TextAlign.Center)
+                        blocked -> PinNote(NotesIcons.Lock, stringResource(R.string.out_of_tries), PinError)
+                        error != null -> Text(myanmarText(error.orEmpty()), color = PinError, fontSize = 14.sp, textAlign = TextAlign.Center)
                         showChangedNotice && step == PinStep.CURRENT ->
                             PinNote(NotesIcons.CheckBold, stringResource(R.string.pin_changed_enter), PinGood)
                         mode == PinMode.RESET && step == PinStep.NEW ->
                             PinNote(NotesIcons.CheckBold, stringResource(R.string.verified_with_phone_lock), PinGood)
-                        mode == PinMode.CREATE && step == PinStep.NEW ->
-                            PinNote(NotesIcons.Fingerprint, stringResource(R.string.set_up_pin_tip), PinMuted)
                     }
                 }
 
                 if (step == PinStep.CURRENT && vault.hasPin.value) {
-                    TextButton(onClick = verify) {
+                    TextButton(
+                        onClick = verify,
+                        colors = if (blocked) ButtonDefaults.textButtonColors(containerColor = PinAccent.copy(alpha = 0.18f)) else ButtonDefaults.textButtonColors(),
+                    ) {
                         Text(stringResource(R.string.forgot_pin), color = PinLink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }
 
-            Keypad(enabled = !blocked, onKey = ::type, modifier = Modifier.padding(top = 8.dp, bottom = 24.dp))
+            // Left out for the one frame before the content is measured, so it never shows at a wrong size first.
+            contentHeight?.let { content ->
+                val room = screenHeight - TopBarHeight - content - keypadTop - keypadBottom
+                // Four rows of keys plus three gaps of a sixth of a key each.
+                val keySize by animateDpAsState((room / 4.5f).coerceIn(52.dp, 72.dp), label = "keySize")
+                Keypad(
+                    enabled = !blocked,
+                    keySize = keySize,
+                    onKey = ::type,
+                    modifier = Modifier.padding(top = keypadTop, bottom = keypadBottom).alpha(if (blocked) 0.35f else 1f),
+                )
+            }
         }
     }
 
@@ -276,23 +310,31 @@ private fun StepBar(labels: List<Int>, current: Int) {
 }
 
 @Composable
-private fun PinBadge(icon: ImageVector, square: Boolean) {
+private fun PinBadge(icon: ImageVector, square: Boolean, size: Dp) {
     Box(
-        Modifier.size(72.dp).clip(if (square) RoundedCornerShape(18.dp) else CircleShape).background(if (square) Color(0xFF3A3A3C) else PinKey),
+        Modifier.size(size).clip(if (square) RoundedCornerShape(size / 4) else CircleShape).background(if (square) Color(0xFF3A3A3C) else PinKey),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = if (square) PinText else PinAccent, modifier = Modifier.size(32.dp))
+        Icon(icon, contentDescription = null, tint = if (square) PinText else PinAccent, modifier = Modifier.size(size * 0.44f))
     }
 }
 
 @Composable
-private fun PinBoxes(filled: Int, bad: Boolean, modifier: Modifier = Modifier) {
+private fun PinBoxes(filled: Int, bad: Boolean, locked: Boolean, compact: Boolean, modifier: Modifier = Modifier) {
     val description = "$filled / $PIN_LENGTH"
+    val shape = RoundedCornerShape(12.dp)
     Row(modifier.semantics { contentDescription = description }, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         repeat(PIN_LENGTH) { i ->
-            val color = if (bad) PinError else PinText
+            val color = when {
+                locked -> PinDisabled
+                bad -> PinError
+                else -> PinText
+            }
             Box(
-                Modifier.size(width = 56.dp, height = 64.dp).border(2.dp, color, RoundedCornerShape(12.dp)),
+                Modifier.size(width = if (compact) 50.dp else 56.dp, height = if (compact) 56.dp else 64.dp)
+                    .clip(shape)
+                    .background(if (locked) PinKey else Color.Transparent)
+                    .border(2.dp, color, shape),
                 contentAlignment = Alignment.Center,
             ) {
                 if (i < filled) Box(Modifier.size(14.dp).clip(CircleShape).background(PinText))
@@ -314,30 +356,30 @@ private fun PinNote(icon: ImageVector, text: String, color: Color) {
 }
 
 @Composable
-private fun Keypad(enabled: Boolean, onKey: (Char) -> Unit, modifier: Modifier = Modifier) {
+private fun Keypad(enabled: Boolean, keySize: Dp, onKey: (Char) -> Unit, modifier: Modifier = Modifier) {
     val rows = listOf("123", "456", "789", " 0<")
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(keySize / 6)) {
         rows.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(keySize * 0.39f)) {
                 row.forEach { key ->
                     val shape = CircleShape
-                    val base = Modifier.size(72.dp).clip(shape)
+                    val base = Modifier.size(keySize).clip(shape)
                     when (key) {
-                        ' ' -> Spacer(Modifier.size(72.dp))
+                        ' ' -> Spacer(Modifier.size(keySize))
                         '<' -> {
                             val label = stringResource(R.string.delete_digit)
                             Box(
                                 base.clickable(enabled = enabled, role = Role.Button) { onKey(key) }.semantics { contentDescription = label },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(NotesIcons.Backspace, contentDescription = null, tint = if (enabled) PinText else PinMuted, modifier = Modifier.size(28.dp))
+                                Icon(NotesIcons.Backspace, contentDescription = null, tint = if (enabled) PinText else PinMuted, modifier = Modifier.size(keySize * 0.39f))
                             }
                         }
                         else -> Box(
                             base.background(PinKey).clickable(enabled = enabled, role = Role.Button) { onKey(key) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(key.toString(), color = if (enabled) PinText else PinMuted, fontSize = 28.sp)
+                            Text(key.toString(), color = if (enabled) PinText else PinMuted, fontSize = (keySize.value * 0.39f).sp)
                         }
                     }
                 }

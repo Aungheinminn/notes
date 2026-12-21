@@ -5,6 +5,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,7 +21,9 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,14 +47,13 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -99,7 +103,13 @@ fun NewMenuButton(
     var hovered by remember { mutableIntStateOf(-1) }
     val itemBounds = remember { arrayOfNulls<Rect>(2) }
     var buttonCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val haptics = LocalHapticFeedback.current
+    val haptics = rememberHaptics()
+    var pressed by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 1.15f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "press",
+    )
     val note = MenuItem(NotesIcons.Compose, stringResource(R.string.new_note_row), onNewNote)
     val label = MenuItem(NotesIcons.TagPlus, stringResource(R.string.new_label_row), onNewLabel)
     val main = if (labelFirst) label else note
@@ -113,20 +123,18 @@ fun NewMenuButton(
     }
     val showMenu = {
         open = true
-        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        haptics.play(Buzz.Heavy)
     }
     val moreOptions = stringResource(R.string.more_options)
     val description = if (open) stringResource(R.string.close_menu) else main.label
 
     BackHandler(enabled = open) { open = false }
 
+    // Only the inner circle scales, so the menu anchored to this box stays put while the button grows.
     Box(
         modifier
             .size(size)
             .onGloballyPositioned { buttonCoords = it }
-            .shadow(8.dp, CircleShape, ambientColor = MaterialTheme.colorScheme.primary, spotColor = MaterialTheme.colorScheme.primary)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primary)
             .semantics {
                 role = Role.Button
                 contentDescription = description
@@ -140,6 +148,8 @@ fun NewMenuButton(
                     // A tap on the button while the menu is open also counts as a tap outside it, which may have
                     // closed it already; that tap only closes the menu.
                     if (!open && SystemClock.uptimeMillis() - dismissedAt[0] < DISMISS_GRACE_MS) return@awaitEachGesture
+                    pressed = true
+                    haptics.play(Buzz.Tap)
                     val wasOpen = open
                     var menu = wasOpen
                     var moved = false
@@ -170,11 +180,12 @@ fun NewMenuButton(
                         if (moved) {
                             val at = buttonCoords?.positionOnScreen()?.plus(change.position) ?: Offset.Unspecified
                             val next = itemBounds.indexOfFirst { it != null && at != Offset.Unspecified && it.contains(at) }
-                            if (next != hovered && next >= 0) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            if (next != hovered && next >= 0) haptics.play(Buzz.Tick)
                             hovered = next
                         }
                         change.consume()
                     }
+                    pressed = false
                     val hit = hovered
                     hovered = -1
                     // A cancelled gesture leaves any open menu open, so it can still be used by tapping.
@@ -188,13 +199,23 @@ fun NewMenuButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Crossfade(targetState = open, animationSpec = tween(150), label = "icon") { showClose ->
-            Icon(
-                if (showClose) NotesIcons.CloseBold else main.icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(20.dp),
-            )
+        Box(
+            Modifier
+                .size(size)
+                .graphicsLayer { scaleX = scale; scaleY = scale }
+                .shadow(8.dp, CircleShape, ambientColor = MaterialTheme.colorScheme.primary, spotColor = MaterialTheme.colorScheme.primary)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Crossfade(targetState = open, animationSpec = tween(150), label = "icon") { showClose ->
+                Icon(
+                    if (showClose) NotesIcons.CloseBold else main.icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
         NewMenuPopup(
             open = open,
@@ -252,14 +273,14 @@ private fun NewMenuPopup(
                     .background(surface, MenuShape)
                     .border(0.5.dp, colors.outlineVariant.copy(alpha = 0.6f), MenuShape)
                     .padding(8.dp)
-                    .width(200.dp),
+                    .width(IntrinsicSize.Max),
             ) {
                 items.forEachIndexed { i, item ->
                     MenuRow(
                         item = item,
                         highlighted = i == hovered,
                         onClick = { onPick(i) },
-                        modifier = Modifier.onGloballyPositioned { onBounds(i, Rect(it.positionOnScreen(), it.size.toSize())) },
+                        modifier = Modifier.fillMaxWidth().onGloballyPositioned { onBounds(i, Rect(it.positionOnScreen(), it.size.toSize())) },
                     )
                 }
             }
