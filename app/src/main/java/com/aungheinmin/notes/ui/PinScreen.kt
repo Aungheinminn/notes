@@ -177,7 +177,8 @@ fun PinScreen(
     var contentHeight by remember { mutableStateOf<Dp?>(null) }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(PinBackground).systemBarsPadding()) {
-        val compact = maxHeight < 760.dp
+        val screenHeight = maxHeight
+        val compact = screenHeight < 760.dp
         val keypadTop = if (compact) 4.dp else 8.dp
         val keypadBottom = if (compact) 12.dp else 24.dp
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -272,7 +273,7 @@ fun PinScreen(
 
             // Left out for the one frame before the content is measured, so it never shows at a wrong size first.
             contentHeight?.let { content ->
-                val room = maxHeight - TopBarHeight - content - keypadTop - keypadBottom
+                val room = screenHeight - TopBarHeight - content - keypadTop - keypadBottom
                 // Four rows of keys plus three gaps of a sixth of a key each.
                 val keySize by animateDpAsState((room / 4.5f).coerceIn(52.dp, 72.dp), label = "keySize")
                 Keypad(
