@@ -1,12 +1,14 @@
 ## What's new
 
-**Slimmer note list:** each note in a list is now one line, its title and date, on a plain card with the note's color as a stripe down the left edge.
+**Locked notes:** hold a note and tap Lock note to hide it. A locked note disappears from every list, search and count. In Recently Deleted it shows only as "Locked note".
 
-**Note colors switch:** turn off Note colors in Settings to hide colors everywhere: the stripes, color filters, and the color pickers in notes and folders.
+**Open your locked notes:** hold All Notes on the Folders screen and enter your PIN. Hold a note there and tap Unlock to put it back where it was. Locked notes lock again as soon as you leave.
 
-**Room under the title:** a new note starts with three empty lines under the title, so you can start writing without pressing Enter first.
+**PIN:** the first time you lock a note, you set up a 4-digit PIN. Change or remove it in Settings › Locked notes. After 5 wrong tries, only Forgot PIN? works: confirm it's you with your phone's screen lock, then set a new PIN. Removing the PIN keeps your notes locked; your phone's screen lock opens them instead.
 
-**New button:** tap the round button to start a note (or a label on the Labels screen). Hold it, or slide up from it, to choose New note or New label, and let go on the one you want. It turns into an × while the menu is open. An empty Labels screen also has a New label button.
+**Encrypted:** locked notes and your PIN are encrypted on the phone. Because the keys never leave this phone, locked notes can't be opened after restoring a backup to a different phone. Unlock anything you want to keep before you switch phones.
+
+**Bigger text in the editor:** normal text is now 18sp, up from 16sp, with titles, headings and line spacing scaled up to match.
 
 ## Install
 
