@@ -4,12 +4,34 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M30,30h48v14h-48z" />
-    <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="4"
-        android:strokeLineCap="round"
-        android:pathData="M34,54h40M34,64h40M34,74h28" />
+    <!-- Themed icons only use alpha, so the quill is an outline here; a filled
+         feather would swallow its spine. -->
+    <group
+        android:translateX="20.62"
+        android:translateY="21.41">
+        <group
+            android:scaleX="0.133"
+            android:scaleY="0.133">
+            <path
+                android:strokeColor="#FFFFFF"
+                android:strokeWidth="22"
+                android:strokeLineCap="round"
+                android:pathData="M120,410q40,-40 80,0t80,0t80,0" />
+            <group
+                android:rotation="35"
+                android:pivotX="256"
+                android:pivotY="240">
+                <path
+                    android:strokeColor="#FFFFFF"
+                    android:strokeWidth="22"
+                    android:strokeLineJoin="round"
+                    android:pathData="M256,20C350,110 346,270 256,370C166,270 162,110 256,20z" />
+                <path
+                    android:strokeColor="#FFFFFF"
+                    android:strokeWidth="22"
+                    android:strokeLineCap="round"
+                    android:pathData="M256,80V440" />
+            </group>
+        </group>
+    </group>
 </vector>
