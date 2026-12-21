@@ -95,7 +95,8 @@ fun RecentlyDeletedScreen(repository: NotesRepository, onBack: () -> Unit) {
                     GroupedRow(index = i, count = notes.size, onClick = { menuFor = note.id }) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                noteTitle(note.body) ?: stringResource(R.string.new_note),
+                                // A deleted locked note still keeps its title out of sight.
+                                if (note.locked) stringResource(R.string.locked_note) else noteTitle(note.body) ?: stringResource(R.string.new_note),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,

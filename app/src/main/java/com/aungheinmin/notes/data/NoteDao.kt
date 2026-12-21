@@ -8,28 +8,29 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface NoteDao {
     /**
-     * [folderId] null means every folder; [labelId] null means any labels. [pattern] is already escaped for LIKE
-     * with a backslash.
+     * [folderId] null means every folder; [labelId] null means any labels. [locked] picks the Locked notes list or
+     * every other list, never both. [pattern] is already escaped for LIKE with a backslash.
      */
     @Query(
         """
         SELECT * FROM notes
         WHERE deletedAt IS NULL
+          AND locked = :locked
           AND (:folderId IS NULL OR folderId = :folderId)
           AND (:labelId IS NULL OR id IN (SELECT noteId FROM note_labels WHERE labelId = :labelId))
           AND body LIKE '%' || :pattern || '%' ESCAPE '\'
         ORDER BY pinned DESC, updatedAt DESC, id DESC
         """
     )
-    fun observeNotes(folderId: Long?, labelId: Long?, pattern: String): Flow<List<Note>>
+    fun observeNotes(folderId: Long?, labelId: Long?, pattern: String, locked: Boolean): Flow<List<Note>>
 
-    @Query("SELECT COUNT(*) FROM notes WHERE deletedAt IS NULL")
+    @Query("SELECT COUNT(*) FROM notes WHERE deletedAt IS NULL AND locked = 0")
     fun observeCount(): Flow<Int>
 
     @Query(
         """
         SELECT color, COUNT(*) AS count FROM notes
-        WHERE deletedAt IS NULL AND color != 0
+        WHERE deletedAt IS NULL AND locked = 0 AND color != 0
         GROUP BY color ORDER BY color
         """
     )
@@ -58,6 +59,14 @@ interface NoteDao {
 
     @Query("UPDATE notes SET color = :color WHERE id IN (:ids)")
     suspend fun setColor(ids: List<Long>, color: Int)
+
+    /** Locking and unlocking swap the text for its sealed form, or back, without touching updatedAt. */
+    @Query("UPDATE notes SET body = :body, doc = :doc, locked = :locked WHERE id = :id")
+    suspend fun writeLocked(id: Long, body: String, doc: String?, locked: Boolean)
+
+    /** For sealed text, which is new bytes on every save; the caller has already checked the note changed. */
+    @Query("UPDATE notes SET body = :body, doc = :doc, updatedAt = :at WHERE id = :id")
+    suspend fun writeContent(id: Long, body: String, doc: String?, at: Long)
 
     @Query("UPDATE notes SET folderId = :folderId WHERE id IN (:ids)")
     suspend fun move(ids: List<Long>, folderId: Long)

@@ -11,7 +11,7 @@ abstract class FolderDao {
     @Query(
         """
         SELECT f.id, f.name,
-          (SELECT COUNT(*) FROM notes n WHERE n.folderId = f.id AND n.deletedAt IS NULL) AS noteCount
+          (SELECT COUNT(*) FROM notes n WHERE n.folderId = f.id AND n.deletedAt IS NULL AND n.locked = 0) AS noteCount
         FROM folders f
         ORDER BY f.id != $DEFAULT_FOLDER_ID, f.name COLLATE NOCASE, f.id
         """

@@ -91,6 +91,24 @@ object NotesIcons {
         )
     }
 
+    val Lock by lazy { outline("Lock", "M6 11h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z", "M8 11V7a4 4 0 0 1 8 0v4") }
+    val Unlock by lazy { outline("Unlock", "M6 11h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z", "M8 11V7a4 4 0 0 1 7.9-1") }
+    val Key by lazy { outline("Key", circle(7.5f, 15.5f, 4.5f), "m21 2-9.6 9.6", "m15.5 7.5 3 3L22 7l-3-3") }
+    val Backspace by lazy { outline("Backspace", "M21 5H9l-6 7 6 7h12z", "m12 9 6 6", "m18 9-6 6") }
+    val Fingerprint by lazy {
+        outline(
+            "Fingerprint",
+            "M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4",
+            "M14 13.12c0 2.38 0 6.38-1 8.88",
+            "M17.29 21.02c.12-.6.43-2.3.5-3.02",
+            "M2 12a10 10 0 0 1 18-6",
+            "M2 16h.01",
+            "M21.8 16c.2-2 .131-5.354 0-6",
+            "M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2",
+            "M8.65 22c.21-.66.45-1.32.57-2",
+            "M9 6.8a6 6 0 0 1 9 5.2v2",
+        )
+    }
     val Restore by lazy { outline("Restore", "M3 12a9 9 0 1 0 3-6.7L3 8", "M3 3v5h5") }
 
     private const val PIN_HEAD =

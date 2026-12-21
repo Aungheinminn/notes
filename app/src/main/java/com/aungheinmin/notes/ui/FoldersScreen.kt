@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
 fun FoldersScreen(
     repository: NotesRepository,
     onOpenFolder: (Long?) -> Unit,
+    onOpenLocked: () -> Unit,
     onOpenColor: (NoteColor) -> Unit,
     onOpenRecentlyDeleted: () -> Unit,
     onOpenLabels: () -> Unit,
@@ -118,6 +119,8 @@ fun FoldersScreen(
                     name = stringResource(R.string.all_notes),
                     noteCount = total,
                     onClick = { onOpenFolder(null) },
+                    // Deliberately unmarked, so nobody else holding the phone can tell locked notes exist.
+                    onLongClick = onOpenLocked,
                 )
             }
             itemsIndexed(folders, key = { _, folder -> folder.id }) { i, folder ->

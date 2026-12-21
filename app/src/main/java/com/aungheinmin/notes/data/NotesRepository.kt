@@ -1,10 +1,12 @@
 package com.aungheinmin.notes.data
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,11 +29,13 @@ fun likePattern(query: String): String =
 
 /**
  * [scope] outlives any screen, so a note still saves when its editor is closed mid-write or the activity is
- * recreated.
+ * recreated. With a [vault], locked notes are stored sealed and come out of here readable only while it is open;
+ * without one (in tests) they are only hidden.
  */
 class NotesRepository(
     database: NotesDatabase,
     val scope: CoroutineScope,
+    private val vault: Vault? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val notes = database.noteDao()
@@ -41,9 +45,17 @@ class NotesRepository(
 
     fun folderSummaries(): Flow<List<FolderSummary>> = folders.observeSummaries()
     fun folder(id: Long): Flow<Folder?> = folders.observe(id)
-    fun notes(folderId: Long?, query: String, labelId: Long? = null): Flow<List<Note>> =
-        notes.observeNotes(folderId, labelId, likePattern(query))
-    fun note(id: Long): Flow<Note?> = notes.observe(id)
+    /** The Locked notes list matches [query] after opening each note, since the stored text is sealed. */
+    fun notes(folderId: Long?, query: String, labelId: Long? = null, locked: Boolean = false): Flow<List<Note>> =
+        if (!locked) {
+            notes.observeNotes(folderId, labelId, likePattern(query), false)
+        } else {
+            val q = query.trim()
+            notes.observeNotes(folderId, labelId, "", true)
+                .map { rows -> rows.mapNotNull(::reveal).filter { q.isEmpty() || it.body.contains(q, ignoreCase = true) } }
+                .flowOn(Dispatchers.Default)
+        }
+    fun note(id: Long): Flow<Note?> = notes.observe(id).map { it?.let(::reveal) }
     fun noteCount(): Flow<Int> = notes.observeCount()
 
     /** Live notes per color, in palette order, leaving out Default and colors no note uses. */
@@ -78,18 +90,74 @@ class NotesRepository(
     suspend fun setLabel(noteId: Long, labelId: Long, on: Boolean) =
         if (on) labels.attach(noteId, labelId) else labels.detach(noteId, labelId)
 
-    suspend fun get(id: Long): Note? = notes.get(id)
+    suspend fun get(id: Long): Note? = notes.get(id)?.let(::reveal)
 
-    suspend fun createNote(folderId: Long, body: String, doc: String? = null): Long {
+    suspend fun createNote(folderId: Long, body: String, doc: String? = null, locked: Boolean = false): Long {
         val now = clock()
-        return notes.insert(Note(folderId = folderId, body = body, doc = doc, createdAt = now, updatedAt = now))
+        val sealed = if (locked) vault?.seal(body, doc) else null
+        return notes.insert(
+            Note(folderId = folderId, body = sealed?.body ?: body, doc = sealed?.doc ?: doc, createdAt = now, updatedAt = now, locked = locked),
+        )
     }
 
-    /** [doc] null makes the note plain again; see [Note.doc]. */
-    suspend fun saveContent(id: Long, body: String, doc: String?) = notes.updateContent(id, body, doc, clock())
-    suspend fun discard(id: Long) = notes.discard(id)
+    /**
+     * [doc] null makes the note plain again; see [Note.doc]. A locked note is sealed again, and left alone while
+     * the vault is closed rather than ever being written out readable.
+     */
+    suspend fun saveContent(id: Long, body: String, doc: String?) {
+        val raw = notes.get(id) ?: return
+        val v = vault
+        if (raw.locked && v != null && Vault.isSealed(raw.body)) {
+            val current = v.open(raw.body, raw.doc) ?: return
+            if (current == body to doc) return
+            val sealed = v.seal(body, doc)
+            notes.writeContent(id, sealed.body, sealed.doc, clock())
+        } else {
+            notes.updateContent(id, body, doc, clock())
+        }
+    }
+    suspend fun discard(id: Long) {
+        // A locked note reads as empty while the vault is closed; that must never count as left empty.
+        if (vault?.isOpen == false && notes.get(id)?.locked == true) return
+        notes.discard(id)
+    }
     suspend fun setPinned(id: Long, pinned: Boolean) = notes.setPinned(id, pinned)
     suspend fun setColor(ids: List<Long>, color: NoteColor) = notes.setColor(ids, color.ordinal)
+    /**
+     * Seals and hides the notes. Needs no PIN: sealing only takes the vault's public key. Returns the notes as they
+     * were, for [undoLock].
+     */
+    suspend fun lock(ids: List<Long>): List<Note> {
+        val before = ids.mapNotNull { notes.get(it) }.filter { !it.locked }
+        before.forEach { note ->
+            val sealed = vault?.seal(note.body, note.doc)
+            notes.writeLocked(note.id, sealed?.body ?: note.body, sealed?.doc ?: note.doc, true)
+        }
+        return before
+    }
+
+    suspend fun undoLock(before: List<Note>) = before.forEach { notes.writeLocked(it.id, it.body, it.doc, false) }
+
+    /** Only works while the vault is open; false if a note couldn't be opened. */
+    suspend fun unlock(ids: List<Long>): Boolean {
+        var all = true
+        ids.mapNotNull { notes.get(it) }.filter { it.locked }.forEach { raw ->
+            val note = reveal(raw)
+            if (note == null) all = false else notes.writeLocked(note.id, note.body, note.doc, false)
+        }
+        return all
+    }
+
+    suspend fun setLocked(ids: List<Long>, locked: Boolean) {
+        if (locked) lock(ids) else unlock(ids)
+    }
+
+    /** A locked note with its text opened, or null while the vault is closed. */
+    private fun reveal(note: Note): Note? {
+        val v = vault
+        if (!note.locked || v == null || !Vault.isSealed(note.body)) return note
+        return v.open(note.body, note.doc)?.let { (body, doc) -> note.copy(body = body, doc = doc) }
+    }
     suspend fun move(ids: List<Long>, folderId: Long) = notes.move(ids, folderId)
     suspend fun delete(ids: List<Long>) = notes.markDeleted(ids, clock())
     suspend fun restore(ids: List<Long>) = notes.restore(ids)
@@ -101,8 +169,8 @@ class NotesRepository(
      * Kept here rather than in the editor so the same draft carries on across a rotation; otherwise a note
      * still being inserted when the activity is recreated would be inserted twice.
      */
-    fun draft(key: String, noteId: Long?, folderId: Long, labelId: Long? = null): NoteDraft =
-        drafts.getOrPut(key) { NoteDraft(this, noteId, folderId, labelId) }
+    fun draft(key: String, noteId: Long?, folderId: Long, labelId: Long? = null, locked: Boolean = false): NoteDraft =
+        drafts.getOrPut(key) { NoteDraft(this, noteId, folderId, labelId, locked) }
 
     fun releaseDraft(key: String) {
         drafts.remove(key)
@@ -115,6 +183,8 @@ class NoteDraft internal constructor(
     noteId: Long?,
     private val folderId: Long,
     labelId: Long? = null,
+    /** A note started in the Locked notes list is locked from its first save. */
+    private val locked: Boolean = false,
 ) {
     private val mutex = Mutex()
     private val _id = MutableStateFlow(noteId)
@@ -172,7 +242,7 @@ class NoteDraft internal constructor(
         if (current != null) {
             repository.saveContent(current, body, doc)
         } else if (body.isNotBlank()) {
-            val created = repository.createNote(folderId, body, doc)
+            val created = repository.createNote(folderId, body, doc, locked)
             val unsaved = _unsaved.value
             if (unsaved.pinned) repository.setPinned(created, true)
             if (unsaved.color != NoteColor.DEFAULT) repository.setColor(listOf(created), unsaved.color)
