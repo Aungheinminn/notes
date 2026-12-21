@@ -4,12 +4,32 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#205EA6"
-        android:pathData="M30,30h48v14h-48z" />
-    <path
-        android:strokeColor="#C7C7CC"
-        android:strokeWidth="2"
-        android:strokeLineCap="round"
-        android:pathData="M34,54h40M34,64h40M34,74h28" />
+    <!-- Artwork is drawn on the 512px design grid and shrunk so every point stays
+         inside the 66dp circle that launchers never crop. -->
+    <group
+        android:translateX="20.62"
+        android:translateY="21.41">
+        <group
+            android:scaleX="0.133"
+            android:scaleY="0.133">
+            <path
+                android:strokeColor="#0F766E"
+                android:strokeWidth="20"
+                android:strokeLineCap="round"
+                android:pathData="M120,410q40,-40 80,0t80,0t80,0" />
+            <group
+                android:rotation="35"
+                android:pivotX="256"
+                android:pivotY="240">
+                <path
+                    android:fillColor="#14B8A6"
+                    android:pathData="M256,20C350,110 346,270 256,370C166,270 162,110 256,20z" />
+                <path
+                    android:strokeColor="#0F766E"
+                    android:strokeWidth="14"
+                    android:strokeLineCap="round"
+                    android:pathData="M256,80V440" />
+            </group>
+        </group>
+    </group>
 </vector>
