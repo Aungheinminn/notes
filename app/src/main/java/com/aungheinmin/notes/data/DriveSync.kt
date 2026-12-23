@@ -49,8 +49,25 @@ class DriveSync(
 
     private val lastSyncAt: Long get() = prefs.getLong(KEY_LAST_SYNC, 0)
 
+    private val timesLock = Any()
+    private var timesOwner = 0
+
+    /** Drops the backup and sync times, which only mean something for the Google account they came from. */
+    fun forgetAccount() = synchronized(timesLock) {
+        timesOwner++
+        prefs.edit().clear().apply()
+    }
+
+    /** Saves nothing if the account was forgotten since [owner] was read, so a late finish can't bring its times back. */
+    private fun saveTimes(owner: Int, edit: SharedPreferences.Editor.() -> Unit) = synchronized(timesLock) {
+        if (owner == timesOwner) prefs.edit().apply(edit).apply()
+    }
+
+    private fun currentOwner(): Int = synchronized(timesLock) { timesOwner }
+
     /** With [tree], the readable copy in My Drive is brought up to date too; see [DriveMirror]. */
     suspend fun backUp(drive: DriveFiles, tree: DriveTree? = null): DriveOutcome {
+        val owner = currentOwner()
         val v = vault
         var keyId: String? = null
         if (v != null && backups.hasLockedNotes()) {
@@ -68,7 +85,10 @@ class DriveSync(
         // The last backup is kept one step back, so an upload cut short never leaves nothing to restore.
         drive.rename(Backup.NAME, Backup.PREVIOUS_NAME)
         drive.write(Backup.NAME, backup.encode(), "application/gzip")
-        prefs.edit().putLong(KEY_LAST_BACKUP, backup.exportedAt).putLong(KEY_LAST_SYNC, backup.exportedAt).apply()
+        saveTimes(owner) {
+            putLong(KEY_LAST_BACKUP, backup.exportedAt)
+            putLong(KEY_LAST_SYNC, backup.exportedAt)
+        }
         val copyFailed = tree != null && try {
             mirror.sync(backup, drive, tree)
             false
@@ -79,6 +99,7 @@ class DriveSync(
     }
 
     suspend fun restore(drive: DriveFiles, mode: RestoreMode): DriveOutcome {
+        val owner = currentOwner()
         val bytes = drive.read(Backup.NAME) ?: drive.read(Backup.PREVIOUS_NAME) ?: return DriveOutcome.NoBackup
         val backup = Backup.decode(bytes)
         val needed = backup.vaultKeyId
@@ -88,7 +109,7 @@ class DriveSync(
             return DriveOutcome.NeedsKeyFromDrive(remote)
         }
         val summary = backups.restore(backup, mode, lastSyncAt)
-        prefs.edit().putLong(KEY_LAST_SYNC, clock()).apply()
+        saveTimes(owner) { putLong(KEY_LAST_SYNC, clock()) }
         return DriveOutcome.Restored(summary)
     }
 

@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -150,5 +151,21 @@ class LockedBackupTest {
         assertEquals(1, Backup.decode(drive.files[Backup.PREVIOUS_NAME]!!).notes.size)
         assertEquals(2, Backup.decode(drive.files[Backup.NAME]!!).notes.size)
         assertEquals(2_000L, a.sync.lastBackupAt)
+    }
+
+    @Test
+    fun aBackupThatEndsAfterSigningOutLeavesNoTimes() = runBlocking {
+        val a = phone("a")
+        a.repository.createNote(DEFAULT_FOLDER_ID, "First")
+        val signsOutMidway = object : DriveFiles by drive {
+            override suspend fun write(name: String, bytes: ByteArray, mimeType: String) {
+                drive.write(name, bytes, mimeType)
+                a.sync.forgetAccount()
+            }
+        }
+
+        assertTrue(a.sync.backUp(signsOutMidway) is DriveOutcome.BackedUp)
+
+        assertNull(a.sync.lastBackupAt)
     }
 }

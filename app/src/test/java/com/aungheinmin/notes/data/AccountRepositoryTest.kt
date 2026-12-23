@@ -119,6 +119,13 @@ class AccountRepositoryTest {
     }
 
     @Test
+    fun aStoredSessionReadsAsSignedOutWithoutAnApi() = runBlocking {
+        repository().signIn("google-token", profile)
+
+        assertEquals(AccountState.SignedOut, AccountRepository(context, null) { now }.state.value)
+    }
+
+    @Test
     fun parsesTheSignInResponse() {
         val session = parseAuthSession(
             """{"token":"jwt","expiresAt":"2026-01-02T03:04:05.000Z","user":{"id":"7c0e"}}""",

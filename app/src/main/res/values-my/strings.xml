@@ -128,11 +128,11 @@
     <string name="account">အကောင့်</string>
     <string name="sign_in_with_google">Google ဖြင့် ဝင်မည်</string>
     <string name="signing_in">ဝင်နေသည်…</string>
-    <string name="sign_in_footnote">မဝင်လည်းရပါသည်။ သင့်မှတ်စုများသည် ဤဖုန်းပေါ်တွင် ရှိနေမည်ဖြစ်ပြီး အောက်ပါ Google Drive အရန်သိမ်းခြင်းကို အကောင့်မဝင်ဘဲ သုံးနိုင်ပါသည်။</string>
+    <string name="sign_in_footnote">မဝင်လည်းရပါသည်။ သင့်မှတ်စုများသည် ဤဖုန်းပေါ်တွင် ရှိနေပါမည်။ အောက်ပါ Google Drive သို့ အရန်သိမ်းလိုလျှင် အကောင့်ဝင်ပါ။</string>
     <string name="signed_in_footnote">Google ဖြင့် ဝင်ထားပါသည်။ မှတ်စုများကို Notes ဆာဗာသို့ မပို့ပါ။ အောက်ပါ Google Drive သို့ အရန်သိမ်းနိုင်ပါသည်။</string>
     <string name="sign_out">ထွက်မည်</string>
     <string name="sign_out_title">ထွက်မလား။</string>
-    <string name="sign_out_message">သင့်မှတ်စုများသည် ဤဖုန်းပေါ်တွင် ဆက်ရှိနေပါမည်။</string>
+    <string name="sign_out_message">သင့်မှတ်စုများသည် ဤဖုန်းပေါ်တွင် ဆက်ရှိနေပါမည်။ Google Drive သို့ အရန်သိမ်းရန် အကောင့်ပြန်ဝင်ရပါမည်။</string>
     <string name="sign_in_failed">ဝင်၍မရပါ။ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပါ။</string>
     <string name="sign_in_google_failed">Google ဖြင့် ဝင်၍မရပါ။ နောက်မှ ထပ်စမ်းကြည့်ပါ။</string>
     <string name="sign_in_no_account">ဝင်ရန် ဤဖုန်းတွင် Google အကောင့်တစ်ခု ထည့်ပါ။</string>
@@ -219,6 +219,7 @@
     <string name="drive_restore">Drive မှ ပြန်ယူမည်</string>
     <string name="drive_new_recovery_key">ပြန်ဖွင့်ကုဒ် အသစ်</string>
     <string name="drive_footnote">မှတ်စုအားလုံးကို သင့် Google Drive ရှိ ဝှက်ထားသော အက်ပ်ဖိုင်တွဲတွင် သိမ်းပြီး ပြန်ယူရာတွင် ၎င်းကို သုံးပါသည်။ လော့ခ်မချထားသော မှတ်စုများကို My Drive ရှိ Notes ဖိုင်တွဲတွင် စာသားဖိုင်များအဖြစ်လည်း ကူးထားပေးသဖြင့် ထိုနေရာတွင် ဖတ်နိုင်ပါသည်။ လော့ခ်ချထားသော မှတ်စုများသည် ကုဒ်ဝှက်ထားလျက် ဝှက်ထားသော အရန်ဖိုင်တွင်သာ ရှိပါမည်။</string>
+    <string name="drive_signed_out_footnote">မှတ်စုများကို သင့် Google Drive သို့ အရန်သိမ်းရန် သို့မဟုတ် ပြန်ယူရန် အထက်တွင် Google ဖြင့် ဝင်ပါ။</string>
     <string name="drive_last_backup">နောက်ဆုံး အရန်သိမ်းချိန် %1$s</string>
     <string name="drive_just_now">ယခုလေးတင်</string>
     <string name="drive_backed_up">Google Drive သို့ အရန်သိမ်းပြီးပါပြီ</string>

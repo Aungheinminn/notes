@@ -3,9 +3,9 @@ Android notes app in the spirit of Apple Notes: folders, pinned notes, search, a
 
 ## Stack
 
-Kotlin, Jetpack Compose (Material 3), Room. Notes are stored on the device in a local SQLite database (`notes.db`). They leave the phone only when you back up to Google Drive from Settings.
+Kotlin, Jetpack Compose (Material 3), Room. Notes are stored on the device in a local SQLite database (`notes.db`). They leave the phone only when you sign in with Google and back up to Google Drive from Settings.
 
-Google Drive backup talks to Google directly; our backend never sees notes. The backup itself goes to the hidden app-data folder (`drive.appdata` scope), which only this app can read:
+Google Drive backup works only while you are signed in with Google in Settings, and uses that same account. It talks to Google directly; our backend never sees notes. The backup itself goes to the hidden app-data folder (`drive.appdata` scope), which only this app can read:
 
 - `notes-backup.json.gz`: every folder, label and note. Locked notes are copied as stored, still encrypted. The backup before it is kept as `notes-backup.prev.json.gz`.
 - `vault-key.json`: the locked-notes key pair, with the private key encrypted by a 24-character recovery key that Notes shows once and never stores. Another phone on the same Google account enters it once to open locked notes, then uses its own PIN.
@@ -14,7 +14,7 @@ Each backup also copies every note that isn't locked or deleted to **My Drive �
 
 Restore can **merge** (matched by note, the latest change wins, and when both phones edited a note since they last synced both texts are kept) or **replace** this phone's notes with the backup.
 
-The other network use is the optional Google sign-in in Settings, which talks to the backend in [notes-backend](https://github.com/Aungheinminn/notes-backend). Signing in creates a session and nothing else: no notes are sent. The server keeps only the Google account's ID (`sub`); the phone keeps the session token plus the name, email and photo address to show in Settings, in a preferences file that is left out of backups and device transfer. Signed out, the app works exactly as before.
+The other network use is the optional Google sign-in in Settings, which talks to the backend in [notes-backend](https://github.com/Aungheinminn/notes-backend). Signing in creates a session and turns on Google Drive backup; no notes are sent to the backend. The server keeps only the Google account's ID (`sub`); the phone keeps the session token plus the name, email and photo address to show in Settings, in a preferences file that is left out of backups and device transfer. Signing out stops any running backup and clears the last backup and sync times; notes and locked-notes keys stay on the phone. Signed out, everything except Google Drive backup works.
 
 ## Features
 
@@ -28,7 +28,7 @@ The other network use is the optional Google sign-in in Settings, which talks to
 - Settings has an app-wide option to draw ruled lines under the text in every note.
 - English and Burmese. Language follows the phone unless picked in Settings. Noto Sans Myanmar is bundled so Burmese shows correctly on phones whose system Myanmar font is broken.
 - Optional Sign in with Google in Settings.
-- Back up to and restore from Google Drive in Settings, including locked notes, which stay encrypted.
+- Back up to and restore from Google Drive in Settings while signed in, including locked notes, which stay encrypted.
 
 ## Building
 
@@ -48,7 +48,7 @@ Debug builds are signed with the committed `app/debug.keystore`. Its password is
 
 ### Google sign-in setup
 
-Sign-in is optional. A build without this configuration works normally, and tapping **Sign in with Google** says sign-in isn't set up.
+Sign-in is optional. A build without this configuration works normally, and tapping **Sign in with Google** says sign-in isn't set up. Google Drive backup needs sign-in, so its rows stay disabled in such a build.
 
 1. In a Google Cloud project, create OAuth clients under **APIs & Services → Credentials**:
    - A **Web application** client. Its client ID is the *Web client ID*; the app sends it to Google, and the backend checks that ID tokens were issued for it.
@@ -71,7 +71,7 @@ gh variable set NOTES_API_BASE_URL --body "https://notes-xxx.vercel.app"
 
 ### Google Drive setup
 
-Drive backup needs no build settings. Google recognises the app by its package and signing SHA-1, so it uses the Android OAuth clients from the sign-in setup above.
+Drive backup needs the sign-in setup above, because it only works while signed in. It has no build settings of its own: Google recognises the app by its package and signing SHA-1, so it uses the same Android OAuth clients.
 
 1. In the same Google Cloud project, open **APIs & Services → Library**, find **Google Drive API** and enable it.
 2. In **Google Auth Platform → Data access**, add the scopes `https://www.googleapis.com/auth/drive.appdata` and `https://www.googleapis.com/auth/drive.file`. Both are non-sensitive, so they need no security review.
