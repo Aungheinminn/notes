@@ -2,6 +2,7 @@ package com.aungheinmin.notes.ui
 
 import androidx.annotation.StringRes
 import com.aungheinmin.notes.R
+import com.aungheinmin.notes.data.AccountState
 import com.aungheinmin.notes.data.AdoptResult
 import com.aungheinmin.notes.data.BackupFormatException
 import com.aungheinmin.notes.data.DriveException
@@ -14,8 +15,10 @@ import com.aungheinmin.notes.data.RestoreMode
 import com.aungheinmin.notes.data.Vault
 import com.aungheinmin.notes.data.VaultKeyFileException
 import com.aungheinmin.notes.data.VaultKeys
+import com.aungheinmin.notes.data.driveEmail
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,11 +48,13 @@ data class DriveUiState(
 
 /**
  * The Google Drive rows in Settings, held by the app so a backup carries on, and its prompts come back, after
- * the PIN screen has covered Settings.
+ * the PIN screen has covered Settings. It does nothing unless [account] is signed in, and signing out stops any
+ * work and forgets everything kept for that account.
  */
 class DriveBackupController(
     private val sync: DriveSync,
     private val vault: Vault,
+    private val account: StateFlow<AccountState>,
     private val scope: CoroutineScope,
     private val files: (String) -> DriveClient = ::HttpDriveFiles,
 ) {
@@ -66,11 +71,34 @@ class DriveBackupController(
     private var task: Task? = null
     private var keyFile: String? = null
 
+    private val lock = Any()
+    private var session = 0
+    private var job: Job? = null
+
+    private val signedIn: Boolean get() = account.value.driveEmail != null
+
+    init {
+        // Also runs at startup, which covers a session that expired while the app was closed.
+        scope.launch { account.collect { if (it.driveEmail == null) forgetAccount() } }
+    }
+
+    private fun forgetAccount() = synchronized(lock) {
+        session++
+        job?.cancel()
+        job = null
+        token = null
+        task = null
+        keyFile = null
+        sync.forgetAccount()
+        _state.update { DriveUiState(needsPin = it.needsPin) }
+    }
+
     fun setToken(token: String) {
-        this.token = token
+        if (signedIn) this.token = token
     }
 
     fun backUp(token: String) {
+        if (!signedIn) return
         setToken(token)
         task = Task.BackUp
         runDrive { sync.backUp(it, it) }
@@ -81,6 +109,7 @@ class DriveBackupController(
     fun confirmReplace() = prompt(DrivePrompt.ConfirmReplace)
 
     fun restore(token: String, mode: RestoreMode) {
+        if (!signedIn) return
         setToken(token)
         task = Task.Restore(mode)
         runDrive { sync.restore(it, mode) }
@@ -90,11 +119,13 @@ class DriveBackupController(
 
     /** [keys] are taken while the PIN screen still has the vault open; null if it didn't open. */
     fun createRecoveryKey(keys: VaultKeys?) {
+        if (!signedIn) return
         if (keys == null) return fail(R.string.drive_vault_closed)
         runDrive { sync.createRecoveryKey(it, keys) }
     }
 
     fun recoveryKeySaved() {
+        if (!signedIn) return
         prompt(null)
         if (task == Task.BackUp) runDrive { sync.backUp(it, it) } else message(R.string.drive_new_recovery_key_made)
     }
@@ -108,28 +139,28 @@ class DriveBackupController(
 
     fun adopt(code: String, keys: VaultKeys?) {
         val file = keyFile ?: return
-        prompt(null)
-        scope.launch(Dispatchers.Default) {
-            _state.update { it.copy(busy = true) }
+        start {
             val result = try {
                 sync.adopt(file, code, keys)
             } catch (e: VaultKeyFileException) {
-                null
-            } finally {
-                _state.update { it.copy(busy = false) }
+                return@start { fail(R.string.drive_unreadable) }
             }
-            when (result) {
-                null -> fail(R.string.drive_unreadable)
-                AdoptResult.WRONG_KEY -> prompt(DrivePrompt.EnterRecoveryKey(wrong = true))
-                AdoptResult.VAULT_CLOSED -> fail(R.string.drive_vault_closed)
-                AdoptResult.DONE -> {
-                    keyFile = null
-                    _state.update { it.copy(needsPin = !vault.hasPin.value) }
-                    when (val t = task) {
-                        Task.BackUp -> runDrive { sync.backUp(it, it) }
-                        is Task.Restore -> runDrive { sync.restore(it, t.mode) }
-                        null -> message(R.string.drive_key_adopted)
-                    }
+            // The vault has changed by now, so the PIN is offered even if the account was signed out meanwhile.
+            if (result == AdoptResult.DONE) _state.update { it.copy(needsPin = !vault.hasPin.value) }
+            return@start { adopted(result) }
+        }
+    }
+
+    private fun adopted(result: AdoptResult) {
+        when (result) {
+            AdoptResult.WRONG_KEY -> prompt(DrivePrompt.EnterRecoveryKey(wrong = true))
+            AdoptResult.VAULT_CLOSED -> fail(R.string.drive_vault_closed)
+            AdoptResult.DONE -> {
+                keyFile = null
+                when (val t = task) {
+                    Task.BackUp -> runDrive { sync.backUp(it, it) }
+                    is Task.Restore -> runDrive { sync.restore(it, t.mode) }
+                    null -> message(R.string.drive_key_adopted)
                 }
             }
         }
@@ -150,23 +181,45 @@ class DriveBackupController(
 
     private fun runDrive(block: suspend (DriveClient) -> DriveOutcome) {
         val t = token ?: return
-        scope.launch(Dispatchers.Default) {
-            _state.update { it.copy(busy = true, prompt = null) }
+        start {
             val outcome = try {
                 block(files(t))
             } catch (e: DriveException) {
-                if (e.status == 401 || e.status == 403) token = null
-                return@launch fail(if (e.status == 401 || e.status == 403) R.string.drive_access_failed else R.string.drive_offline)
+                if (e.status != 401 && e.status != 403) return@start { fail(R.string.drive_offline) }
+                return@start {
+                    token = null
+                    fail(R.string.drive_access_failed)
+                }
             } catch (e: IOException) {
-                return@launch fail(R.string.drive_offline)
+                return@start { fail(R.string.drive_offline) }
             } catch (e: BackupFormatException) {
-                return@launch fail(R.string.drive_unreadable)
+                return@start { fail(R.string.drive_unreadable) }
             } catch (e: VaultKeyFileException) {
-                return@launch fail(R.string.drive_unreadable)
-            } finally {
-                _state.update { it.copy(busy = false) }
+                return@start { fail(R.string.drive_unreadable) }
             }
-            handle(outcome)
+            return@start { handle(outcome) }
+        }
+    }
+
+    /** Runs [work] in the background, then what it returns, unless the account was signed out in between. */
+    private fun start(work: suspend () -> (() -> Unit)) {
+        synchronized(lock) {
+            if (!signedIn) return
+            val started = session
+            _state.update { it.copy(busy = true, prompt = null) }
+            job = scope.launch(Dispatchers.Default) {
+                var finish: () -> Unit = {}
+                try {
+                    finish = work()
+                } finally {
+                    synchronized(lock) {
+                        if (session == started) {
+                            _state.update { it.copy(busy = false) }
+                            finish()
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -196,7 +249,9 @@ class DriveBackupController(
         }
     }
 
-    private fun prompt(prompt: DrivePrompt?) = _state.update { it.copy(prompt = prompt) }
+    private fun prompt(prompt: DrivePrompt?) {
+        if (prompt == null || signedIn) _state.update { it.copy(prompt = prompt) }
+    }
 
     private fun message(@StringRes text: Int, vararg args: Any) =
         _state.update { it.copy(message = DriveMessage(text, args.toList())) }

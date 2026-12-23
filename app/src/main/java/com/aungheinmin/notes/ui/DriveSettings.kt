@@ -39,31 +39,40 @@ import com.aungheinmin.notes.R
 import com.aungheinmin.notes.data.RestoreMode
 import com.aungheinmin.notes.data.Vault
 
-/** The Google Drive rows in Settings. [access] gets a Drive token, then runs what it's given. */
+/** The Google Drive rows in Settings, greyed out unless [signedIn]. [access] gets a Drive token, then runs what it's given. */
 @Composable
-fun DriveRows(state: DriveUiState, drive: DriveBackupController, vault: Vault, access: ((String) -> Unit) -> Unit) {
+fun DriveRows(
+    state: DriveUiState,
+    drive: DriveBackupController,
+    vault: Vault,
+    signedIn: Boolean,
+    access: ((String) -> Unit) -> Unit,
+) {
     val busy = state.busy
+    val enabled = signedIn && !busy
+    val disabledColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val rowColor = if (signedIn) MaterialTheme.colorScheme.onSurface else disabledColor
     val rows = if (vault.exists) 3 else 2
-    GroupedRow(index = 0, count = rows, onClick = { access { drive.backUp(it) } }, enabled = !busy) {
+    GroupedRow(index = 0, count = rows, onClick = { access { drive.backUp(it) } }, enabled = enabled) {
         Text(
             stringResource(if (busy) R.string.drive_working else R.string.drive_back_up),
             style = MaterialTheme.typography.bodyLarge,
-            color = if (busy) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            color = if (enabled) rowColor else disabledColor,
             modifier = Modifier.weight(1f),
         )
         if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
     }
-    GroupedRow(index = 1, count = rows, onClick = { drive.chooseRestore() }, enabled = !busy) {
-        Text(stringResource(R.string.drive_restore), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    GroupedRow(index = 1, count = rows, onClick = { drive.chooseRestore() }, enabled = enabled) {
+        Text(stringResource(R.string.drive_restore), style = MaterialTheme.typography.bodyLarge, color = rowColor, modifier = Modifier.weight(1f))
         Icon(NotesIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (vault.exists) {
-        GroupedRow(index = 2, count = rows, onClick = { drive.confirmNewRecoveryKey() }, enabled = !busy) {
-            Text(stringResource(R.string.drive_new_recovery_key), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        GroupedRow(index = 2, count = rows, onClick = { drive.confirmNewRecoveryKey() }, enabled = enabled) {
+            Text(stringResource(R.string.drive_new_recovery_key), style = MaterialTheme.typography.bodyLarge, color = rowColor, modifier = Modifier.weight(1f))
         }
     }
-    val last = state.lastBackupAt
-    val footnote = stringResource(R.string.drive_footnote)
+    val last = state.lastBackupAt.takeIf { signedIn }
+    val footnote = stringResource(if (signedIn) R.string.drive_footnote else R.string.drive_signed_out_footnote)
     Text(
         if (last == null) footnote else stringResource(R.string.drive_last_backup, lastBackupTime(last)) + "\n" + footnote,
         style = MaterialTheme.typography.bodySmall,

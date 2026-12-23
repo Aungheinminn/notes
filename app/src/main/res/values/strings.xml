@@ -132,11 +132,11 @@
     <string name="google_mark" translatable="false">G</string>
     <string name="sign_in_with_google">Sign in with Google</string>
     <string name="signing_in">Signing in…</string>
-    <string name="sign_in_footnote">Optional. Your notes stay on this phone, and Google Drive backup below works without signing in.</string>
+    <string name="sign_in_footnote">Optional. Your notes stay on this phone. Sign in to back them up to Google Drive below.</string>
     <string name="signed_in_footnote">Signed in with Google. No notes are sent to the Notes server; back them up to Google Drive below.</string>
     <string name="sign_out">Sign out</string>
     <string name="sign_out_title">Sign out?</string>
-    <string name="sign_out_message">Your notes stay on this phone.</string>
+    <string name="sign_out_message">Your notes stay on this phone. To back up to Google Drive, you’ll need to sign in again.</string>
     <string name="sign_in_failed">Couldn’t sign in. Check your connection.</string>
     <string name="sign_in_google_failed">Couldn’t sign in with Google. Try again later.</string>
     <string name="sign_in_no_account">Add a Google account to this phone to sign in.</string>
@@ -227,6 +227,7 @@
     <string name="drive_restore">Restore from Drive</string>
     <string name="drive_new_recovery_key">New recovery key</string>
     <string name="drive_footnote">Saves all your notes to a hidden app folder in your Google Drive, which Restore uses. Notes that aren’t locked are also copied as text files to a Notes folder in My Drive, so you can read them there. Locked notes stay encrypted and only go in the hidden backup.</string>
+    <string name="drive_signed_out_footnote">Sign in with Google above to back up your notes to your Google Drive or restore them from it.</string>
     <string name="drive_last_backup">Last backup %1$s</string>
     <string name="drive_just_now">just now</string>
     <string name="drive_backed_up">Backed up to Google Drive</string>

@@ -66,6 +66,7 @@ import com.aungheinmin.notes.data.GoogleProfile
 import com.aungheinmin.notes.data.NoteSort
 import com.aungheinmin.notes.data.PinMode
 import com.aungheinmin.notes.data.Vault
+import com.aungheinmin.notes.data.driveEmail
 import com.aungheinmin.notes.data.Settings
 import com.aungheinmin.notes.data.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -124,7 +125,8 @@ fun SettingsScreen(
     fun showMessage(@StringRes message: Int, retry: (() -> Unit)? = null) = showText(context.getString(message), retry)
 
     val driveState by drive.state.collectAsStateWithLifecycle()
-    val driveAccess = rememberDriveAccess((accountState as? AccountState.SignedIn)?.email) {
+    val driveEmail = accountState.driveEmail
+    val driveAccess = rememberDriveAccess(driveEmail) {
         showMessage(R.string.drive_access_failed)
     }
 
@@ -261,7 +263,7 @@ fun SettingsScreen(
             }
 
             item { SectionHeader(stringResource(R.string.drive_section)) }
-            item { DriveRows(driveState, drive, vault, driveAccess) }
+            item { DriveRows(driveState, drive, vault, signedIn = driveEmail != null, driveAccess) }
 
             item { SectionHeader(stringResource(R.string.appearance)) }
             themes.forEachIndexed { i, (mode, label) ->
