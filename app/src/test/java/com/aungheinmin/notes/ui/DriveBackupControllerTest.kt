@@ -82,6 +82,7 @@ class DriveBackupControllerTest {
             account.value = state
 
             controller.backUp("token")
+            controller.backUpLocked("token")
             controller.restore("token", RestoreMode.REPLACE)
             controller.setToken("token")
             controller.createRecoveryKey(vault.keys())

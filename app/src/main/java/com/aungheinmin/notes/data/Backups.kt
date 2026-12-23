@@ -1,6 +1,8 @@
 package com.aungheinmin.notes.data
 
 import androidx.room.withTransaction
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 
 /** Turns the database into a [Backup] and merges one back in. Locked notes go both ways still sealed. */
 class Backups(private val database: NotesDatabase, private val clock: () -> Long = System::currentTimeMillis) {
@@ -9,13 +11,27 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
     suspend fun hasLockedNotes(): Boolean = dao.hasLockedNotes()
 
     suspend fun snapshot(vaultKeyId: String?): Backup = database.withTransaction {
-        val folders = dao.folders()
-        val labels = dao.labels()
-        val notes = dao.notes()
+        build(vaultKeyId, dao.notes(), dao.folders(), dao.labels(), dao.noteLabels())
+    }
+
+    /** The [Backup.fingerprint] of the locked notes as they change; null while there are none. */
+    fun lockedFingerprint(): Flow<String?> = combine(
+        dao.observeLockedNotes(), dao.observeFolders(), dao.observeLabels(), dao.observeNoteLabels(),
+    ) { notes, folders, labels, noteLabels ->
+        if (notes.isEmpty()) null else build(null, notes, folders, labels, noteLabels).onlyLocked().fingerprint()
+    }
+
+    private fun build(
+        vaultKeyId: String?,
+        notes: List<Note>,
+        folders: List<Folder>,
+        labels: List<Label>,
+        noteLabels: List<NoteLabel>,
+    ): Backup {
         val folderUids = folders.associate { it.id to it.uid }
         val labelUids = labels.associate { it.id to it.uid }
-        val noteLabels = dao.noteLabels().groupBy({ it.noteId }, { labelUids[it.labelId] })
-        Backup(
+        val labelsOf = noteLabels.groupBy({ it.noteId }, { labelUids[it.labelId] })
+        return Backup(
             exportedAt = clock(),
             vaultKeyId = vaultKeyId.takeIf { notes.any { it.locked } },
             folders = folders.map { BackupFolder(it.uid, it.name) },
@@ -33,7 +49,7 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
                     color = n.color,
                     locked = n.locked,
                     deletedAt = n.deletedAt,
-                    labels = noteLabels[n.id].orEmpty().filterNotNull(),
+                    labels = labelsOf[n.id].orEmpty().filterNotNull(),
                 )
             },
         )

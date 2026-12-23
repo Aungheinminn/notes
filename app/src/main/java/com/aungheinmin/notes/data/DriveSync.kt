@@ -3,12 +3,26 @@ package com.aungheinmin.notes.data
 import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
 sealed interface DriveOutcome {
-    /** [copyFailed]: the backup is saved, but the readable copy in My Drive couldn't be brought up to date. */
-    data class BackedUp(val at: Long, val copyFailed: Boolean = false) : DriveOutcome
+    /**
+     * [copyFailed]: the backup is saved, but the readable copy in My Drive couldn't be brought up to date.
+     * [lockedSame]: there are locked notes, and Drive already had them as they are. [upToDate]: Drive already had
+     * everything, so nothing was uploaded.
+     */
+    data class BackedUp(
+        val at: Long,
+        val copyFailed: Boolean = false,
+        val lockedSame: Boolean = false,
+        val upToDate: Boolean = false,
+    ) : DriveOutcome
+
+    data class LockedBackedUp(val at: Long, val upToDate: Boolean) : DriveOutcome
     data class Restored(val summary: RestoreSummary) : DriveOutcome
     data object NoBackup : DriveOutcome
 
@@ -27,6 +41,9 @@ sealed interface DriveOutcome {
     /** [code] is the new recovery key, to show once. */
     data class RecoveryKeyCreated(val code: String) : DriveOutcome
 }
+
+/** Whether there are locked notes, and whether they changed since they were last saved to Drive. */
+enum class LockedChanges { NO_LOCKED_NOTES, CHANGED, UNCHANGED }
 
 enum class AdoptResult { DONE, WRONG_KEY, VAULT_CLOSED }
 
@@ -47,6 +64,19 @@ class DriveSync(
 
     val lastBackupAt: Long? get() = prefs.getLong(KEY_LAST_BACKUP, 0).takeIf { it > 0 }
 
+    /** When the locked notes were last uploaded, on their own or with everything else. */
+    val lastLockedBackupAt: Long? get() = prefs.getLong(KEY_LAST_LOCKED, 0).takeIf { it > 0 }
+
+    private val savedLocked = MutableStateFlow(prefs.getString(KEY_LOCKED_PRINT, null))
+
+    val lockedChanges: Flow<LockedChanges> = combine(backups.lockedFingerprint(), savedLocked) { now, saved ->
+        when (now) {
+            null -> LockedChanges.NO_LOCKED_NOTES
+            saved -> LockedChanges.UNCHANGED
+            else -> LockedChanges.CHANGED
+        }
+    }
+
     private val lastSyncAt: Long get() = prefs.getLong(KEY_LAST_SYNC, 0)
 
     private val timesLock = Any()
@@ -56,60 +86,154 @@ class DriveSync(
     fun forgetAccount() = synchronized(timesLock) {
         timesOwner++
         prefs.edit().clear().apply()
+        savedLocked.value = null
     }
 
     /** Saves nothing if the account was forgotten since [owner] was read, so a late finish can't bring its times back. */
     private fun saveTimes(owner: Int, edit: SharedPreferences.Editor.() -> Unit) = synchronized(timesLock) {
-        if (owner == timesOwner) prefs.edit().apply(edit).apply()
+        if (owner == timesOwner) {
+            prefs.edit().apply(edit).apply()
+            savedLocked.value = prefs.getString(KEY_LOCKED_PRINT, null)
+        }
     }
 
     private fun currentOwner(): Int = synchronized(timesLock) { timesOwner }
 
-    /** With [tree], the readable copy in My Drive is brought up to date too; see [DriveMirror]. */
+    /**
+     * Uploads only what Drive doesn't already have. With [tree], the readable copy in My Drive is brought up to date
+     * too; see [DriveMirror].
+     */
     suspend fun backUp(drive: DriveFiles, tree: DriveTree? = null): DriveOutcome {
         val owner = currentOwner()
-        val v = vault
-        var keyId: String? = null
-        if (v != null && backups.hasLockedNotes()) {
-            val remote = readKeyFile(drive)
-            if (v.exists) {
-                if (remote == null) return DriveOutcome.NeedsRecoveryKey
-                if (VaultKeyFile.parse(remote).keyId != v.keyId) return DriveOutcome.NeedsKeyFromDrive(remote)
-                keyId = v.keyId
-            } else if (remote != null) {
-                // Locked notes with no vault came from a phone backup; Drive's key is the likely way to open them.
-                return DriveOutcome.NeedsKeyFromDrive(remote)
-            }
-        }
-        val backup = backups.snapshot(keyId)
-        // The last backup is kept one step back, so an upload cut short never leaves nothing to restore.
-        drive.rename(Backup.NAME, Backup.PREVIOUS_NAME)
-        drive.write(Backup.NAME, backup.encode(), "application/gzip")
+        needsKey(drive)?.let { return it }
+        val all = backups.snapshot(vault?.keyId)
+        val open = all.withoutLocked()
+        val locked = all.onlyLocked()
+
+        // A note that was just locked or unlocked moves from one file to the other. It is saved in its new file
+        // before it leaves the old one, so stopping at any point never leaves it in neither.
+        val lockedSave = saveLocked(drive, locked, open)
+        val openUploaded = savePart(drive, open, Backup.NAME, Backup.PREVIOUS_NAME)
+        if (lockedSave.keptUnlocked) savePart(drive, locked, Backup.LOCKED_NAME, Backup.LOCKED_PREVIOUS_NAME)
+
+        val lockedUploaded = lockedSave.uploaded || lockedSave.keptUnlocked
         saveTimes(owner) {
-            putLong(KEY_LAST_BACKUP, backup.exportedAt)
-            putLong(KEY_LAST_SYNC, backup.exportedAt)
+            putLong(KEY_LAST_BACKUP, all.exportedAt)
+            putLong(KEY_LAST_SYNC, all.exportedAt)
+            putLocked(locked, lockedUploaded)
         }
+        var copyChanged = false
         val copyFailed = tree != null && try {
-            mirror.sync(backup, drive, tree)
+            copyChanged = mirror.sync(open, drive, tree)
             false
         } catch (e: IOException) {
             true
         }
-        return DriveOutcome.BackedUp(backup.exportedAt, copyFailed)
+        return DriveOutcome.BackedUp(
+            at = all.exportedAt,
+            copyFailed = copyFailed,
+            lockedSame = locked.notes.isNotEmpty() && !lockedUploaded,
+            upToDate = !openUploaded && !lockedUploaded && !copyChanged && !copyFailed,
+        )
+    }
+
+    /**
+     * Saves the locked notes and leaves the rest of the backup alone. The sync time stays as it was, since the other
+     * notes weren't synced.
+     */
+    suspend fun backUpLocked(drive: DriveFiles): DriveOutcome {
+        val owner = currentOwner()
+        needsKey(drive)?.let { return it }
+        val all = backups.snapshot(vault?.keyId)
+        val locked = all.onlyLocked()
+        val uploaded = saveLocked(drive, locked, all.withoutLocked()).uploaded
+        saveTimes(owner) { putLocked(locked, uploaded) }
+        return DriveOutcome.LockedBackedUp(all.exportedAt, upToDate = !uploaded)
+    }
+
+    /** What has to happen about the recovery key before this phone's locked notes can go to Drive, if anything. */
+    private suspend fun needsKey(drive: DriveFiles): DriveOutcome? {
+        val v = vault ?: return null
+        if (!backups.hasLockedNotes()) return null
+        val remote = readKeyFile(drive)
+        if (v.exists) {
+            if (remote == null) return DriveOutcome.NeedsRecoveryKey
+            return if (VaultKeyFile.parse(remote).keyId != v.keyId) DriveOutcome.NeedsKeyFromDrive(remote) else null
+        }
+        // Locked notes with no vault came from a phone backup; Drive's key is the likely way to open them.
+        return remote?.let { DriveOutcome.NeedsKeyFromDrive(it) }
+    }
+
+    private class LockedSave(val uploaded: Boolean, val keptUnlocked: Boolean)
+
+    /**
+     * Notes in Drive's locked file that are unlocked here ([open]) stay in it, as the main file may not have them yet.
+     */
+    private suspend fun saveLocked(drive: DriveFiles, locked: Backup, open: Backup): LockedSave {
+        val remote = readPart(drive, Backup.LOCKED_NAME)
+        val ours = remote?.takeIf { it.vaultKeyId != null && it.vaultKeyId == vault?.keyId }
+        // With no locked notes here, a file this phone's key doesn't open is another phone's and not ours to empty.
+        if (locked.notes.isEmpty() && ours == null) return LockedSave(uploaded = false, keptUnlocked = false)
+        val openUids = open.notes.map { it.uid }.toSet()
+        val kept = ours?.keepNotes { it.uid in openUids }?.takeIf { it.notes.isNotEmpty() }
+        val part = if (kept == null) locked else locked.joinedWith(kept)
+        val uploaded = savePart(drive, part, Backup.LOCKED_NAME, Backup.LOCKED_PREVIOUS_NAME, remote)
+        return LockedSave(uploaded, keptUnlocked = kept != null)
+    }
+
+    /** Returns false, uploading nothing, when Drive's copy already has the same content. */
+    private suspend fun savePart(
+        drive: DriveFiles,
+        part: Backup,
+        name: String,
+        previousName: String,
+        remote: Backup? = null,
+    ): Boolean {
+        val current = remote ?: readPart(drive, name)
+        if (current != null && current.hasSameContent(part)) return false
+        // The last backup is kept one step back, so an upload cut short never leaves nothing to restore.
+        drive.rename(name, previousName)
+        drive.write(name, part.encode(), "application/gzip")
+        return true
+    }
+
+    /** Null when there is no such file or it can't be read, and either way it should be written again. */
+    private suspend fun readPart(drive: DriveFiles, name: String): Backup? = try {
+        drive.read(name)?.let(Backup::decode)
+    } catch (e: BackupFormatException) {
+        null
+    }
+
+    private fun SharedPreferences.Editor.putLocked(locked: Backup, uploaded: Boolean) {
+        if (locked.notes.isEmpty()) {
+            remove(KEY_LOCKED_PRINT)
+            remove(KEY_LAST_LOCKED)
+            return
+        }
+        putString(KEY_LOCKED_PRINT, locked.fingerprint())
+        if (uploaded || lastLockedBackupAt == null) putLong(KEY_LAST_LOCKED, locked.exportedAt)
     }
 
     suspend fun restore(drive: DriveFiles, mode: RestoreMode): DriveOutcome {
         val owner = currentOwner()
-        val bytes = drive.read(Backup.NAME) ?: drive.read(Backup.PREVIOUS_NAME) ?: return DriveOutcome.NoBackup
-        val backup = Backup.decode(bytes)
+        val main = (drive.read(Backup.NAME) ?: drive.read(Backup.PREVIOUS_NAME))?.let(Backup::decode)
+        val locked = (drive.read(Backup.LOCKED_NAME) ?: drive.read(Backup.LOCKED_PREVIOUS_NAME))?.let(Backup::decode)
+        val backup = if (main != null && locked != null) main.joinedWith(locked) else main ?: locked ?: return DriveOutcome.NoBackup
         val needed = backup.vaultKeyId
         if (backup.hasLockedNotes && needed != null && needed != vault?.keyId) {
             val remote = readKeyFile(drive)
             if (remote == null || VaultKeyFile.parse(remote).keyId != needed) return DriveOutcome.KeyMissing
             return DriveOutcome.NeedsKeyFromDrive(remote)
         }
-        val summary = backups.restore(backup, mode, lastSyncAt)
-        saveTimes(owner) { putLong(KEY_LAST_SYNC, clock()) }
+        // With only locked notes backed up, replacing would delete every other note on the phone.
+        val summary = backups.restore(backup, if (main == null) RestoreMode.MERGE else mode, lastSyncAt)
+        val here = backups.snapshot(vault?.keyId).onlyLocked()
+        saveTimes(owner) {
+            if (main != null) putLong(KEY_LAST_SYNC, clock())
+            if (locked != null && here.notes.isNotEmpty() && here.hasSameContent(locked)) {
+                putString(KEY_LOCKED_PRINT, here.fingerprint())
+            }
+        }
         return DriveOutcome.Restored(summary)
     }
 
@@ -149,5 +273,7 @@ class DriveSync(
         const val PREFS = "drive"
         private const val KEY_LAST_BACKUP = "last_backup"
         private const val KEY_LAST_SYNC = "last_sync"
+        private const val KEY_LAST_LOCKED = "last_locked_backup"
+        private const val KEY_LOCKED_PRINT = "locked_fingerprint"
     }
 }

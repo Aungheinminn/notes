@@ -15,14 +15,19 @@ import java.security.MessageDigest
 class DriveMirror {
     private class Entry(val id: String, val parent: String, val name: String, val hash: String)
 
-    suspend fun sync(backup: Backup, files: DriveFiles, tree: DriveTree) {
-        val manifest = files.read(NAME)?.let { parse(String(it)) } ?: Manifest()
+    /** Returns whether anything in My Drive had to change. */
+    suspend fun sync(backup: Backup, files: DriveFiles, tree: DriveTree): Boolean {
+        val stored = files.read(NAME)?.let { parse(String(it)) }
+        val before = stored?.toJson()
+        val manifest = stored ?: Manifest()
         try {
             syncInto(manifest, backup, tree)
         } finally {
             // Saved even after a failure part way, so the items made so far aren't made twice next time.
-            files.write(NAME, manifest.toJson().toByteArray(), "application/json")
+            val after = manifest.toJson()
+            if (after != before) files.write(NAME, after.toByteArray(), "application/json")
         }
+        return manifest.toJson() != before
     }
 
     private suspend fun syncInto(m: Manifest, backup: Backup, tree: DriveTree) {

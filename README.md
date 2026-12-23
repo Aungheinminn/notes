@@ -7,12 +7,15 @@ Kotlin, Jetpack Compose (Material 3), Room. Notes are stored on the device in a 
 
 Google Drive backup works only while you are signed in with Google in Settings, and uses that same account. It talks to Google directly; our backend never sees notes. The backup itself goes to the hidden app-data folder (`drive.appdata` scope), which only this app can read:
 
-- `notes-backup.json.gz`: every folder, label and note. Locked notes are copied as stored, still encrypted. The backup before it is kept as `notes-backup.prev.json.gz`.
+- `notes-backup.json.gz`: every folder and label, and every note that isn't locked. The backup before it is kept as `notes-backup.prev.json.gz`.
+- `locked-backup.json.gz`: the locked notes, copied as stored, still encrypted. **Back up locked notes only** saves just this file. The one before it is kept as `locked-backup.prev.json.gz`.
 - `vault-key.json`: the locked-notes key pair, with the private key encrypted by a 24-character recovery key that Notes shows once and never stores. Another phone on the same Google account enters it once to open locked notes, then uses its own PIN.
 
 Each backup also copies every note that isn't locked or deleted to **My Drive → Notes → *folder* → *title*.txt** (`drive.file` scope, which only reaches files the app made), so notes can be read in Drive without the app. This copy only goes one way; restore always reads the hidden backup. `drive-mirror.json` in the hidden folder records which Drive file is which note, so every phone updates the same files.
 
-Restore can **merge** (matched by note, the latest change wins, and when both phones edited a note since they last synced both texts are kept) or **replace** this phone's notes with the backup.
+**Back up now** compares each file with what Drive has and uploads only what differs. A backup from before locked notes had their own file still restores.
+
+Restore reads both files and can **merge** (matched by note, the latest change wins, and when both phones edited a note since they last synced both texts are kept) or **replace** this phone's notes with the backup.
 
 The other network use is the optional Google sign-in in Settings, which talks to the backend in [notes-backend](https://github.com/Aungheinminn/notes-backend). Signing in creates a session and turns on Google Drive backup; no notes are sent to the backend. The server keeps only the Google account's ID (`sub`); the phone keeps the session token plus the name, email and photo address to show in Settings, in a preferences file that is left out of backups and device transfer. Signing out stops any running backup and clears the last backup and sync times; notes and locked-notes keys stay on the phone. Signed out, everything except Google Drive backup works.
 

@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
 
 /** Raw reads and writes for taking and restoring backups; [Backups] wraps them in transactions. */
 @Dao
@@ -23,6 +24,18 @@ interface BackupDao {
 
     @Query("SELECT * FROM notes WHERE locked = 1")
     suspend fun lockedNotes(): List<Note>
+
+    @Query("SELECT * FROM notes WHERE locked = 1 ORDER BY id")
+    fun observeLockedNotes(): Flow<List<Note>>
+
+    @Query("SELECT * FROM folders ORDER BY id")
+    fun observeFolders(): Flow<List<Folder>>
+
+    @Query("SELECT * FROM labels ORDER BY id")
+    fun observeLabels(): Flow<List<Label>>
+
+    @Query("SELECT * FROM note_labels")
+    fun observeNoteLabels(): Flow<List<NoteLabel>>
 
     @Query("SELECT EXISTS(SELECT 1 FROM notes WHERE locked = 1)")
     suspend fun hasLockedNotes(): Boolean
