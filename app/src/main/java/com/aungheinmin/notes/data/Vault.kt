@@ -16,8 +16,6 @@ import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.SecureRandom
-import java.security.interfaces.RSAPrivateCrtKey
-import java.security.interfaces.RSAPublicKey
 import java.security.spec.MGF1ParameterSpec
 import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.X509EncodedKeySpec
@@ -197,11 +195,14 @@ class Vault(
         val file = VaultKeyFile.parse(keyFile)
         val encoded = file.openPrivateKey(recoveryKey) ?: return null
         val factory = KeyFactory.getInstance("RSA")
-        val newPublic = factory.generatePublic(X509EncodedKeySpec(decode(file.publicKey))) as RSAPublicKey
+        val newPublic = factory.generatePublic(X509EncodedKeySpec(decode(file.publicKey)))
         val newPrivate = factory.generatePrivate(PKCS8EncodedKeySpec(encoded))
         // A public key swapped in by someone else would seal this phone's future notes for them instead.
-        val matches = (newPrivate as? RSAPrivateCrtKey)?.let { it.modulus == newPublic.modulus && it.publicExponent == newPublic.publicExponent }
-        if (matches != true) throw VaultKeyFileException("The key file's public and private keys don't match")
+        val probe = random(32)
+        val matches = runCatching {
+            rsa(Cipher.DECRYPT_MODE, newPrivate).doFinal(rsa(Cipher.ENCRYPT_MODE, newPublic).doFinal(probe)).contentEquals(probe)
+        }.getOrDefault(false)
+        if (!matches) throw VaultKeyFileException("The key file's public and private keys don't match")
         return Adoption(
             publicKey = file.publicKey,
             newPublic = newPublic,
