@@ -43,7 +43,7 @@ class LockedBackupTest {
         private val drivePrefs = context.getSharedPreferences("drive-$name", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
         val vault = testVault(vaultPrefs, FakeDeviceLock())
         val phone = TestPhone(context, "$name.db".also { context.deleteDatabase(it) }, vault)
-        val sync = DriveSync(phone.backups, vault, drivePrefs) { phone.now }
+        val sync = DriveSync(phone.backups, vault, drivePrefs, clock = { phone.now })
         val repository get() = phone.repository
 
         suspend fun lockedBodies(): List<String> = repository.notes(null, "", null, locked = true).first().map { it.body }
