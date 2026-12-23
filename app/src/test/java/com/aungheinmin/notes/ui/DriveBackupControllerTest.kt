@@ -51,13 +51,13 @@ class DriveBackupControllerTest {
     }
 
     private class FakeClient(val files: FakeDrive = FakeDrive()) : DriveClient, DriveFiles by files, DriveTree by FakeDriveTree() {
-        val renaming = CompletableDeferred<Unit>()
+        val uploading = CompletableDeferred<Unit>()
         var gate: CompletableDeferred<Unit>? = null
 
-        override suspend fun rename(from: String, to: String): Boolean {
-            renaming.complete(Unit)
+        override suspend fun replace(name: String, bytes: ByteArray, mimeType: String) {
+            uploading.complete(Unit)
             gate?.await()
-            return files.rename(from, to)
+            files.replace(name, bytes, mimeType)
         }
     }
 
@@ -135,7 +135,7 @@ class DriveBackupControllerTest {
         drive.gate = gate
         account.value = signedIn("ada@example.com")
         controller.backUp("ada-token")
-        withTimeout(10_000) { drive.renaming.await() }
+        withTimeout(10_000) { drive.uploading.await() }
         assertTrue(controller.state.value.busy)
 
         account.value = AccountState.SignedOut

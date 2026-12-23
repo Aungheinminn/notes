@@ -16,6 +16,8 @@ import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.SecureRandom
+import java.security.interfaces.RSAPrivateCrtKey
+import java.security.interfaces.RSAPublicKey
 import java.security.spec.MGF1ParameterSpec
 import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.X509EncodedKeySpec
@@ -187,17 +189,23 @@ class Vault(
     /**
      * Readies this phone to take the key pair in [keyFile], made on another phone. [keys] must be this phone's
      * open vault when it has one, so notes sealed here can be sealed again for the new pair. Null when
-     * [recoveryKey] doesn't open the file.
+     * [recoveryKey] doesn't open the file or the file was changed; throws [VaultKeyFileException] when its two keys
+     * don't belong together.
      */
     fun prepareAdopt(keyFile: String, recoveryKey: String, keys: VaultKeys?): Adoption? {
         require(!exists || keys != null) { "This phone's vault must be open to replace its keys" }
         val file = VaultKeyFile.parse(keyFile)
         val encoded = file.openPrivateKey(recoveryKey) ?: return null
         val factory = KeyFactory.getInstance("RSA")
+        val newPublic = factory.generatePublic(X509EncodedKeySpec(decode(file.publicKey))) as RSAPublicKey
+        val newPrivate = factory.generatePrivate(PKCS8EncodedKeySpec(encoded))
+        // A public key swapped in by someone else would seal this phone's future notes for them instead.
+        val matches = (newPrivate as? RSAPrivateCrtKey)?.let { it.modulus == newPublic.modulus && it.publicExponent == newPublic.publicExponent }
+        if (matches != true) throw VaultKeyFileException("The key file's public and private keys don't match")
         return Adoption(
             publicKey = file.publicKey,
-            newPublic = factory.generatePublic(X509EncodedKeySpec(decode(file.publicKey))),
-            newPrivate = factory.generatePrivate(PKCS8EncodedKeySpec(encoded)),
+            newPublic = newPublic,
+            newPrivate = newPrivate,
             oldPrivate = keys?.privateKey,
             unlockKey = keys?.unlockKey,
         )
@@ -308,16 +316,19 @@ private fun rsa(mode: Int, key: java.security.Key): Cipher =
 
 private const val IV_BYTES = 12
 
-internal fun aesSeal(key: SecretKey, plain: ByteArray): ByteArray {
+/** [aad] is checked on opening but not hidden: the sealed bytes only open alongside that exact [aad]. */
+internal fun aesSeal(key: SecretKey, plain: ByteArray, aad: ByteArray? = null): ByteArray {
     val iv = random(IV_BYTES)
     val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv)) }
+    aad?.let(cipher::updateAAD)
     return iv + cipher.doFinal(plain)
 }
 
-internal fun aesOpen(key: SecretKey, sealed: ByteArray): ByteArray {
+internal fun aesOpen(key: SecretKey, sealed: ByteArray, aad: ByteArray? = null): ByteArray {
     val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
         init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, sealed, 0, IV_BYTES))
     }
+    aad?.let(cipher::updateAAD)
     return cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
 }
 

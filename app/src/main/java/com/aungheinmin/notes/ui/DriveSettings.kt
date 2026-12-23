@@ -5,6 +5,8 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PersistableBundle
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Column
@@ -34,6 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.compose.ui.unit.sp
 import com.aungheinmin.notes.R
 import com.aungheinmin.notes.data.RestoreMode
@@ -182,11 +186,15 @@ fun DriveDialogs(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = drive::recoveryKeySaved) { Text(stringResource(R.string.recovery_key_saved)) }
+                    TextButton(onClick = {
+                        clearSecret(context, prompt.code)
+                        drive.recoveryKeySaved()
+                    }) { Text(stringResource(R.string.recovery_key_saved)) }
                 },
                 dismissButton = {
                     TextButton(onClick = { copySecret(context, prompt.code) }) { Text(stringResource(R.string.copy)) }
                 },
+                properties = SecretDialog,
             )
         }
         is DrivePrompt.EnterRecoveryKey -> {
@@ -223,10 +231,16 @@ fun DriveDialogs(
                     }) { Text(stringResource(R.string.drive_continue)) }
                 },
                 dismissButton = { TextButton(onClick = drive::dismissPrompt) { Text(stringResource(R.string.cancel)) } },
+                properties = SecretDialog,
             )
         }
     }
 }
+
+/** Set on the dialog itself: it opens in the same frame as the prompt, before any flag on the activity would apply. */
+private val SecretDialog = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn)
+
+private const val CLIPBOARD_SECONDS = 60L
 
 private fun copySecret(context: Context, text: String) {
     val clip = ClipData.newPlainText(context.getString(R.string.recovery_key_title), text)
@@ -235,4 +249,17 @@ private fun copySecret(context: Context, text: String) {
         clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
     }
     context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
+    val app = context.applicationContext
+    Handler(Looper.getMainLooper()).postDelayed({ clearSecret(app, text) }, CLIPBOARD_SECONDS * 1000)
+}
+
+/**
+ * Empties the clipboard if it still holds [text], so keyboards and clipboard history don't keep the key. Android
+ * hides the clipboard from apps in the background, so this only works while Notes is open; then it is left alone.
+ */
+private fun clearSecret(context: Context, text: String) {
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+    val current = runCatching { clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() }.getOrNull()
+    if (current != text) return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) clipboard.clearPrimaryClip() else clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
 }

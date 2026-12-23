@@ -82,9 +82,9 @@ class DriveSync(
             }
         }
         val backup = backups.snapshot(keyId)
-        // The last backup is kept one step back, so an upload cut short never leaves nothing to restore.
-        drive.rename(Backup.NAME, Backup.PREVIOUS_NAME)
-        drive.write(Backup.NAME, backup.encode(), "application/gzip")
+        // A note locked since the last backup must not stay readable in an older copy or file version.
+        drive.replace(Backup.NAME, backup.encode(), "application/gzip")
+        drive.deleteNamed(Backup.PREVIOUS_NAME)
         saveTimes(owner) {
             putLong(KEY_LAST_BACKUP, backup.exportedAt)
             putLong(KEY_LAST_SYNC, backup.exportedAt)
@@ -100,7 +100,7 @@ class DriveSync(
 
     suspend fun restore(drive: DriveFiles, mode: RestoreMode): DriveOutcome {
         val owner = currentOwner()
-        val bytes = drive.read(Backup.NAME) ?: drive.read(Backup.PREVIOUS_NAME) ?: return DriveOutcome.NoBackup
+        val bytes = drive.read(Backup.NAME) ?: return DriveOutcome.NoBackup
         val backup = Backup.decode(bytes)
         val needed = backup.vaultKeyId
         if (backup.hasLockedNotes && needed != null && needed != vault?.keyId) {
@@ -123,7 +123,8 @@ class DriveSync(
         val remote = readKeyFile(drive)
         if (remote != null && VaultKeyFile.parse(remote).keyId != v.keyId) return DriveOutcome.NeedsKeyFromDrive(remote)
         val code = RecoveryKey.generate()
-        drive.write(VaultKeyFile.NAME, v.exportKey(keys, code).toByteArray(), "application/json")
+        // Replaced rather than rewritten, so no older version opens with the old recovery key.
+        drive.replace(VaultKeyFile.NAME, v.exportKey(keys, code).toByteArray(), "application/json")
         return DriveOutcome.RecoveryKeyCreated(code)
     }
 
@@ -143,7 +144,9 @@ class DriveSync(
         return AdoptResult.DONE
     }
 
-    private suspend fun readKeyFile(drive: DriveFiles): String? = drive.read(VaultKeyFile.NAME)?.let { String(it) }
+    /** An old-format key file reads as none, so the next backup makes a new recovery key in its place. */
+    private suspend fun readKeyFile(drive: DriveFiles): String? =
+        drive.read(VaultKeyFile.NAME)?.let { String(it) }?.takeIf { VaultKeyFile.isCurrent(it) }
 
     companion object {
         const val PREFS = "drive"

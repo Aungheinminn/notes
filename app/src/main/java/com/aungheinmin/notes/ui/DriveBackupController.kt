@@ -143,7 +143,7 @@ class DriveBackupController(
             val result = try {
                 sync.adopt(file, code, keys)
             } catch (e: VaultKeyFileException) {
-                return@start { fail(R.string.drive_unreadable) }
+                return@start { fail(R.string.drive_key_damaged) }
             }
             // The vault has changed by now, so the PIN is offered even if the account was signed out meanwhile.
             if (result == AdoptResult.DONE) _state.update { it.copy(needsPin = !vault.hasPin.value) }

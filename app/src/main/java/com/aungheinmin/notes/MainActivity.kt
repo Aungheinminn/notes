@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.SystemBarStyle
 import androidx.activity.ComponentActivity
@@ -138,6 +139,12 @@ class MainActivity : ComponentActivity() {
             // The keys stay in memory only while locked notes or a PIN screen are showing.
             LaunchedEffect(stack) {
                 if (stack.none { it == Screen.LockedNotes || it is Screen.Pin }) vault.close()
+            }
+            // Keeps locked notes and PIN entry out of screenshots, screen recordings and the Recent apps preview.
+            val secure = stack.any { it == Screen.LockedNotes } || stack.last() is Screen.Pin
+            DisposableEffect(secure) {
+                if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                onDispose {}
             }
             // The PIN screen is black in both themes, so its bar icons are always light.
             val darkBars = dark || stack.last() is Screen.Pin

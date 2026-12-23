@@ -92,15 +92,20 @@ class DriveFilesTest {
     }
 
     @Test
-    fun renameReplacesTheOldPreviousFile() = runBlocking {
-        drive.write("prev", "older".toByteArray(), "application/gzip")
-        drive.write("now", "newer".toByteArray(), "application/gzip")
+    fun replaceUploadsANewFileBeforeDeletingTheOldOnes() = runBlocking {
+        drive.write("backup", "older".toByteArray(), "application/gzip")
+        server.requests.clear()
 
-        assertTrue(drive.rename("now", "prev"))
+        drive.replace("backup", "newer".toByteArray(), "application/gzip")
 
-        assertEquals("newer", String(drive.read("prev")!!))
-        assertNull(drive.read("now"))
-        assertFalse(drive.rename("now", "prev"))
+        assertEquals("newer", String(drive.read("backup")!!))
+        assertEquals(1, server.files.size)
+        val methods = server.requests.map { it.method }
+        assertTrue(methods.indexOf("POST") < methods.indexOf("DELETE"))
+        assertTrue(server.requests.none { it.method == "PATCH" })
+
+        drive.deleteNamed("backup")
+        assertNull(drive.read("backup"))
     }
 
     @Test

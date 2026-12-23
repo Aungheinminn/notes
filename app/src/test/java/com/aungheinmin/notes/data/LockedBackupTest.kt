@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,10 +24,12 @@ class FakeDrive : DriveFiles {
         files[name] = bytes
     }
 
-    override suspend fun rename(from: String, to: String): Boolean {
-        val bytes = files.remove(from) ?: return false
-        files[to] = bytes
-        return true
+    override suspend fun replace(name: String, bytes: ByteArray, mimeType: String) {
+        files[name] = bytes
+    }
+
+    override suspend fun deleteNamed(name: String) {
+        files.remove(name)
     }
 }
 
@@ -140,17 +143,57 @@ class LockedBackupTest {
     }
 
     @Test
-    fun theLastBackupIsKeptOneStepBack() = runBlocking {
+    fun aBackupLeavesNoOlderCopyBehind() = runBlocking {
         val a = phone("a")
+        drive.files[Backup.PREVIOUS_NAME] = byteArrayOf(1)
         a.repository.createNote(DEFAULT_FOLDER_ID, "First")
         a.sync.backUp(drive)
         a.phone.now = 2_000
         a.repository.createNote(DEFAULT_FOLDER_ID, "Second")
         a.sync.backUp(drive)
 
-        assertEquals(1, Backup.decode(drive.files[Backup.PREVIOUS_NAME]!!).notes.size)
+        assertEquals(setOf(Backup.NAME), drive.files.keys)
         assertEquals(2, Backup.decode(drive.files[Backup.NAME]!!).notes.size)
         assertEquals(2_000L, a.sync.lastBackupAt)
+    }
+
+    @Test
+    fun aSwappedPublicKeyInTheKeyFileIsRefused() = runBlocking {
+        val code = backedUpPhoneA(phone("a"))
+        val stranger = phone("stranger").also { it.vault.savePin("0000") }
+        val original = String(drive.files.getValue(VaultKeyFile.NAME))
+        val strangerPublic = org.json.JSONObject(stranger.vault.exportKey(stranger.vault.keys()!!, RecoveryKey.generate())).getString("publicKey")
+        val swapped = org.json.JSONObject(original).put("publicKey", strangerPublic).toString()
+        val b = phone("b")
+
+        assertEquals(AdoptResult.WRONG_KEY, b.sync.adopt(swapped, code, null))
+        assertFalse(b.vault.exists)
+    }
+
+    @Test
+    fun aKeyFileWhoseTwoKeysDontBelongTogetherIsRefused() = runBlocking {
+        val a = phone("a")
+        a.vault.savePin("1234")
+        val stranger = phone("stranger").also { it.vault.savePin("0000") }
+        val strangerPublic = org.json.JSONObject(stranger.vault.exportKey(stranger.vault.keys()!!, RecoveryKey.generate())).getString("publicKey")
+        val code = RecoveryKey.generate()
+        val mismatched = VaultKeyFile.create(strangerPublic, a.vault.keys()!!.privateKey.encoded, code)
+        val b = phone("b")
+
+        assertThrows(VaultKeyFileException::class.java) { runBlocking { b.sync.adopt(mismatched, code, null) } }
+        assertFalse(b.vault.exists)
+    }
+
+    @Test
+    fun anOldFormatKeyFileIsReplacedByANewRecoveryKey() = runBlocking {
+        val a = phone("a")
+        a.vault.savePin("1234")
+        a.repository.lock(listOf(a.repository.createNote(DEFAULT_FOLDER_ID, "Secret")))
+        drive.files[VaultKeyFile.NAME] = """{"format":1,"publicKey":"x","kdf":"PBKDF2WithHmacSHA256","iterations":1,"salt":"","privateKey":""}""".toByteArray()
+
+        assertEquals(DriveOutcome.NeedsRecoveryKey, a.sync.backUp(drive))
+        assertTrue(a.sync.createRecoveryKey(drive, a.vault.keys()!!) is DriveOutcome.RecoveryKeyCreated)
+        assertEquals(a.vault.keyId, VaultKeyFile.parse(String(drive.files.getValue(VaultKeyFile.NAME))).keyId)
     }
 
     @Test
@@ -158,8 +201,8 @@ class LockedBackupTest {
         val a = phone("a")
         a.repository.createNote(DEFAULT_FOLDER_ID, "First")
         val signsOutMidway = object : DriveFiles by drive {
-            override suspend fun write(name: String, bytes: ByteArray, mimeType: String) {
-                drive.write(name, bytes, mimeType)
+            override suspend fun replace(name: String, bytes: ByteArray, mimeType: String) {
+                drive.replace(name, bytes, mimeType)
                 a.sync.forgetAccount()
             }
         }
