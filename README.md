@@ -7,9 +7,11 @@ Kotlin, Jetpack Compose (Material 3), Room. Notes are stored on the device in a 
 
 Google Drive backup works only while you are signed in with Google in Settings, and uses that same account. It talks to Google directly; our backend never sees notes. The backup itself goes to the hidden app-data folder (`drive.appdata` scope), which only this app can read:
 
-- `notes-backup.json.gz`: every folder and label, and every note that isn't locked. The backup before it is kept as `notes-backup.prev.json.gz`.
-- `locked-backup.json.gz`: the locked notes, copied as stored, still encrypted. **Back up locked notes only** saves just this file. The one before it is kept as `locked-backup.prev.json.gz`.
-- `vault-key.json`: the locked-notes key pair, with the private key encrypted by a 24-character recovery key that Notes shows once and never stores. Another phone on the same Google account enters it once to open locked notes, then uses its own PIN.
+- `notes-backup.json.gz`: every folder and label, and every note that isn't locked.
+- `locked-backup.json.gz`: the locked notes, copied as stored, still encrypted. **Back up locked notes only** saves just this file, and removes any readable copy of those notes left in Drive from before they were locked.
+
+  Each of the two is uploaded as a new file before the old one is deleted, so no older copy or file version keeps a note readable after it's locked.
+- `vault-key.json`: the locked-notes key pair, with the private key encrypted by a 24-character recovery key that Notes shows once and never stores. The public key is bound into that encryption, and a phone taking the pair checks that the two halves match, so a swapped key can't make it lock notes for someone else. If the recovery key may have leaked, **Reset locked-notes key** in Settings makes a new key pair and recovery key, seals every locked note again, replaces the key file and the backup, and other phones ask for the new recovery key. Another phone on the same Google account enters it once to open locked notes, then uses its own PIN.
 
 Each backup also copies every note that isn't locked or deleted to **My Drive → Notes → *folder* → *title*.txt** (`drive.file` scope, which only reaches files the app made), so notes can be read in Drive without the app. This copy only goes one way; restore always reads the hidden backup. `drive-mirror.json` in the hidden folder records which Drive file is which note, so every phone updates the same files.
 

@@ -10,7 +10,8 @@ import java.security.MessageDigest
  * the app to Drive; restoring uses the hidden backup, which keeps what text files can't (colors, labels, rich text).
  *
  * Which Drive item belongs to which folder or note is kept in the hidden folder as [NAME], so every phone on the
- * account updates the same files instead of adding copies. Items someone deleted in Drive are made again.
+ * account updates the same files instead of adding copies. Items someone deleted in Drive are made again. A note
+ * that gets locked has its file deleted for good; one deleted in the app goes to Drive's trash.
  */
 class DriveMirror {
     private class Entry(val id: String, val parent: String, val name: String, val hash: String)
@@ -28,6 +29,22 @@ class DriveMirror {
             if (after != before) files.write(NAME, after.toByteArray(), "application/json")
         }
         return manifest.toJson() != before
+    }
+
+    /** Deletes the readable copies of notes that are now locked, for good. Returns whether there were any. */
+    suspend fun removeLocked(uids: Set<String>, files: DriveFiles, tree: DriveTree): Boolean {
+        val manifest = files.read(NAME)?.let { parse(String(it)) } ?: return false
+        val found = manifest.notes.filterKeys { it in uids }
+        if (found.isEmpty()) return false
+        try {
+            for ((uid, entry) in found) {
+                tree.delete(entry.id)
+                manifest.notes.remove(uid)
+            }
+        } finally {
+            files.write(NAME, manifest.toJson().toByteArray(), "application/json")
+        }
+        return true
     }
 
     private suspend fun syncInto(m: Manifest, backup: Backup, tree: DriveTree) {
@@ -77,7 +94,12 @@ class DriveMirror {
         }
 
         val keep = visible.map { it.uid }.toSet()
-        m.notes.keys.filter { it !in keep }.forEach { tree.trash(m.notes.remove(it)!!.id) }
+        val locked = backup.notes.filter { it.locked }.map { it.uid }.toSet()
+        m.notes.keys.filter { it !in keep }.forEach { uid ->
+            val id = m.notes.remove(uid)!!.id
+            // Drive's trash and its older file versions would keep a now-locked note readable.
+            if (uid in locked) tree.delete(id) else tree.trash(id)
+        }
         val folders = backup.folders.map { it.uid }.toSet()
         m.folders.keys.filter { it !in folders }.forEach { tree.trash(m.folders.remove(it)!!.id) }
     }

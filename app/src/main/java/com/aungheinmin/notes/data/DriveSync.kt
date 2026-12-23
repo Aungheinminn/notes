@@ -85,7 +85,8 @@ class DriveSync(
     /** Drops the backup and sync times, which only mean something for the Google account they came from. */
     fun forgetAccount() = synchronized(timesLock) {
         timesOwner++
-        prefs.edit().clear().apply()
+        // A reset key file still waiting to upload is kept: it belongs to this phone's keys, not to the account.
+        prefs.edit().remove(KEY_LAST_BACKUP).remove(KEY_LAST_SYNC).remove(KEY_LAST_LOCKED).remove(KEY_LOCKED_PRINT).apply()
         savedLocked.value = null
     }
 
@@ -105,6 +106,7 @@ class DriveSync(
      */
     suspend fun backUp(drive: DriveFiles, tree: DriveTree? = null): DriveOutcome {
         val owner = currentOwner()
+        uploadPendingKeyFile(drive)
         needsKey(drive)?.let { return it }
         val all = backups.snapshot(vault?.keyId)
         val open = all.withoutLocked()
@@ -113,8 +115,9 @@ class DriveSync(
         // A note that was just locked or unlocked moves from one file to the other. It is saved in its new file
         // before it leaves the old one, so stopping at any point never leaves it in neither.
         val lockedSave = saveLocked(drive, locked, open)
-        val openUploaded = savePart(drive, open, Backup.NAME, Backup.PREVIOUS_NAME)
-        if (lockedSave.keptUnlocked) savePart(drive, locked, Backup.LOCKED_NAME, Backup.LOCKED_PREVIOUS_NAME)
+        val openUploaded = savePart(drive, open, Backup.NAME)
+        if (lockedSave.keptUnlocked) savePart(drive, locked, Backup.LOCKED_NAME)
+        drive.deleteNamed(Backup.PREVIOUS_NAME)
 
         val lockedUploaded = lockedSave.uploaded || lockedSave.keptUnlocked
         saveTimes(owner) {
@@ -124,7 +127,7 @@ class DriveSync(
         }
         var copyChanged = false
         val copyFailed = tree != null && try {
-            copyChanged = mirror.sync(open, drive, tree)
+            copyChanged = mirror.sync(all, drive, tree)
             false
         } catch (e: IOException) {
             true
@@ -138,17 +141,29 @@ class DriveSync(
     }
 
     /**
-     * Saves the locked notes and leaves the rest of the backup alone. The sync time stays as it was, since the other
-     * notes weren't synced.
+     * Saves the locked notes and leaves the other notes in Drive alone. Copies from before a note was locked are
+     * taken out of the main file and My Drive, so it doesn't stay readable there. The sync time stays as it was,
+     * since the other notes weren't synced.
      */
-    suspend fun backUpLocked(drive: DriveFiles): DriveOutcome {
+    suspend fun backUpLocked(drive: DriveFiles, tree: DriveTree? = null): DriveOutcome {
         val owner = currentOwner()
+        uploadPendingKeyFile(drive)
         needsKey(drive)?.let { return it }
         val all = backups.snapshot(vault?.keyId)
         val locked = all.onlyLocked()
         val uploaded = saveLocked(drive, locked, all.withoutLocked()).uploaded
+        val lockedUids = locked.notes.map { it.uid }.toSet()
+        val main = readPart(drive, Backup.NAME)
+        val inMain = main != null && main.notes.any { it.uid in lockedUids }
+        if (main != null && inMain) {
+            val rest = main.notes.filter { it.uid !in lockedUids }
+            val cleaned = main.copy(vaultKeyId = main.vaultKeyId.takeIf { rest.any { it.locked } }, notes = rest)
+            drive.replace(Backup.NAME, cleaned.encode(), "application/gzip")
+        }
+        drive.deleteNamed(Backup.PREVIOUS_NAME)
+        val inMyDrive = tree != null && mirror.removeLocked(lockedUids, drive, tree)
         saveTimes(owner) { putLocked(locked, uploaded) }
-        return DriveOutcome.LockedBackedUp(all.exportedAt, upToDate = !uploaded)
+        return DriveOutcome.LockedBackedUp(all.exportedAt, upToDate = !uploaded && !inMain && !inMyDrive)
     }
 
     /** What has to happen about the recovery key before this phone's locked notes can go to Drive, if anything. */
@@ -172,28 +187,37 @@ class DriveSync(
     private suspend fun saveLocked(drive: DriveFiles, locked: Backup, open: Backup): LockedSave {
         val remote = readPart(drive, Backup.LOCKED_NAME)
         val ours = remote?.takeIf { it.vaultKeyId != null && it.vaultKeyId == vault?.keyId }
-        // With no locked notes here, a file this phone's key doesn't open is another phone's and not ours to empty.
-        if (locked.notes.isEmpty() && ours == null) return LockedSave(uploaded = false, keptUnlocked = false)
+        if (locked.notes.isEmpty() && ours == null) {
+            // Another phone's locked notes aren't this one's to delete, unless they are sealed for a key pair that
+            // was since reset: Drive's key file is then this phone's, and nothing should stay open to the old key.
+            val orphaned = remote != null && vault?.keyId != null &&
+                readKeyFile(drive)?.let { VaultKeyFile.parse(it).keyId } == vault?.keyId
+            if (orphaned) drive.deleteNamed(Backup.LOCKED_NAME)
+            return LockedSave(uploaded = orphaned, keptUnlocked = false)
+        }
         val openUids = open.notes.map { it.uid }.toSet()
         val kept = ours?.keepNotes { it.uid in openUids }?.takeIf { it.notes.isNotEmpty() }
         val part = if (kept == null) locked else locked.joinedWith(kept)
-        val uploaded = savePart(drive, part, Backup.LOCKED_NAME, Backup.LOCKED_PREVIOUS_NAME, remote)
+        val uploaded = savePart(drive, part, Backup.LOCKED_NAME, remote)
         return LockedSave(uploaded, keptUnlocked = kept != null)
     }
 
-    /** Returns false, uploading nothing, when Drive's copy already has the same content. */
-    private suspend fun savePart(
-        drive: DriveFiles,
-        part: Backup,
-        name: String,
-        previousName: String,
-        remote: Backup? = null,
-    ): Boolean {
+    /**
+     * Returns false, uploading nothing, when Drive's copy already has the same content. A locked file with no notes
+     * left is deleted instead.
+     */
+    private suspend fun savePart(drive: DriveFiles, part: Backup, name: String, remote: Backup? = null): Boolean {
         val current = remote ?: readPart(drive, name)
-        if (current != null && current.hasSameContent(part)) return false
-        // The last backup is kept one step back, so an upload cut short never leaves nothing to restore.
-        drive.rename(name, previousName)
-        drive.write(name, part.encode(), "application/gzip")
+        if (current != null && current.hasSameContent(part)) {
+            drive.deleteOlder(name)
+            return false
+        }
+        // A note locked since the last backup must not stay readable in an older copy or file version.
+        if (name == Backup.LOCKED_NAME && part.notes.isEmpty()) {
+            drive.deleteNamed(name)
+        } else {
+            drive.replace(name, part.encode(), "application/gzip")
+        }
         return true
     }
 
@@ -216,8 +240,9 @@ class DriveSync(
 
     suspend fun restore(drive: DriveFiles, mode: RestoreMode): DriveOutcome {
         val owner = currentOwner()
-        val main = (drive.read(Backup.NAME) ?: drive.read(Backup.PREVIOUS_NAME))?.let(Backup::decode)
-        val locked = (drive.read(Backup.LOCKED_NAME) ?: drive.read(Backup.LOCKED_PREVIOUS_NAME))?.let(Backup::decode)
+        uploadPendingKeyFile(drive)
+        val main = drive.read(Backup.NAME)?.let(Backup::decode)
+        val locked = drive.read(Backup.LOCKED_NAME)?.let(Backup::decode)
         val backup = if (main != null && locked != null) main.joinedWith(locked) else main ?: locked ?: return DriveOutcome.NoBackup
         val needed = backup.vaultKeyId
         if (backup.hasLockedNotes && needed != null && needed != vault?.keyId) {
@@ -244,11 +269,48 @@ class DriveSync(
      */
     suspend fun createRecoveryKey(drive: DriveFiles, keys: VaultKeys): DriveOutcome {
         val v = checkNotNull(vault)
+        uploadPendingKeyFile(drive)
         val remote = readKeyFile(drive)
         if (remote != null && VaultKeyFile.parse(remote).keyId != v.keyId) return DriveOutcome.NeedsKeyFromDrive(remote)
         val code = RecoveryKey.generate()
-        drive.write(VaultKeyFile.NAME, v.exportKey(keys, code).toByteArray(), "application/json")
+        // Replaced rather than rewritten, so no older version opens with the old recovery key.
+        drive.replace(VaultKeyFile.NAME, v.exportKey(keys, code).toByteArray(), "application/json")
         return DriveOutcome.RecoveryKeyCreated(code)
+    }
+
+    /**
+     * Replaces the key pair with a new one and makes a new recovery key, for when the old recovery key may be known
+     * to someone else. Every locked note here is sealed again for the new pair, the key file in Drive is replaced,
+     * and other phones ask for the new recovery key on their next backup or restore. The next backup replaces
+     * Drive's backup, which until then is still sealed for the old pair. Gives [DriveOutcome.NeedsKeyFromDrive]
+     * instead when Drive holds another phone's pair.
+     */
+    suspend fun resetKey(drive: DriveFiles, keys: VaultKeys): DriveOutcome {
+        val v = checkNotNull(vault)
+        uploadPendingKeyFile(drive)
+        val remote = readKeyFile(drive)
+        if (remote != null && VaultKeyFile.parse(remote).keyId != v.keyId) return DriveOutcome.NeedsKeyFromDrive(remote)
+        val rotation = v.prepareRotate(keys)
+        val code = RecoveryKey.generate()
+        val file = VaultKeyFile.create(rotation.publicKey, rotation.newPrivate.encoded, code)
+        withContext(NonCancellable) {
+            backups.reseal(rotation::reseal)
+            v.commitAdopt(rotation)
+            // Until it reaches Drive, Drive's key file is the old pair, which would move this phone straight back.
+            prefs.edit().putString(KEY_PENDING_KEY_FILE, file).commit()
+        }
+        try {
+            uploadPendingKeyFile(drive)
+        } catch (e: IOException) {
+            // The recovery key must still be shown; the file goes up with the next backup.
+        }
+        return DriveOutcome.RecoveryKeyCreated(code)
+    }
+
+    private suspend fun uploadPendingKeyFile(drive: DriveFiles) {
+        val file = prefs.getString(KEY_PENDING_KEY_FILE, null) ?: return
+        drive.replace(VaultKeyFile.NAME, file.toByteArray(), "application/json")
+        prefs.edit().remove(KEY_PENDING_KEY_FILE).commit()
     }
 
     /**
@@ -267,7 +329,9 @@ class DriveSync(
         return AdoptResult.DONE
     }
 
-    private suspend fun readKeyFile(drive: DriveFiles): String? = drive.read(VaultKeyFile.NAME)?.let { String(it) }
+    /** An old-format key file reads as none, so the next backup makes a new recovery key in its place. */
+    private suspend fun readKeyFile(drive: DriveFiles): String? =
+        drive.read(VaultKeyFile.NAME)?.let { String(it) }?.takeIf { VaultKeyFile.isCurrent(it) }
 
     companion object {
         const val PREFS = "drive"
@@ -275,5 +339,6 @@ class DriveSync(
         private const val KEY_LAST_SYNC = "last_sync"
         private const val KEY_LAST_LOCKED = "last_locked_backup"
         private const val KEY_LOCKED_PRINT = "locked_fingerprint"
+        private const val KEY_PENDING_KEY_FILE = "pending_key_file"
     }
 }

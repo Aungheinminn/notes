@@ -34,7 +34,8 @@ class VaultKeyFileException(message: String) : Exception(message)
 
 /**
  * `vault-key.json` in Google Drive: the vault's public key, and its private key encrypted with a key stretched
- * from the recovery key. The recovery key itself is never stored.
+ * from the recovery key. The public key is bound into that encryption, so it can't be swapped without the private
+ * key failing to open. The recovery key itself is never stored.
  */
 class VaultKeyFile private constructor(
     val publicKey: String,
@@ -47,7 +48,7 @@ class VaultKeyFile private constructor(
     /** Null when [recoveryKey] is wrong. */
     fun openPrivateKey(recoveryKey: String): ByteArray? {
         val code = RecoveryKey.normalize(recoveryKey) ?: return null
-        return runCatching { aesOpen(stretch(code, salt, iterations), sealedPrivate) }.getOrNull()
+        return runCatching { aesOpen(stretch(code, salt, iterations), sealedPrivate, publicKey.toByteArray()) }.getOrNull()
     }
 
     fun toJson(): String = JSONObject()
@@ -61,15 +62,23 @@ class VaultKeyFile private constructor(
 
     companion object {
         const val NAME = "vault-key.json"
-        private const val FORMAT = 1
+        // Format 1, from test builds, didn't bind the public key and is refused; a new recovery key replaces it.
+        private const val FORMAT = 2
         private const val KDF = "PBKDF2WithHmacSHA256"
         private const val ITERATIONS = 100_000
 
         fun create(publicKey: String, privateKey: ByteArray, recoveryKey: String): String {
             val code = requireNotNull(RecoveryKey.normalize(recoveryKey)) { "Not a recovery key" }
             val salt = random(16)
-            val sealed = aesSeal(stretch(code, salt, ITERATIONS), privateKey)
+            val sealed = aesSeal(stretch(code, salt, ITERATIONS), privateKey, publicKey.toByteArray())
             return VaultKeyFile(publicKey, salt, ITERATIONS, sealed).toJson()
+        }
+
+        /** False for a key file made by a test build before the public key was bound in; it can't be trusted. */
+        fun isCurrent(json: String): Boolean = try {
+            JSONObject(json).getInt("format") >= FORMAT
+        } catch (e: JSONException) {
+            true
         }
 
         fun parse(json: String): VaultKeyFile = try {

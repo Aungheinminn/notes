@@ -35,6 +35,7 @@ sealed interface DrivePrompt {
     data object ConfirmReplace : DrivePrompt
     data object ExplainRecoveryKey : DrivePrompt
     data object ConfirmNewRecoveryKey : DrivePrompt
+    data object ConfirmResetKey : DrivePrompt
     data class ShowRecoveryKey(val code: String) : DrivePrompt
     data class EnterRecoveryKey(val wrong: Boolean = false) : DrivePrompt
 }
@@ -125,7 +126,7 @@ class DriveBackupController(
         task = t
         when (t) {
             Task.BackUp -> runDrive { sync.backUp(it, it) }
-            Task.BackUpLocked -> runDrive { sync.backUpLocked(it) }
+            Task.BackUpLocked -> runDrive { sync.backUpLocked(it, it) }
             is Task.Restore -> runDrive { sync.restore(it, t.mode) }
         }
     }
@@ -149,6 +150,16 @@ class DriveBackupController(
         runDrive { sync.createRecoveryKey(it, keys) }
     }
 
+    fun confirmResetKey() = prompt(DrivePrompt.ConfirmResetKey)
+
+    /** Backs up straight after the new recovery key is saved, so Drive's backup is sealed for the new pair too. */
+    fun resetKey(keys: VaultKeys?) {
+        if (!signedIn) return
+        if (keys == null) return fail(R.string.drive_vault_closed)
+        task = Task.BackUp
+        runDrive { sync.resetKey(it, keys) }
+    }
+
     fun recoveryKeySaved() {
         if (!signedIn) return
         prompt(null)
@@ -169,7 +180,7 @@ class DriveBackupController(
             val result = try {
                 sync.adopt(file, code, keys)
             } catch (e: VaultKeyFileException) {
-                return@start { fail(R.string.drive_unreadable) }
+                return@start { fail(R.string.drive_key_damaged) }
             }
             // The vault has changed by now, so the PIN is offered even if the account was signed out meanwhile.
             if (result == AdoptResult.DONE) _state.update { it.copy(needsPin = !vault.hasPin.value) }

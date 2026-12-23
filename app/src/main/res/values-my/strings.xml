@@ -237,6 +237,7 @@
     <string name="drive_access_failed">Google Drive သုံးခွင့် မရပါ။</string>
     <string name="drive_unreadable">Google Drive ရှိ အရန်ဖိုင်ကို ဖတ်၍မရပါ။ Notes ဗားရှင်းအသစ်ဖြင့် သိမ်းထားခြင်း ဖြစ်နိုင်ပါသည်။</string>
     <string name="drive_key_missing">အရန်ဖိုင်တွင် လော့ခ်ချထားသော မှတ်စုများ ပါသော်လည်း Google Drive တွင် ၎င်းတို့ကို ဖွင့်မည့်ကီး မရှိပါ။</string>
+    <string name="drive_key_damaged">Google Drive ရှိ ကီးဖိုင်ကို ပြောင်းလဲထားခြင်း သို့မဟုတ် ပျက်စီးနေခြင်းကြောင့် Notes က မသုံးခဲ့ပါ။ ဤဖုန်းရှိ မှတ်စုများ မပြောင်းလဲပါ။</string>
     <string name="drive_vault_closed">လော့ခ်ချထားသော မှတ်စုများ မပွင့်ပါ။ ထပ်စမ်းပါ။</string>
     <string name="drive_key_adopted">ယခု ဤဖုန်းတွင် သင့်အခြားဖုန်းများမှ လော့ခ်ချထားသော မှတ်စုများကို ဖွင့်နိုင်ပါပြီ။</string>
     <string name="drive_new_recovery_key_made">ပြန်ဖွင့်ကုဒ်အသစ် သိမ်းပြီးပါပြီ။ ကုဒ်အဟောင်း အလုပ်မလုပ်တော့ပါ။</string>
@@ -259,4 +260,8 @@
     <string name="enter_recovery_key_message">သင့် Google Drive တွင် အခြားဖုန်းမှ လော့ခ်ချထားသော မှတ်စုများ ရှိပါသည်။ ထိုဖုန်းတွင် Notes ပြခဲ့သော ပြန်ဖွင့်ကုဒ်ကို ထည့်ပါ။</string>
     <string name="recovery_key_hint">XXXX-XXXX-XXXX-XXXX-XXXX-XXXX</string>
     <string name="recovery_key_wrong">ပြန်ဖွင့်ကုဒ် မကိုက်ညီပါ။ စစ်ဆေးပြီး ထပ်စမ်းပါ။</string>
+    <string name="drive_reset_key">လော့ခ်ချထားသော မှတ်စုကီး ပြန်သတ်မှတ်မည်</string>
+    <string name="reset_key_title">လော့ခ်ချထားသော မှတ်စုကီးကို ပြန်သတ်မှတ်မလား။</string>
+    <string name="reset_key_message">Notes က လော့ခ်ချထားသော မှတ်စုများအတွက် ကီးအသစ်များနှင့် ပြန်ဖွင့်ကုဒ်အသစ်ကို ပြုလုပ်ပြီး အရန်သိမ်းပါမည်။ ပြန်ဖွင့်ကုဒ်အဟောင်းဖြင့် Google Drive ရှိ မည်သည့်အရာကိုမျှ ဖွင့်၍မရတော့ပါ။ သင့်အခြားဖုန်းများက ပြန်ဖွင့်ကုဒ်အသစ်ကို တောင်းပါမည်။ သင့်ပြန်ဖွင့်ကုဒ်ကို အခြားသူ သိနိုင်သည်ဟု ထင်လျှင် ဤအရာကို သုံးပါ။ ၎င်းတို့ ဒေါင်းလုဒ်လုပ်ပြီးသော မိတ္တူများကိုမူ ပြန်ယူ၍ မရပါ။</string>
+    <string name="reset_key_confirm">ပြန်သတ်မှတ်မည်</string>
 </resources>

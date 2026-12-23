@@ -23,11 +23,20 @@ class DriveException(val status: Int) : IOException("Google Drive answered HTTP 
 interface DriveFiles {
     suspend fun read(name: String): ByteArray?
 
-    /** Creates the file, or replaces what it holds. */
+    /** Creates the file, or replaces what it holds. Drive may keep what it held before as an older version. */
     suspend fun write(name: String, bytes: ByteArray, mimeType: String)
 
-    /** Renames [from] to [to], first deleting any file already called [to]. False when there is no [from]. */
-    suspend fun rename(from: String, to: String): Boolean
+    /**
+     * Uploads [bytes] as a new file, then deletes every older file called [name], with all their versions. A cut
+     * short upload leaves the old file in place.
+     */
+    suspend fun replace(name: String, bytes: ByteArray, mimeType: String)
+
+    /** Deletes every file called [name], for good. */
+    suspend fun deleteNamed(name: String)
+
+    /** Deletes every file called [name] but the newest, for when a [replace] was cut short before its deletes. */
+    suspend fun deleteOlder(name: String)
 }
 
 /** Folders and files the app made in My Drive, by id. A file that is gone makes calls throw [DriveException] 404. */
@@ -47,6 +56,9 @@ interface DriveTree {
 
     /** Does nothing when the item is already gone. */
     suspend fun trash(id: String)
+
+    /** Deletes for good, skipping the trash and dropping every version. Does nothing when the item is already gone. */
+    suspend fun delete(id: String)
 }
 
 interface DriveClient : DriveFiles, DriveTree
@@ -77,11 +89,18 @@ class HttpDriveFiles(
         upload(JSONObject().put("name", name).put("parents", JSONArray(listOf("appDataFolder"))), bytes, mimeType)
     }
 
-    override suspend fun rename(from: String, to: String): Boolean {
-        val id = find(from) ?: return false
-        find(to)?.let { call("DELETE", "$API/files/$it") }
-        call("PATCH", "$API/files/$id", JSONObject().put("name", to).toString().toByteArray(), JSON)
-        return true
+    override suspend fun replace(name: String, bytes: ByteArray, mimeType: String) {
+        val older = findAll(name)
+        upload(JSONObject().put("name", name).put("parents", JSONArray(listOf("appDataFolder"))), bytes, mimeType)
+        older.forEach { delete(it) }
+    }
+
+    override suspend fun deleteNamed(name: String) {
+        findAll(name).forEach { delete(it) }
+    }
+
+    override suspend fun deleteOlder(name: String) {
+        findAll(name).drop(1).forEach { delete(it) }
     }
 
     override suspend fun isLive(id: String): Boolean = try {
@@ -112,6 +131,14 @@ class HttpDriveFiles(
         call("PATCH", "$API/files/$id?fields=id$move", metadata.toString().toByteArray(), JSON)
     }
 
+    override suspend fun delete(id: String) {
+        try {
+            call("DELETE", "$API/files/$id")
+        } catch (e: DriveException) {
+            if (e.status != 404) throw e
+        }
+    }
+
     override suspend fun trash(id: String) {
         try {
             call("PATCH", "$API/files/$id?fields=id", JSONObject().put("trashed", true).toString().toByteArray(), JSON)
@@ -136,12 +163,16 @@ class HttpDriveFiles(
         throw IOException("Unexpected reply from Google Drive", e)
     }
 
-    private suspend fun find(name: String): String? {
+    /** The newest file called [name]. */
+    private suspend fun find(name: String): String? = findAll(name).firstOrNull()
+
+    /** Every file called [name], newest first. */
+    private suspend fun findAll(name: String): List<String> {
         val q = URLEncoder.encode("name = '${name.replace("'", "\\'")}' and trashed = false", "UTF-8")
-        val reply = call("GET", "$API/files?spaces=appDataFolder&q=$q&fields=files(id)&orderBy=modifiedTime%20desc&pageSize=1")
+        val reply = call("GET", "$API/files?spaces=appDataFolder&q=$q&fields=files(id)&orderBy=modifiedTime%20desc&pageSize=100")
         return try {
             val files = JSONObject(String(reply.body)).getJSONArray("files")
-            if (files.length() == 0) null else files.getJSONObject(0).getString("id")
+            (0 until files.length()).map { files.getJSONObject(it).getString("id") }
         } catch (e: JSONException) {
             throw IOException("Unexpected reply from Google Drive", e)
         }
