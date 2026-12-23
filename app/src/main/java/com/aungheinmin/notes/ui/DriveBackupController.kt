@@ -73,7 +73,7 @@ class DriveBackupController(
     fun backUp(token: String) {
         setToken(token)
         task = Task.BackUp
-        run { sync.backUp(it) }
+        runDrive { sync.backUp(it) }
     }
 
     fun chooseRestore() = prompt(DrivePrompt.ChooseRestore)
@@ -83,7 +83,7 @@ class DriveBackupController(
     fun restore(token: String, mode: RestoreMode) {
         setToken(token)
         task = Task.Restore(mode)
-        run { sync.restore(it, mode) }
+        runDrive { sync.restore(it, mode) }
     }
 
     fun confirmNewRecoveryKey() = prompt(DrivePrompt.ConfirmNewRecoveryKey)
@@ -91,12 +91,12 @@ class DriveBackupController(
     /** [keys] are taken while the PIN screen still has the vault open; null if it didn't open. */
     fun createRecoveryKey(keys: VaultKeys?) {
         if (keys == null) return fail(R.string.drive_vault_closed)
-        run { sync.createRecoveryKey(it, keys) }
+        runDrive { sync.createRecoveryKey(it, keys) }
     }
 
     fun recoveryKeySaved() {
         prompt(null)
-        if (task == Task.BackUp) run { sync.backUp(it) } else message(R.string.drive_new_recovery_key_made)
+        if (task == Task.BackUp) runDrive { sync.backUp(it) } else message(R.string.drive_new_recovery_key_made)
     }
 
     /** False when [code] can't be a recovery key, so no PIN is asked for before saying so. */
@@ -126,8 +126,8 @@ class DriveBackupController(
                     keyFile = null
                     _state.update { it.copy(needsPin = !vault.hasPin.value) }
                     when (val t = task) {
-                        Task.BackUp -> run { sync.backUp(it) }
-                        is Task.Restore -> run { sync.restore(it, t.mode) }
+                        Task.BackUp -> runDrive { sync.backUp(it) }
+                        is Task.Restore -> runDrive { sync.restore(it, t.mode) }
                         null -> message(R.string.drive_key_adopted)
                     }
                 }
@@ -148,7 +148,7 @@ class DriveBackupController(
 
     fun pinOffered() = _state.update { it.copy(needsPin = false) }
 
-    private fun run(block: suspend (DriveFiles) -> DriveOutcome) {
+    private fun runDrive(block: suspend (DriveFiles) -> DriveOutcome) {
         val t = token ?: return
         scope.launch(Dispatchers.Default) {
             _state.update { it.copy(busy = true, prompt = null) }
