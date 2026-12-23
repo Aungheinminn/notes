@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aungheinmin.notes.R
@@ -64,15 +65,20 @@ fun DriveRows(state: DriveUiState, drive: DriveBackupController, vault: Vault, a
     val last = state.lastBackupAt
     val footnote = stringResource(R.string.drive_footnote)
     Text(
-        if (last == null) footnote else stringResource(R.string.drive_last_backup, relativeTime(last)) + "\n" + footnote,
+        if (last == null) footnote else stringResource(R.string.drive_last_backup, lastBackupTime(last)) + "\n" + footnote,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp),
     )
 }
 
-private fun relativeTime(at: Long): String =
-    DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+@Composable
+private fun lastBackupTime(at: Long): String {
+    val now = System.currentTimeMillis()
+    // Android's own wording would read "0 minutes ago" for a backup made moments ago.
+    if (now - at < DateUtils.MINUTE_IN_MILLIS) return stringResource(R.string.drive_just_now)
+    return DateUtils.getRelativeTimeSpanString(at, now, DateUtils.MINUTE_IN_MILLIS).toString()
+}
 
 /**
  * The questions a backup or restore can stop to ask. [openVault] asks for the PIN (or the phone's lock) and runs
@@ -176,6 +182,8 @@ fun DriveDialogs(
         }
         is DrivePrompt.EnterRecoveryKey -> {
             var code by rememberSaveable { mutableStateOf("") }
+            // All 29 characters of a key fit on one line in a dialog on a narrow phone at this size.
+            val keyStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace, fontSize = 14.sp)
             AlertDialog(
                 onDismissRequest = drive::dismissPrompt,
                 title = { Text(stringResource(R.string.enter_recovery_key_title)) },
@@ -187,9 +195,11 @@ fun DriveDialogs(
                             onValueChange = { code = it },
                             singleLine = true,
                             isError = prompt.wrong,
-                            placeholder = { Text(stringResource(R.string.recovery_key_hint), fontFamily = FontFamily.Monospace) },
+                            placeholder = {
+                                Text(stringResource(R.string.recovery_key_hint), style = keyStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            },
                             supportingText = { if (prompt.wrong) Text(stringResource(R.string.recovery_key_wrong)) },
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                            textStyle = keyStyle,
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
                             modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                         )
