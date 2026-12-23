@@ -18,20 +18,25 @@ import org.robolectric.annotation.Config
 
 class FakeDrive : DriveFiles {
     val files = mutableMapOf<String, ByteArray>()
+    val written = mutableListOf<String>()
 
     override suspend fun read(name: String): ByteArray? = files[name]
 
     override suspend fun write(name: String, bytes: ByteArray, mimeType: String) {
         files[name] = bytes
+        written += name
     }
 
     override suspend fun replace(name: String, bytes: ByteArray, mimeType: String) {
         files[name] = bytes
+        written += name
     }
 
     override suspend fun deleteNamed(name: String) {
         files.remove(name)
     }
+
+    override suspend fun deleteOlder(name: String) = Unit
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -40,6 +45,7 @@ class FakeDrive : DriveFiles {
 class LockedBackupTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val drive = FakeDrive()
+    private val tree = FakeDriveTree()
     private val phones = mutableListOf<Phone>()
 
     /** A phone with its own database, vault and Drive settings, all signed in to the same Google account. */
@@ -80,7 +86,8 @@ class LockedBackupTest {
         val a = phone("a")
         backedUpPhoneA(a)
 
-        val backup = Backup.decode(drive.files[Backup.NAME]!!)
+        assertTrue(Backup.decode(drive.files[Backup.NAME]!!).notes.none { it.locked })
+        val backup = Backup.decode(drive.files[Backup.LOCKED_NAME]!!)
         val locked = backup.notes.single { it.locked }
         assertTrue(Vault.isSealed(locked.body))
         assertFalse(locked.body.contains("sunflower"))
@@ -154,7 +161,7 @@ class LockedBackupTest {
 
         assertNotEquals(oldKeyId, a.vault.keyId)
         assertEquals(a.vault.keyId, VaultKeyFile.parse(String(drive.files.getValue(VaultKeyFile.NAME))).keyId)
-        assertEquals(a.vault.keyId, Backup.decode(drive.files.getValue(Backup.NAME)).vaultKeyId)
+        assertEquals(a.vault.keyId, Backup.decode(drive.files.getValue(Backup.LOCKED_NAME)).vaultKeyId)
         a.vault.close()
         assertEquals(PinCheck.Right, a.vault.unlockWithPin("1234"))
         assertEquals(listOf("A secret\nsunflower"), a.lockedBodies())
@@ -256,6 +263,136 @@ class LockedBackupTest {
         assertEquals(DriveOutcome.NeedsRecoveryKey, a.sync.backUp(drive))
         assertTrue(a.sync.createRecoveryKey(drive, a.vault.keys()!!) is DriveOutcome.RecoveryKeyCreated)
         assertEquals(a.vault.keyId, VaultKeyFile.parse(String(drive.files.getValue(VaultKeyFile.NAME))).keyId)
+    }
+
+    @Test
+    fun nothingIsUploadedTwice() = runBlocking {
+        val a = phone("a")
+        backedUpPhoneA(a)
+        drive.written.clear()
+
+        val again = a.sync.backUp(drive, tree) as DriveOutcome.BackedUp
+        assertFalse(again.upToDate)
+        drive.written.clear()
+        tree.writes = 0
+
+        assertTrue((a.sync.backUp(drive, tree) as DriveOutcome.BackedUp).upToDate)
+        assertTrue((a.sync.backUpLocked(drive) as DriveOutcome.LockedBackedUp).upToDate)
+        assertEquals(emptyList<String>(), drive.written)
+        assertEquals(0, tree.writes)
+    }
+
+    @Test
+    fun aMissingFileIsUploadedAgainWithNoChangesHere() = runBlocking {
+        val a = phone("a")
+        backedUpPhoneA(a)
+        drive.written.clear()
+        drive.files.remove(Backup.LOCKED_NAME)
+
+        assertFalse((a.sync.backUp(drive) as DriveOutcome.BackedUp).upToDate)
+
+        assertEquals(listOf(Backup.LOCKED_NAME), drive.written)
+    }
+
+    @Test
+    fun lockedNotesOnlyLeavesTheRestAlone() = runBlocking {
+        val a = phone("a")
+        backedUpPhoneA(a)
+        assertEquals(LockedChanges.UNCHANGED, a.sync.lockedChanges.first())
+        val syncedAt = a.sync.lastBackupAt
+        drive.written.clear()
+        a.phone.now = 2_000
+        a.repository.createNote(DEFAULT_FOLDER_ID, "Not yet")
+        assertEquals(LockedChanges.UNCHANGED, a.sync.lockedChanges.first())
+        a.repository.lock(listOf(a.repository.createNote(DEFAULT_FOLDER_ID, "Another secret")))
+        assertEquals(LockedChanges.CHANGED, a.sync.lockedChanges.first())
+
+        assertFalse((a.sync.backUpLocked(drive) as DriveOutcome.LockedBackedUp).upToDate)
+
+        assertEquals(listOf(Backup.LOCKED_NAME), drive.written)
+        assertEquals(LockedChanges.UNCHANGED, a.sync.lockedChanges.first())
+        assertEquals(syncedAt, a.sync.lastBackupAt)
+        assertEquals(2_000L, a.sync.lastLockedBackupAt)
+        val next = a.sync.backUp(drive) as DriveOutcome.BackedUp
+        assertTrue(next.lockedSame)
+        assertEquals(listOf(Backup.LOCKED_NAME, Backup.NAME), drive.written)
+    }
+
+    @Test
+    fun lockedNotesOnlyLeavesNoReadableCopyInDrive() = runBlocking {
+        val a = phone("a")
+        backedUpPhoneA(a)
+        val note = a.repository.createNote(DEFAULT_FOLDER_ID, "Soon secret")
+        a.sync.backUp(drive, tree)
+        a.phone.now = 2_000
+        a.repository.lock(listOf(note))
+        a.repository.createNote(DEFAULT_FOLDER_ID, "Not yet")
+
+        a.sync.backUpLocked(drive, tree)
+
+        assertEquals(listOf("Groceries"), Backup.decode(drive.files[Backup.NAME]!!).notes.map { it.body })
+        assertEquals(setOf("Notes/Notes/Groceries.txt"), tree.visible().keys)
+        assertTrue(tree.items.values.none { it.name == "Soon secret.txt" })
+        assertEquals(2, Backup.decode(drive.files[Backup.LOCKED_NAME]!!).notes.size)
+    }
+
+    @Test
+    fun nothingSealedForAResetKeyStaysInDrive() = runBlocking {
+        val a = phone("a")
+        backedUpPhoneA(a)
+        a.phone.now = 2_000
+        a.repository.unlock(a.repository.notes(null, "", null, locked = true).first().map { it.id })
+
+        a.sync.resetKey(drive, a.vault.keys()!!)
+        a.sync.backUp(drive)
+
+        assertNull(drive.files[Backup.LOCKED_NAME])
+        assertEquals(2, Backup.decode(drive.files[Backup.NAME]!!).notes.size)
+    }
+
+    @Test
+    fun anUnlockedNoteIsAlwaysInOneOfTheFiles() = runBlocking {
+        val a = phone("a")
+        backedUpPhoneA(a)
+        val secret = a.repository.notes(null, "", null, locked = true).first().single().id
+        a.repository.lock(listOf(a.repository.createNote(DEFAULT_FOLDER_ID, "Stays locked")))
+        a.phone.now = 2_000
+        a.repository.unlock(listOf(secret))
+
+        a.sync.backUpLocked(drive)
+        assertEquals(2, Backup.decode(drive.files[Backup.LOCKED_NAME]!!).notes.size)
+
+        a.sync.backUp(drive)
+        assertEquals(1, Backup.decode(drive.files[Backup.LOCKED_NAME]!!).notes.size)
+        assertTrue(Backup.decode(drive.files[Backup.NAME]!!).notes.any { it.body == "A secret\nsunflower" })
+    }
+
+    @Test
+    fun replacingFromLockedNotesAloneKeepsTheOtherNotes() = runBlocking {
+        val a = phone("a")
+        val code = backedUpPhoneA(a)
+        drive.files.remove(Backup.NAME)
+        val b = phone("b")
+        b.repository.createNote(DEFAULT_FOLDER_ID, "Only on B")
+        val asked = b.sync.restore(drive, RestoreMode.REPLACE) as DriveOutcome.NeedsKeyFromDrive
+        b.sync.adopt(asked.keyFile, code, null)
+
+        b.sync.restore(drive, RestoreMode.REPLACE)
+
+        assertEquals(listOf("Only on B"), b.phone.notes().map { it.body })
+        assertEquals(listOf("A secret\nsunflower"), b.lockedBodies())
+    }
+
+    @Test
+    fun aPhoneWithoutLockedNotesLeavesAnotherPhonesInDrive() = runBlocking {
+        backedUpPhoneA(phone("a"))
+        val before = drive.files[Backup.LOCKED_NAME]!!.copyOf()
+        val b = phone("b")
+        b.repository.createNote(DEFAULT_FOLDER_ID, "From B")
+
+        b.sync.backUp(drive)
+
+        assertTrue(before.contentEquals(drive.files[Backup.LOCKED_NAME]!!))
     }
 
     @Test

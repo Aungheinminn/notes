@@ -34,6 +34,9 @@ interface DriveFiles {
 
     /** Deletes every file called [name], for good. */
     suspend fun deleteNamed(name: String)
+
+    /** Deletes every file called [name] but the newest, for when a [replace] was cut short before its deletes. */
+    suspend fun deleteOlder(name: String)
 }
 
 /** Folders and files the app made in My Drive, by id. A file that is gone makes calls throw [DriveException] 404. */
@@ -94,6 +97,10 @@ class HttpDriveFiles(
 
     override suspend fun deleteNamed(name: String) {
         findAll(name).forEach { delete(it) }
+    }
+
+    override suspend fun deleteOlder(name: String) {
+        findAll(name).drop(1).forEach { delete(it) }
     }
 
     override suspend fun isLive(id: String): Boolean = try {

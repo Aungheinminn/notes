@@ -10,6 +10,7 @@ import com.aungheinmin.notes.data.DriveClient
 import com.aungheinmin.notes.data.DriveOutcome
 import com.aungheinmin.notes.data.DriveSync
 import com.aungheinmin.notes.data.HttpDriveFiles
+import com.aungheinmin.notes.data.LockedChanges
 import com.aungheinmin.notes.data.RecoveryKey
 import com.aungheinmin.notes.data.RestoreMode
 import com.aungheinmin.notes.data.Vault
@@ -19,9 +20,12 @@ import com.aungheinmin.notes.data.driveEmail
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
@@ -42,7 +46,10 @@ data class DriveUiState(
     val busy: Boolean = false,
     val prompt: DrivePrompt? = null,
     val message: DriveMessage? = null,
+    /** The work under way is for the locked notes only, so that row shows it. */
+    val busyWithLocked: Boolean = false,
     val lastBackupAt: Long? = null,
+    val lastLockedBackupAt: Long? = null,
     /** A key pair was just taken from Drive onto a phone with no PIN; Settings should offer to set one. */
     val needsPin: Boolean = false,
 )
@@ -59,11 +66,16 @@ class DriveBackupController(
     private val scope: CoroutineScope,
     private val files: (String) -> DriveClient = ::HttpDriveFiles,
 ) {
-    private val _state = MutableStateFlow(DriveUiState(lastBackupAt = sync.lastBackupAt))
+    private val _state = MutableStateFlow(
+        DriveUiState(lastBackupAt = sync.lastBackupAt, lastLockedBackupAt = sync.lastLockedBackupAt),
+    )
     val state: StateFlow<DriveUiState> = _state.asStateFlow()
+
+    val lockedChanges: Flow<LockedChanges> = sync.lockedChanges.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     private sealed interface Task {
         data object BackUp : Task
+        data object BackUpLocked : Task
         data class Restore(val mode: RestoreMode) : Task
     }
 
@@ -101,8 +113,22 @@ class DriveBackupController(
     fun backUp(token: String) {
         if (!signedIn) return
         setToken(token)
-        task = Task.BackUp
-        runDrive { sync.backUp(it, it) }
+        run(Task.BackUp)
+    }
+
+    fun backUpLocked(token: String) {
+        if (!signedIn) return
+        setToken(token)
+        run(Task.BackUpLocked)
+    }
+
+    private fun run(t: Task) {
+        task = t
+        when (t) {
+            Task.BackUp -> runDrive { sync.backUp(it, it) }
+            Task.BackUpLocked -> runDrive { sync.backUpLocked(it, it) }
+            is Task.Restore -> runDrive { sync.restore(it, t.mode) }
+        }
     }
 
     fun chooseRestore() = prompt(DrivePrompt.ChooseRestore)
@@ -112,8 +138,7 @@ class DriveBackupController(
     fun restore(token: String, mode: RestoreMode) {
         if (!signedIn) return
         setToken(token)
-        task = Task.Restore(mode)
-        runDrive { sync.restore(it, mode) }
+        run(Task.Restore(mode))
     }
 
     fun confirmNewRecoveryKey() = prompt(DrivePrompt.ConfirmNewRecoveryKey)
@@ -138,7 +163,8 @@ class DriveBackupController(
     fun recoveryKeySaved() {
         if (!signedIn) return
         prompt(null)
-        if (task == Task.BackUp) runDrive { sync.backUp(it, it) } else message(R.string.drive_new_recovery_key_made)
+        val t = task
+        if (t == null) message(R.string.drive_new_recovery_key_made) else run(t)
     }
 
     /** False when [code] can't be a recovery key, so no PIN is asked for before saying so. */
@@ -168,11 +194,8 @@ class DriveBackupController(
             AdoptResult.VAULT_CLOSED -> fail(R.string.drive_vault_closed)
             AdoptResult.DONE -> {
                 keyFile = null
-                when (val t = task) {
-                    Task.BackUp -> runDrive { sync.backUp(it, it) }
-                    is Task.Restore -> runDrive { sync.restore(it, t.mode) }
-                    null -> message(R.string.drive_key_adopted)
-                }
+                val t = task
+                if (t == null) message(R.string.drive_key_adopted) else run(t)
             }
         }
     }
@@ -217,7 +240,7 @@ class DriveBackupController(
         synchronized(lock) {
             if (!signedIn) return
             val started = session
-            _state.update { it.copy(busy = true, prompt = null) }
+            _state.update { it.copy(busy = true, busyWithLocked = task == Task.BackUpLocked, prompt = null) }
             job = scope.launch(Dispatchers.Default) {
                 var finish: () -> Unit = {}
                 try {
@@ -238,8 +261,20 @@ class DriveBackupController(
         when (outcome) {
             is DriveOutcome.BackedUp -> {
                 task = null
-                val text = if (outcome.copyFailed) R.string.drive_backed_up_copy_failed else R.string.drive_backed_up
-                _state.update { it.copy(lastBackupAt = outcome.at, message = DriveMessage(text)) }
+                val text = when {
+                    outcome.copyFailed -> R.string.drive_backed_up_copy_failed
+                    outcome.upToDate -> R.string.drive_up_to_date
+                    outcome.lockedSame -> R.string.drive_backed_up_locked_same
+                    else -> R.string.drive_backed_up
+                }
+                _state.update {
+                    it.copy(lastBackupAt = outcome.at, lastLockedBackupAt = sync.lastLockedBackupAt, message = DriveMessage(text))
+                }
+            }
+            is DriveOutcome.LockedBackedUp -> {
+                task = null
+                val text = if (outcome.upToDate) R.string.drive_up_to_date else R.string.drive_locked_backed_up
+                _state.update { it.copy(lastLockedBackupAt = sync.lastLockedBackupAt, message = DriveMessage(text)) }
             }
             is DriveOutcome.Restored -> {
                 task = null

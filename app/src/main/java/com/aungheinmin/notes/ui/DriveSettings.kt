@@ -39,7 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aungheinmin.notes.R
+import com.aungheinmin.notes.data.LockedChanges
 import com.aungheinmin.notes.data.RestoreMode
 import com.aungheinmin.notes.data.Vault
 
@@ -53,28 +55,52 @@ fun DriveRows(
     access: ((String) -> Unit) -> Unit,
 ) {
     val busy = state.busy
+    val lockedChanges by drive.lockedChanges.collectAsStateWithLifecycle(LockedChanges.NO_LOCKED_NOTES)
+    val hasLocked = lockedChanges != LockedChanges.NO_LOCKED_NOTES
     val enabled = signedIn && !busy
     val disabledColor = MaterialTheme.colorScheme.onSurfaceVariant
     val rowColor = if (signedIn) MaterialTheme.colorScheme.onSurface else disabledColor
-    val rows = if (vault.exists) 4 else 2
+    val rows = 2 + (if (hasLocked) 1 else 0) + (if (vault.exists) 2 else 0)
     GroupedRow(index = 0, count = rows, onClick = { access { drive.backUp(it) } }, enabled = enabled) {
+        val working = busy && !state.busyWithLocked
         Text(
-            stringResource(if (busy) R.string.drive_working else R.string.drive_back_up),
+            stringResource(if (working) R.string.drive_working else R.string.drive_back_up),
             style = MaterialTheme.typography.bodyLarge,
-            color = if (enabled) rowColor else disabledColor,
+            color = if (working) disabledColor else rowColor,
             modifier = Modifier.weight(1f),
         )
-        if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        if (working) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
     }
-    GroupedRow(index = 1, count = rows, onClick = { drive.chooseRestore() }, enabled = enabled) {
+    if (hasLocked) {
+        val working = busy && state.busyWithLocked
+        val unchanged = signedIn && !working && lockedChanges == LockedChanges.UNCHANGED
+        GroupedRow(index = 1, count = rows, onClick = { access { drive.backUpLocked(it) } }, enabled = enabled && !unchanged) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(if (working) R.string.drive_working else R.string.drive_back_up_locked),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (working || unchanged) disabledColor else rowColor,
+                )
+                if (unchanged) {
+                    Text(
+                        stringResource(R.string.drive_locked_no_changes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = disabledColor,
+                    )
+                }
+            }
+            if (working) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        }
+    }
+    GroupedRow(index = if (hasLocked) 2 else 1, count = rows, onClick = { drive.chooseRestore() }, enabled = enabled) {
         Text(stringResource(R.string.drive_restore), style = MaterialTheme.typography.bodyLarge, color = rowColor, modifier = Modifier.weight(1f))
         Icon(NotesIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (vault.exists) {
-        GroupedRow(index = 2, count = rows, onClick = { drive.confirmNewRecoveryKey() }, enabled = enabled) {
+        GroupedRow(index = rows - 2, count = rows, onClick = { drive.confirmNewRecoveryKey() }, enabled = enabled) {
             Text(stringResource(R.string.drive_new_recovery_key), style = MaterialTheme.typography.bodyLarge, color = rowColor, modifier = Modifier.weight(1f))
         }
-        GroupedRow(index = 3, count = rows, onClick = { drive.confirmResetKey() }, enabled = enabled) {
+        GroupedRow(index = rows - 1, count = rows, onClick = { drive.confirmResetKey() }, enabled = enabled) {
             Text(
                 stringResource(R.string.drive_reset_key),
                 style = MaterialTheme.typography.bodyLarge,
@@ -85,8 +111,15 @@ fun DriveRows(
     }
     val last = state.lastBackupAt.takeIf { signedIn }
     val footnote = stringResource(if (signedIn) R.string.drive_footnote else R.string.drive_signed_out_footnote)
+    // The same time as the full backup means they went together, which the first line already says.
+    val lastLocked = state.lastLockedBackupAt.takeIf { signedIn && it != last }
+    val lines = listOfNotNull(
+        last?.let { stringResource(R.string.drive_last_backup, lastBackupTime(it)) },
+        lastLocked?.let { stringResource(R.string.drive_last_locked_backup, lastBackupTime(it)) },
+        footnote,
+    )
     Text(
-        if (last == null) footnote else stringResource(R.string.drive_last_backup, lastBackupTime(last)) + "\n" + footnote,
+        lines.joinToString("\n"),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp),

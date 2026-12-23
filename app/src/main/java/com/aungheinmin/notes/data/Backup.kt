@@ -6,6 +6,7 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
@@ -32,8 +33,9 @@ data class BackupNote(
 )
 
 /**
- * Everything in the app, as `notes-backup.json.gz` in Google Drive. [vaultKeyId] names the key pair that sealed
- * the locked notes, or is null when there were none.
+ * A set of notes with the folders and labels they use. In Google Drive the locked notes are kept apart in
+ * [LOCKED_NAME], so either part can be saved without the other; format 1 had everything in [NAME]. [vaultKeyId]
+ * names the key pair that sealed the locked notes, or is null when there were none.
  */
 data class Backup(
     val exportedAt: Long,
@@ -43,6 +45,53 @@ data class Backup(
     val notes: List<BackupNote>,
 ) {
     val hasLockedNotes: Boolean get() = notes.any { it.locked }
+
+    /** Everything but the locked notes. */
+    fun withoutLocked() = copy(vaultKeyId = null, notes = notes.filter { !it.locked })
+
+    /** The locked notes, with only the folders and labels they use. */
+    fun onlyLocked() = keepNotes { it.locked }
+
+    fun keepNotes(keep: (BackupNote) -> Boolean): Backup {
+        val kept = notes.filter(keep)
+        val folderUids = kept.map { it.folder }.toSet()
+        val labelUids = kept.flatMap { it.labels }.toSet()
+        return copy(
+            vaultKeyId = vaultKeyId.takeIf { kept.any { it.locked } },
+            folders = folders.filter { it.uid in folderUids },
+            labels = labels.filter { it.uid in labelUids },
+            notes = kept,
+        )
+    }
+
+    /** Both together. A note in both, because it was locked or unlocked between two saves, keeps its later copy. */
+    fun joinedWith(other: Backup): Backup {
+        val (newer, older) = if (exportedAt >= other.exportedAt) this to other else other to this
+        return Backup(
+            exportedAt = newer.exportedAt,
+            vaultKeyId = newer.vaultKeyId ?: older.vaultKeyId,
+            folders = (newer.folders + older.folders).distinctBy { it.uid },
+            labels = (newer.labels + older.labels).distinctBy { it.uid },
+            notes = (newer.notes + older.notes)
+                .sortedWith(compareByDescending<BackupNote> { it.changedAt }.thenByDescending { it.locked })
+                .distinctBy { it.uid },
+        )
+    }
+
+    /** True when the two differ at most in when they were made and in what order. */
+    fun hasSameContent(other: Backup): Boolean = normalized() == other.normalized()
+
+    /** Stays the same until something in it changes. */
+    fun fingerprint(): String = MessageDigest.getInstance("SHA-256")
+        .digest(normalized().copy(vaultKeyId = null).toJson().toByteArray())
+        .joinToString("") { "%02x".format(it) }
+
+    private fun normalized() = copy(
+        exportedAt = 0,
+        folders = folders.sortedBy { it.uid },
+        labels = labels.sortedBy { it.uid },
+        notes = notes.sortedBy { it.uid }.map { it.copy(labels = it.labels.sorted()) },
+    )
 
     fun toJson(): String = JSONObject()
         .put("format", FORMAT)
@@ -63,7 +112,8 @@ data class Backup(
         const val NAME = "notes-backup.json.gz"
         /** Where test builds kept the backup before last; deleted on the next backup. */
         const val PREVIOUS_NAME = "notes-backup.prev.json.gz"
-        const val FORMAT = 1
+        const val LOCKED_NAME = "locked-backup.json.gz"
+        const val FORMAT = 2
 
         fun decode(bytes: ByteArray): Backup {
             val json = try {

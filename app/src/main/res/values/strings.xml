@@ -223,6 +223,12 @@
     <string name="remove_pin_needs_screen_lock">Set a screen lock on your phone first. Without a PIN, it’s what opens your locked notes.</string>
     <string name="drive_section">Google Drive</string>
     <string name="drive_back_up">Back up now</string>
+    <string name="drive_back_up_locked">Back up locked notes only</string>
+    <string name="drive_locked_no_changes">No changes since the last backup</string>
+    <string name="drive_last_locked_backup">Locked notes last backed up %1$s</string>
+    <string name="drive_locked_backed_up">Locked notes backed up to Google Drive</string>
+    <string name="drive_backed_up_locked_same">Backed up. Locked notes haven’t changed, so they weren’t uploaded again.</string>
+    <string name="drive_up_to_date">Already up to date</string>
     <string name="drive_working">Working…</string>
     <string name="drive_restore">Restore from Drive</string>
     <string name="drive_new_recovery_key">New recovery key</string>

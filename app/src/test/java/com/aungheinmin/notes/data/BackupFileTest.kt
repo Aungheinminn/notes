@@ -2,6 +2,7 @@ package com.aungheinmin.notes.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -28,8 +29,31 @@ class BackupFileTest {
     }
 
     @Test
+    fun theOldSingleFileStillReads() {
+        assertEquals(backup, Backup.parse(backup.toJson().replace("\"format\":2", "\"format\":1")))
+    }
+
+    @Test
+    fun theTwoPartsJoinBackIntoTheWhole() {
+        val open = backup.withoutLocked()
+        val locked = backup.onlyLocked()
+
+        assertEquals(listOf("n1"), open.notes.map { it.uid })
+        assertEquals(listOf(DEFAULT_FOLDER_UID), locked.folders.map { it.uid })
+        assertTrue(open.joinedWith(locked).hasSameContent(backup))
+    }
+
+    @Test
+    fun aNoteInBothPartsKeepsItsLaterCopy() {
+        val plain = backup.notes[1].copy(body = "Plain", locked = false, changedAt = 10)
+        val open = backup.copy(notes = listOf(plain))
+
+        assertEquals(listOf(plain), open.joinedWith(backup.onlyLocked()).notes)
+    }
+
+    @Test
     fun aNewerFormatIsRefused() {
-        val newer = backup.toJson().replace("\"format\":1", "\"format\":2")
+        val newer = backup.toJson().replace("\"format\":${Backup.FORMAT}", "\"format\":${Backup.FORMAT + 1}")
         assertThrows(BackupFormatException::class.java) { Backup.parse(newer) }
     }
 

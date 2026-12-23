@@ -215,6 +215,12 @@
     <string name="remove_pin_needs_screen_lock">ဖုန်းတွင် မျက်နှာပြင်လော့ခ်ကို အရင်သတ်မှတ်ပါ။ PIN မရှိလျှင် ၎င်းဖြင့် လော့ခ်ချထားသော မှတ်စုများကို ဖွင့်ရပါမည်။</string>
     <string name="drive_section">Google Drive</string>
     <string name="drive_back_up">ယခု အရန်သိမ်းမည်</string>
+    <string name="drive_back_up_locked">လော့ခ်ချထားသော မှတ်စုများကိုသာ အရန်သိမ်းမည်</string>
+    <string name="drive_locked_no_changes">နောက်ဆုံး အရန်သိမ်းပြီးနောက် ပြောင်းလဲမှု မရှိပါ</string>
+    <string name="drive_last_locked_backup">လော့ခ်ချထားသော မှတ်စုများ နောက်ဆုံး အရန်သိမ်းချိန် %1$s</string>
+    <string name="drive_locked_backed_up">လော့ခ်ချထားသော မှတ်စုများကို Google Drive သို့ အရန်သိမ်းပြီးပါပြီ</string>
+    <string name="drive_backed_up_locked_same">အရန်သိမ်းပြီးပါပြီ။ လော့ခ်ချထားသော မှတ်စုများ မပြောင်းလဲသဖြင့် ထပ်မတင်ပါ။</string>
+    <string name="drive_up_to_date">အားလုံး အရန်သိမ်းပြီးသား ဖြစ်ပါသည်</string>
     <string name="drive_working">လုပ်ဆောင်နေသည်…</string>
     <string name="drive_restore">Drive မှ ပြန်ယူမည်</string>
     <string name="drive_new_recovery_key">ပြန်ဖွင့်ကုဒ် အသစ်</string>
