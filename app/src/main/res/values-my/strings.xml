@@ -221,6 +221,15 @@
     <string name="drive_locked_backed_up">လော့ခ်ချထားသော မှတ်စုများကို Google Drive သို့ အရန်သိမ်းပြီးပါပြီ</string>
     <string name="drive_backed_up_locked_same">အရန်သိမ်းပြီးပါပြီ။ လော့ခ်ချထားသော မှတ်စုများ မပြောင်းလဲသဖြင့် ထပ်မတင်ပါ။</string>
     <string name="drive_up_to_date">အားလုံး အရန်သိမ်းပြီးသား ဖြစ်ပါသည်</string>
+    <string name="drive_backed_up_merged">အရန်သိမ်းပြီးပါပြီ။ အခြားဖုန်းများမှ မှတ်စု %1$d ခု ထည့်ပြီး %2$d ခု ပြင်ဆင်ပြီး။</string>
+    <string name="drive_backed_up_merged_conflicts">အရန်သိမ်းပြီးပါပြီ။ အခြားဖုန်းများမှ မှတ်စု %1$d ခု ထည့်ပြီး %2$d ခု ပြင်ဆင်ပြီး။ ဖုန်းနှစ်လုံးစလုံးတွင် ပြင်ထားသော မှတ်စု %3$d ခုကို မိတ္တူနှစ်ခုအဖြစ် ထားပေးပါသည်။</string>
+    <string name="auto_backup">အလိုအလျောက် အရန်သိမ်းခြင်း</string>
+    <string name="auto_backup_off">ပိတ်ထားမည်</string>
+    <string name="auto_backup_daily">နေ့တိုင်း</string>
+    <string name="auto_backup_every_3_days">၃ ရက်တစ်ကြိမ်</string>
+    <string name="auto_backup_weekly">အပတ်တိုင်း</string>
+    <string name="auto_backup_footnote">“ယခု အရန်သိမ်းမည်” နှင့် အတူတူပင် အရန်သိမ်းပါသည်။ Wi-Fi ချိတ်ထားပြီး ဘက်ထရီ မနည်းသည့်အခါမှသာ လုပ်ပါသည်။ အချိန်အတိအကျကို Android က ရွေးပါသည်။</string>
+    <string name="auto_backup_paused">အလိုအလျောက် အရန်သိမ်းခြင်းကို ခဏရပ်ထားပါသည်။ ပြန်ဖွင့်ကုဒ် ထည့်ခြင်းကဲ့သို့ သင်လုပ်ရန် လိုအပ်နေပါသည်။ ပြင်ရန် “ယခု အရန်သိမ်းမည်” ကို နှိပ်ပါ။</string>
     <string name="drive_working">လုပ်ဆောင်နေသည်…</string>
     <string name="drive_restore">Drive မှ ပြန်ယူမည်</string>
     <string name="drive_new_recovery_key">ပြန်ဖွင့်ကုဒ် အသစ်</string>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Only for the optional Google sign-in in Settings. Notes themselves never leave the phone. -->
+    <!-- Only for the optional Google sign-in and Google Drive backup in Settings. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Forgot PIN asks for the phone's fingerprint or screen lock through the system biometric prompt. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />

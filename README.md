@@ -15,7 +15,9 @@ Google Drive backup works only while you are signed in with Google in Settings, 
 
 Each backup also copies every note that isn't locked or deleted to **My Drive → Notes → *folder* → *title*.txt** (`drive.file` scope, which only reaches files the app made), so notes can be read in Drive without the app. This copy only goes one way; restore always reads the hidden backup. `drive-mirror.json` in the hidden folder records which Drive file is which note, so every phone updates the same files.
 
-**Back up now** compares each file with what Drive has and uploads only what differs. A backup from before locked notes had their own file still restores.
+**Back up now** first merges in what other phones on the same account backed up since this phone last synced, the same way Restore merges, so one phone's backup never drops another's notes. Notes, folders and labels this phone deleted for good stay deleted, and locked notes are only brought in when they are sealed for this phone's key pair. It then compares each file with what Drive has and uploads only what differs. A backup from before locked notes had their own file still restores.
+
+**Automatic backup** in Settings runs the same backup every day, every 3 days or every week (daily by default, or off), through WorkManager, only on Wi-Fi and when the battery isn't low. It uses the Drive access already granted in Settings and never shows anything. When a backup needs the person (the recovery key, or agreeing to Drive access again), automatic backup pauses and Settings says so until a backup from Settings goes through.
 
 Restore reads both files and can **merge** (matched by note, the latest change wins, and when both phones edited a note since they last synced both texts are kept) or **replace** this phone's notes with the backup.
 
