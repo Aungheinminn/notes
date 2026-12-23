@@ -212,6 +212,12 @@ class Vault(
         )
     }
 
+    /** A new key pair to replace this phone's; it goes through [Adoption.reseal] and [commitAdopt] like an adopted one. */
+    fun prepareRotate(keys: VaultKeys): Adoption {
+        val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        return Adoption(encode(pair.public.encoded), pair.public, pair.private, keys.privateKey, keys.unlockKey)
+    }
+
     /**
      * Switches to the adopted key pair, kept under this phone's unlock key so the PIN and phone lock still open it.
      * A phone with no vault gets a new unlock key, a phone-lock copy of it, and is left open so a PIN can be set.

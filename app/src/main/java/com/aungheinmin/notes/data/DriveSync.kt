@@ -55,7 +55,8 @@ class DriveSync(
     /** Drops the backup and sync times, which only mean something for the Google account they came from. */
     fun forgetAccount() = synchronized(timesLock) {
         timesOwner++
-        prefs.edit().clear().apply()
+        // A reset key file still waiting to upload is kept: it belongs to this phone's keys, not to the account.
+        prefs.edit().remove(KEY_LAST_BACKUP).remove(KEY_LAST_SYNC).apply()
     }
 
     /** Saves nothing if the account was forgotten since [owner] was read, so a late finish can't bring its times back. */
@@ -68,6 +69,7 @@ class DriveSync(
     /** With [tree], the readable copy in My Drive is brought up to date too; see [DriveMirror]. */
     suspend fun backUp(drive: DriveFiles, tree: DriveTree? = null): DriveOutcome {
         val owner = currentOwner()
+        uploadPendingKeyFile(drive)
         val v = vault
         var keyId: String? = null
         if (v != null && backups.hasLockedNotes()) {
@@ -100,6 +102,7 @@ class DriveSync(
 
     suspend fun restore(drive: DriveFiles, mode: RestoreMode): DriveOutcome {
         val owner = currentOwner()
+        uploadPendingKeyFile(drive)
         val bytes = drive.read(Backup.NAME) ?: return DriveOutcome.NoBackup
         val backup = Backup.decode(bytes)
         val needed = backup.vaultKeyId
@@ -120,12 +123,48 @@ class DriveSync(
      */
     suspend fun createRecoveryKey(drive: DriveFiles, keys: VaultKeys): DriveOutcome {
         val v = checkNotNull(vault)
+        uploadPendingKeyFile(drive)
         val remote = readKeyFile(drive)
         if (remote != null && VaultKeyFile.parse(remote).keyId != v.keyId) return DriveOutcome.NeedsKeyFromDrive(remote)
         val code = RecoveryKey.generate()
         // Replaced rather than rewritten, so no older version opens with the old recovery key.
         drive.replace(VaultKeyFile.NAME, v.exportKey(keys, code).toByteArray(), "application/json")
         return DriveOutcome.RecoveryKeyCreated(code)
+    }
+
+    /**
+     * Replaces the key pair with a new one and makes a new recovery key, for when the old recovery key may be known
+     * to someone else. Every locked note here is sealed again for the new pair, the key file in Drive is replaced,
+     * and other phones ask for the new recovery key on their next backup or restore. The next backup replaces
+     * Drive's backup, which until then is still sealed for the old pair. Gives [DriveOutcome.NeedsKeyFromDrive]
+     * instead when Drive holds another phone's pair.
+     */
+    suspend fun resetKey(drive: DriveFiles, keys: VaultKeys): DriveOutcome {
+        val v = checkNotNull(vault)
+        uploadPendingKeyFile(drive)
+        val remote = readKeyFile(drive)
+        if (remote != null && VaultKeyFile.parse(remote).keyId != v.keyId) return DriveOutcome.NeedsKeyFromDrive(remote)
+        val rotation = v.prepareRotate(keys)
+        val code = RecoveryKey.generate()
+        val file = VaultKeyFile.create(rotation.publicKey, rotation.newPrivate.encoded, code)
+        withContext(NonCancellable) {
+            backups.reseal(rotation::reseal)
+            v.commitAdopt(rotation)
+            // Until it reaches Drive, Drive's key file is the old pair, which would move this phone straight back.
+            prefs.edit().putString(KEY_PENDING_KEY_FILE, file).commit()
+        }
+        try {
+            uploadPendingKeyFile(drive)
+        } catch (e: IOException) {
+            // The recovery key must still be shown; the file goes up with the next backup.
+        }
+        return DriveOutcome.RecoveryKeyCreated(code)
+    }
+
+    private suspend fun uploadPendingKeyFile(drive: DriveFiles) {
+        val file = prefs.getString(KEY_PENDING_KEY_FILE, null) ?: return
+        drive.replace(VaultKeyFile.NAME, file.toByteArray(), "application/json")
+        prefs.edit().remove(KEY_PENDING_KEY_FILE).commit()
     }
 
     /**
@@ -152,5 +191,6 @@ class DriveSync(
         const val PREFS = "drive"
         private const val KEY_LAST_BACKUP = "last_backup"
         private const val KEY_LAST_SYNC = "last_sync"
+        private const val KEY_PENDING_KEY_FILE = "pending_key_file"
     }
 }

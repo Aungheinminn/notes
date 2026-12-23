@@ -31,6 +31,7 @@ sealed interface DrivePrompt {
     data object ConfirmReplace : DrivePrompt
     data object ExplainRecoveryKey : DrivePrompt
     data object ConfirmNewRecoveryKey : DrivePrompt
+    data object ConfirmResetKey : DrivePrompt
     data class ShowRecoveryKey(val code: String) : DrivePrompt
     data class EnterRecoveryKey(val wrong: Boolean = false) : DrivePrompt
 }
@@ -122,6 +123,16 @@ class DriveBackupController(
         if (!signedIn) return
         if (keys == null) return fail(R.string.drive_vault_closed)
         runDrive { sync.createRecoveryKey(it, keys) }
+    }
+
+    fun confirmResetKey() = prompt(DrivePrompt.ConfirmResetKey)
+
+    /** Backs up straight after the new recovery key is saved, so Drive's backup is sealed for the new pair too. */
+    fun resetKey(keys: VaultKeys?) {
+        if (!signedIn) return
+        if (keys == null) return fail(R.string.drive_vault_closed)
+        task = Task.BackUp
+        runDrive { sync.resetKey(it, keys) }
     }
 
     fun recoveryKeySaved() {
