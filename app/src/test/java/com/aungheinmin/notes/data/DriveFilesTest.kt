@@ -104,6 +104,31 @@ class DriveFilesTest {
     }
 
     @Test
+    fun myDriveItemsAreMadeMovedAndTrashedById() = runBlocking {
+        val sent = mutableListOf<HttpRequest>()
+        val myDrive = HttpDriveFiles("token-1") {
+            sent += it
+            HttpReply(200, """{"id":"x"}""".toByteArray())
+        }
+
+        assertEquals("x", myDrive.createFolder("Notes", null))
+        assertEquals("x", myDrive.createFile("Plan.txt", "x", "hi".toByteArray(), "text/plain; charset=UTF-8"))
+        myDrive.updateMetadata("f", "New.txt", "a", "b")
+        myDrive.trash("f")
+
+        val (folder, file, update, trash) = sent
+        val folderJson = JSONObject(String(folder.body!!))
+        assertEquals("application/vnd.google-apps.folder", folderJson.getString("mimeType"))
+        assertEquals("root", folderJson.getJSONArray("parents").getString(0))
+        assertTrue(String(file.body!!).contains("Content-Type: text/plain; charset=UTF-8\r\n\r\nhi"))
+        assertTrue(file.url.startsWith("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart"))
+        assertEquals("PATCH", update.method)
+        assertTrue(update.url.endsWith("/files/f?fields=id&addParents=b&removeParents=a"))
+        assertEquals(false, JSONObject(String(update.body!!)).getBoolean("trashed"))
+        assertEquals(true, JSONObject(String(trash.body!!)).getBoolean("trashed"))
+    }
+
+    @Test
     fun takenBackAccessIsReported() {
         server.status = 401
         val e = assertThrows(DriveException::class.java) { runBlocking { drive.read("backup") } }

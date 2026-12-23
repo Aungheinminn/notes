@@ -4,9 +4,11 @@ import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 sealed interface DriveOutcome {
-    data class BackedUp(val at: Long) : DriveOutcome
+    /** [copyFailed]: the backup is saved, but the readable copy in My Drive couldn't be brought up to date. */
+    data class BackedUp(val at: Long, val copyFailed: Boolean = false) : DriveOutcome
     data class Restored(val summary: RestoreSummary) : DriveOutcome
     data object NoBackup : DriveOutcome
 
@@ -38,6 +40,7 @@ class DriveSync(
     private val vault: Vault?,
     private val prefs: SharedPreferences,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val mirror: DriveMirror = DriveMirror(),
 ) {
     constructor(context: Context, backups: Backups, vault: Vault?) :
         this(backups, vault, context.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
@@ -46,7 +49,8 @@ class DriveSync(
 
     private val lastSyncAt: Long get() = prefs.getLong(KEY_LAST_SYNC, 0)
 
-    suspend fun backUp(drive: DriveFiles): DriveOutcome {
+    /** With [tree], the readable copy in My Drive is brought up to date too; see [DriveMirror]. */
+    suspend fun backUp(drive: DriveFiles, tree: DriveTree? = null): DriveOutcome {
         val v = vault
         var keyId: String? = null
         if (v != null && backups.hasLockedNotes()) {
@@ -65,7 +69,13 @@ class DriveSync(
         drive.rename(Backup.NAME, Backup.PREVIOUS_NAME)
         drive.write(Backup.NAME, backup.encode(), "application/gzip")
         prefs.edit().putLong(KEY_LAST_BACKUP, backup.exportedAt).putLong(KEY_LAST_SYNC, backup.exportedAt).apply()
-        return DriveOutcome.BackedUp(backup.exportedAt)
+        val copyFailed = tree != null && try {
+            mirror.sync(backup, drive, tree)
+            false
+        } catch (e: IOException) {
+            true
+        }
+        return DriveOutcome.BackedUp(backup.exportedAt, copyFailed)
     }
 
     suspend fun restore(drive: DriveFiles, mode: RestoreMode): DriveOutcome {

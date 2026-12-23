@@ -13,14 +13,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.aungheinmin.notes.data.DRIVE_APPDATA_SCOPE
+import com.aungheinmin.notes.data.DRIVE_FILE_SCOPE
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
 
 /**
- * Asks Google for access to the app's hidden Drive folder; the sign-in ID token doesn't grant it. Google shows a
- * consent sheet the first time and answers straight away after that. [email] picks the signed-in account, if any.
+ * Asks Google for access to the app's hidden Drive folder and its own files in My Drive; the sign-in ID token
+ * doesn't grant it. Google shows a consent sheet the first time and answers straight away after that. [email]
+ * picks the signed-in account, if any.
  * Returns a function that starts the request and hands the access token to `onToken`.
  */
 @Composable
@@ -41,7 +43,7 @@ fun rememberDriveAccess(email: String?, onFailed: () -> Unit): ((String) -> Unit
     }
     return { then ->
         val request = AuthorizationRequest.builder()
-            .setRequestedScopes(listOf(Scope(DRIVE_APPDATA_SCOPE)))
+            .setRequestedScopes(listOf(Scope(DRIVE_APPDATA_SCOPE), Scope(DRIVE_FILE_SCOPE)))
             .apply { if (email != null) setAccount(Account(email, "com.google")) }
             .build()
         Identity.getAuthorizationClient(context).authorize(request)

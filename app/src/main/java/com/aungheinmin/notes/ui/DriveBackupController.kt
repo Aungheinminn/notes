@@ -5,7 +5,7 @@ import com.aungheinmin.notes.R
 import com.aungheinmin.notes.data.AdoptResult
 import com.aungheinmin.notes.data.BackupFormatException
 import com.aungheinmin.notes.data.DriveException
-import com.aungheinmin.notes.data.DriveFiles
+import com.aungheinmin.notes.data.DriveClient
 import com.aungheinmin.notes.data.DriveOutcome
 import com.aungheinmin.notes.data.DriveSync
 import com.aungheinmin.notes.data.HttpDriveFiles
@@ -51,7 +51,7 @@ class DriveBackupController(
     private val sync: DriveSync,
     private val vault: Vault,
     private val scope: CoroutineScope,
-    private val files: (String) -> DriveFiles = ::HttpDriveFiles,
+    private val files: (String) -> DriveClient = ::HttpDriveFiles,
 ) {
     private val _state = MutableStateFlow(DriveUiState(lastBackupAt = sync.lastBackupAt))
     val state: StateFlow<DriveUiState> = _state.asStateFlow()
@@ -73,7 +73,7 @@ class DriveBackupController(
     fun backUp(token: String) {
         setToken(token)
         task = Task.BackUp
-        runDrive { sync.backUp(it) }
+        runDrive { sync.backUp(it, it) }
     }
 
     fun chooseRestore() = prompt(DrivePrompt.ChooseRestore)
@@ -96,7 +96,7 @@ class DriveBackupController(
 
     fun recoveryKeySaved() {
         prompt(null)
-        if (task == Task.BackUp) runDrive { sync.backUp(it) } else message(R.string.drive_new_recovery_key_made)
+        if (task == Task.BackUp) runDrive { sync.backUp(it, it) } else message(R.string.drive_new_recovery_key_made)
     }
 
     /** False when [code] can't be a recovery key, so no PIN is asked for before saying so. */
@@ -126,7 +126,7 @@ class DriveBackupController(
                     keyFile = null
                     _state.update { it.copy(needsPin = !vault.hasPin.value) }
                     when (val t = task) {
-                        Task.BackUp -> runDrive { sync.backUp(it) }
+                        Task.BackUp -> runDrive { sync.backUp(it, it) }
                         is Task.Restore -> runDrive { sync.restore(it, t.mode) }
                         null -> message(R.string.drive_key_adopted)
                     }
@@ -148,7 +148,7 @@ class DriveBackupController(
 
     fun pinOffered() = _state.update { it.copy(needsPin = false) }
 
-    private fun runDrive(block: suspend (DriveFiles) -> DriveOutcome) {
+    private fun runDrive(block: suspend (DriveClient) -> DriveOutcome) {
         val t = token ?: return
         scope.launch(Dispatchers.Default) {
             _state.update { it.copy(busy = true, prompt = null) }
@@ -174,7 +174,8 @@ class DriveBackupController(
         when (outcome) {
             is DriveOutcome.BackedUp -> {
                 task = null
-                _state.update { it.copy(lastBackupAt = outcome.at, message = DriveMessage(R.string.drive_backed_up)) }
+                val text = if (outcome.copyFailed) R.string.drive_backed_up_copy_failed else R.string.drive_backed_up
+                _state.update { it.copy(lastBackupAt = outcome.at, message = DriveMessage(text)) }
             }
             is DriveOutcome.Restored -> {
                 task = null

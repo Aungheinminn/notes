@@ -5,10 +5,12 @@ Android notes app in the spirit of Apple Notes: folders, pinned notes, search, a
 
 Kotlin, Jetpack Compose (Material 3), Room. Notes are stored on the device in a local SQLite database (`notes.db`). They leave the phone only when you back up to Google Drive from Settings.
 
-Google Drive backup talks to Google directly; our backend never sees notes. It uses the hidden app-data folder (`drive.appdata` scope), which only this app can read:
+Google Drive backup talks to Google directly; our backend never sees notes. The backup itself goes to the hidden app-data folder (`drive.appdata` scope), which only this app can read:
 
 - `notes-backup.json.gz`: every folder, label and note. Locked notes are copied as stored, still encrypted. The backup before it is kept as `notes-backup.prev.json.gz`.
 - `vault-key.json`: the locked-notes key pair, with the private key encrypted by a 24-character recovery key that Notes shows once and never stores. Another phone on the same Google account enters it once to open locked notes, then uses its own PIN.
+
+Each backup also copies every note that isn't locked or deleted to **My Drive → Notes → *folder* → *title*.txt** (`drive.file` scope, which only reaches files the app made), so notes can be read in Drive without the app. This copy only goes one way; restore always reads the hidden backup. `drive-mirror.json` in the hidden folder records which Drive file is which note, so every phone updates the same files.
 
 Restore can **merge** (matched by note, the latest change wins, and when both phones edited a note since they last synced both texts are kept) or **replace** this phone's notes with the backup.
 
@@ -72,7 +74,7 @@ gh variable set NOTES_API_BASE_URL --body "https://notes-xxx.vercel.app"
 Drive backup needs no build settings. Google recognises the app by its package and signing SHA-1, so it uses the Android OAuth clients from the sign-in setup above.
 
 1. In the same Google Cloud project, open **APIs & Services → Library**, find **Google Drive API** and enable it.
-2. In **Google Auth Platform → Data access**, add the scope `https://www.googleapis.com/auth/drive.appdata`. It is non-sensitive, so it needs no security review.
+2. In **Google Auth Platform → Data access**, add the scopes `https://www.googleapis.com/auth/drive.appdata` and `https://www.googleapis.com/auth/drive.file`. Both are non-sensitive, so they need no security review.
 3. While **Audience** is set to *Testing*, only the Google accounts listed under **Test users** can give Drive access, and Google may ask again after about a week. To open it to everyone, fill in **Branding** (including a privacy policy link), verify it, and publish the app.
 4. If the app is ever installed from Google Play, add another Android client with the SHA-1 from Play's app signing page.
 
