@@ -62,6 +62,7 @@ import com.aungheinmin.notes.R
 import com.aungheinmin.notes.data.AccountRepository
 import com.aungheinmin.notes.data.AccountState
 import com.aungheinmin.notes.data.AppLanguage
+import com.aungheinmin.notes.data.AutoBackupInterval
 import com.aungheinmin.notes.data.GoogleProfile
 import com.aungheinmin.notes.data.NoteSort
 import com.aungheinmin.notes.data.PinMode
@@ -100,6 +101,7 @@ fun SettingsScreen(
     val lineDividers by settings.lineDividers.collectAsStateWithLifecycle()
     val noteColors by settings.noteColors.collectAsStateWithLifecycle()
     val language by settings.language.collectAsStateWithLifecycle()
+    val autoBackup by settings.autoBackup.collectAsStateWithLifecycle()
     val accountState by account.state.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val context = LocalContext.current
@@ -189,6 +191,12 @@ fun SettingsScreen(
         AppLanguage.ENGLISH to stringResource(R.string.language_english),
         AppLanguage.BURMESE to stringResource(R.string.language_burmese),
     )
+    val autoBackups = listOf(
+        AutoBackupInterval.OFF to stringResource(R.string.auto_backup_off),
+        AutoBackupInterval.DAILY to stringResource(R.string.auto_backup_daily),
+        AutoBackupInterval.EVERY_3_DAYS to stringResource(R.string.auto_backup_every_3_days),
+        AutoBackupInterval.WEEKLY to stringResource(R.string.auto_backup_weekly),
+    )
     val sorts = listOf(
         NoteSort.EDITED to stringResource(R.string.sort_edited),
         NoteSort.CREATED to stringResource(R.string.sort_created),
@@ -264,6 +272,18 @@ fun SettingsScreen(
 
             item { SectionHeader(stringResource(R.string.drive_section)) }
             item { DriveRows(driveState, drive, vault, signedIn = driveEmail != null, driveAccess) }
+            if (driveEmail != null) {
+                item { SectionHeader(stringResource(R.string.auto_backup)) }
+                autoBackups.forEachIndexed { i, (value, label) ->
+                    item {
+                        ChoiceRow(i, autoBackups.size, label, selected = autoBackup == value) { settings.setAutoBackup(value) }
+                    }
+                }
+                item {
+                    val paused = driveState.autoPaused && autoBackup != AutoBackupInterval.OFF
+                    Footnote(stringResource(if (paused) R.string.auto_backup_paused else R.string.auto_backup_footnote))
+                }
+            }
 
             item { SectionHeader(stringResource(R.string.appearance)) }
             themes.forEachIndexed { i, (mode, label) ->

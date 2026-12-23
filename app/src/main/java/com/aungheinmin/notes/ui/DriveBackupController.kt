@@ -50,6 +50,8 @@ data class DriveUiState(
     val busyWithLocked: Boolean = false,
     val lastBackupAt: Long? = null,
     val lastLockedBackupAt: Long? = null,
+    /** Automatic backups stopped until a backup from Settings goes through. */
+    val autoPaused: Boolean = false,
     /** A key pair was just taken from Drive onto a phone with no PIN; Settings should offer to set one. */
     val needsPin: Boolean = false,
 )
@@ -67,7 +69,7 @@ class DriveBackupController(
     private val files: (String) -> DriveClient = ::HttpDriveFiles,
 ) {
     private val _state = MutableStateFlow(
-        DriveUiState(lastBackupAt = sync.lastBackupAt, lastLockedBackupAt = sync.lastLockedBackupAt),
+        sync.status.value.let { DriveUiState(lastBackupAt = it.lastBackupAt, lastLockedBackupAt = it.lastLockedBackupAt, autoPaused = it.autoPaused) },
     )
     val state: StateFlow<DriveUiState> = _state.asStateFlow()
 
@@ -93,6 +95,14 @@ class DriveBackupController(
     init {
         // Also runs at startup, which covers a session that expired while the app was closed.
         scope.launch { account.collect { if (it.driveEmail == null) forgetAccount() } }
+        // Automatic backups change these too, while Settings may be open.
+        scope.launch {
+            sync.status.collect { s ->
+                _state.update {
+                    it.copy(lastBackupAt = s.lastBackupAt, lastLockedBackupAt = s.lastLockedBackupAt, autoPaused = s.autoPaused)
+                }
+            }
+        }
     }
 
     private fun forgetAccount() = synchronized(lock) {
@@ -261,20 +271,20 @@ class DriveBackupController(
         when (outcome) {
             is DriveOutcome.BackedUp -> {
                 task = null
-                val text = when {
-                    outcome.copyFailed -> R.string.drive_backed_up_copy_failed
-                    outcome.upToDate -> R.string.drive_up_to_date
-                    outcome.lockedSame -> R.string.drive_backed_up_locked_same
-                    else -> R.string.drive_backed_up
-                }
-                _state.update {
-                    it.copy(lastBackupAt = outcome.at, lastLockedBackupAt = sync.lastLockedBackupAt, message = DriveMessage(text))
+                val merged = outcome.fromDrive
+                when {
+                    outcome.copyFailed -> message(R.string.drive_backed_up_copy_failed)
+                    merged != null && merged.conflicts > 0 ->
+                        message(R.string.drive_backed_up_merged_conflicts, merged.added, merged.updated, merged.conflicts)
+                    merged != null -> message(R.string.drive_backed_up_merged, merged.added, merged.updated)
+                    outcome.upToDate -> message(R.string.drive_up_to_date)
+                    outcome.lockedSame -> message(R.string.drive_backed_up_locked_same)
+                    else -> message(R.string.drive_backed_up)
                 }
             }
             is DriveOutcome.LockedBackedUp -> {
                 task = null
-                val text = if (outcome.upToDate) R.string.drive_up_to_date else R.string.drive_locked_backed_up
-                _state.update { it.copy(lastLockedBackupAt = sync.lastLockedBackupAt, message = DriveMessage(text)) }
+                message(if (outcome.upToDate) R.string.drive_up_to_date else R.string.drive_locked_backed_up)
             }
             is DriveOutcome.Restored -> {
                 task = null

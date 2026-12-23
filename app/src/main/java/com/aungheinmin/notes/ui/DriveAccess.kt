@@ -46,11 +46,7 @@ fun rememberDriveAccess(email: String?, onFailed: () -> Unit): ((String) -> Unit
         if (email == null) return@request
         // Google can answer after a sign-out, or after someone else has signed in.
         val then = { token: String -> if (currentEmail == email) onToken(token) }
-        val request = AuthorizationRequest.builder()
-            .setRequestedScopes(listOf(Scope(DRIVE_APPDATA_SCOPE), Scope(DRIVE_FILE_SCOPE)))
-            .setAccount(Account(email, "com.google"))
-            .build()
-        Identity.getAuthorizationClient(context).authorize(request)
+        Identity.getAuthorizationClient(context).authorize(driveAuthorization(email))
             .addOnSuccessListener { result ->
                 val intent = result.pendingIntent
                 val token = result.accessToken
@@ -66,3 +62,8 @@ fun rememberDriveAccess(email: String?, onFailed: () -> Unit): ((String) -> Unit
             .addOnFailureListener { if (currentEmail == email) failed() }
     }
 }
+
+fun driveAuthorization(email: String): AuthorizationRequest = AuthorizationRequest.builder()
+    .setRequestedScopes(listOf(Scope(DRIVE_APPDATA_SCOPE), Scope(DRIVE_FILE_SCOPE)))
+    .setAccount(Account(email, "com.google"))
+    .build()

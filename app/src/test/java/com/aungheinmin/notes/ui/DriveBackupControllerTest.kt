@@ -112,7 +112,7 @@ class DriveBackupControllerTest {
         account.value = signedIn("ada@example.com")
         controller.backUp("ada-token")
         awaitState { it.lastBackupAt != null }
-        assertEquals(setOf("last_backup", "last_sync"), prefs.all.keys)
+        assertEquals(setOf("last_backup", "last_sync", "seen"), prefs.all.keys)
         controller.chooseRestore()
         assertEquals(DrivePrompt.ChooseRestore, controller.state.value.prompt)
 

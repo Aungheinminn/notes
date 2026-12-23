@@ -229,6 +229,15 @@
     <string name="drive_locked_backed_up">Locked notes backed up to Google Drive</string>
     <string name="drive_backed_up_locked_same">Backed up. Locked notes haven’t changed, so they weren’t uploaded again.</string>
     <string name="drive_up_to_date">Already up to date</string>
+    <string name="drive_backed_up_merged">Backed up. %1$d notes added and %2$d updated from your other phones.</string>
+    <string name="drive_backed_up_merged_conflicts">Backed up. %1$d notes added and %2$d updated from your other phones. %3$d notes changed on both phones were kept as two copies.</string>
+    <string name="auto_backup">Automatic backup</string>
+    <string name="auto_backup_off">Off</string>
+    <string name="auto_backup_daily">Every day</string>
+    <string name="auto_backup_every_3_days">Every 3 days</string>
+    <string name="auto_backup_weekly">Every week</string>
+    <string name="auto_backup_footnote">Backs up the same way as Back up now, only on Wi-Fi and when the battery isn’t low. Android picks the exact time.</string>
+    <string name="auto_backup_paused">Automatic backup is paused because it needs you, for example to enter your recovery key. Tap Back up now to fix it.</string>
     <string name="drive_working">Working…</string>
     <string name="drive_restore">Restore from Drive</string>
     <string name="drive_new_recovery_key">New recovery key</string>

@@ -30,6 +30,9 @@ class Settings(context: Context) {
     private val _noteColors = MutableStateFlow(prefs.getBoolean(KEY_NOTE_COLORS, true))
     val noteColors: StateFlow<Boolean> = _noteColors.asStateFlow()
 
+    private val _autoBackup = MutableStateFlow(enumPref(KEY_AUTO_BACKUP, AutoBackupInterval.DAILY))
+    val autoBackup: StateFlow<AutoBackupInterval> = _autoBackup.asStateFlow()
+
     private val _language = MutableStateFlow(readLanguage(prefs))
     val language: StateFlow<AppLanguage> = _language.asStateFlow()
 
@@ -64,6 +67,11 @@ class Settings(context: Context) {
         _noteColors.value = enabled
     }
 
+    fun setAutoBackup(interval: AutoBackupInterval) {
+        prefs.edit().putString(KEY_AUTO_BACKUP, interval.name).apply()
+        _autoBackup.value = interval
+    }
+
     private inline fun <reified T : Enum<T>> enumPref(key: String, default: T): T =
         runCatching { enumValueOf<T>(prefs.getString(key, null)!!) }.getOrDefault(default)
 
@@ -75,6 +83,7 @@ class Settings(context: Context) {
         private const val KEY_GROUP_BY_DATE = "group_by_date"
         private const val KEY_LINE_DIVIDERS = "line_dividers"
         private const val KEY_NOTE_COLORS = "note_colors"
+        private const val KEY_AUTO_BACKUP = "auto_backup"
 
         private fun readLanguage(prefs: SharedPreferences) =
             runCatching { AppLanguage.valueOf(prefs.getString(KEY_LANGUAGE, null)!!) }.getOrDefault(AppLanguage.SYSTEM)
