@@ -1,0 +1,156 @@
+package com.aungheinmin.notes.data
+
+import androidx.room.withTransaction
+
+/** Turns the database into a [Backup] and merges one back in. Locked notes go both ways still sealed. */
+class Backups(private val database: NotesDatabase, private val clock: () -> Long = System::currentTimeMillis) {
+    private val dao = database.backupDao()
+
+    suspend fun hasLockedNotes(): Boolean = dao.hasLockedNotes()
+
+    suspend fun snapshot(vaultKeyId: String?): Backup = database.withTransaction {
+        val folders = dao.folders()
+        val labels = dao.labels()
+        val notes = dao.notes()
+        val folderUids = folders.associate { it.id to it.uid }
+        val labelUids = labels.associate { it.id to it.uid }
+        val noteLabels = dao.noteLabels().groupBy({ it.noteId }, { labelUids[it.labelId] })
+        Backup(
+            exportedAt = clock(),
+            vaultKeyId = vaultKeyId.takeIf { notes.any { it.locked } },
+            folders = folders.map { BackupFolder(it.uid, it.name) },
+            labels = labels.map { BackupLabel(it.uid, it.name) },
+            notes = notes.map { n ->
+                BackupNote(
+                    uid = n.uid,
+                    folder = folderUids[n.folderId] ?: DEFAULT_FOLDER_UID,
+                    body = n.body,
+                    doc = n.doc,
+                    createdAt = n.createdAt,
+                    updatedAt = n.updatedAt,
+                    changedAt = n.changedAt,
+                    pinned = n.pinned,
+                    color = n.color,
+                    locked = n.locked,
+                    deletedAt = n.deletedAt,
+                    labels = noteLabels[n.id].orEmpty().filterNotNull(),
+                )
+            },
+        )
+    }
+
+    /**
+     * Notes are matched by uid. When both copies exist, the one changed last wins whole. If both were changed
+     * since this phone last synced ([lastSyncAt]) and their text differs, the losing text is kept as a separate
+     * note so neither edit is lost. Notes in the backup's Recently deleted that this phone never had are skipped
+     * when merging. Folders and labels are matched by uid, then by name; a merge keeps this phone's names.
+     */
+    suspend fun restore(backup: Backup, mode: RestoreMode, lastSyncAt: Long): RestoreSummary = database.withTransaction {
+        if (mode == RestoreMode.REPLACE) {
+            dao.deleteAllNotes()
+            dao.deleteAllLabels()
+            dao.deleteFoldersButDefault()
+        }
+        val folderIds = matchFolders(backup.folders, rename = mode == RestoreMode.REPLACE)
+        val labelIds = matchLabels(backup.labels)
+        val local = dao.notes().associateBy { it.uid }
+        val localLabels = dao.noteLabels().groupBy({ it.noteId }, { it.labelId })
+        var added = 0
+        var updated = 0
+        var conflicts = 0
+        for (theirs in backup.notes) {
+            val folderId = folderIds[theirs.folder] ?: DEFAULT_FOLDER_ID
+            val labels = theirs.labels.mapNotNull { labelIds[it] }
+            val mine = local[theirs.uid]
+            if (mine == null) {
+                if (mode == RestoreMode.MERGE && theirs.deletedAt != null) continue
+                insert(theirs.toNote(folderId), labels)
+                added++
+                continue
+            }
+            if (theirs.changedAt == mine.changedAt) continue
+            val theirsNewer = theirs.changedAt > mine.changedAt
+            val bothEdited = mine.changedAt > lastSyncAt && theirs.changedAt > lastSyncAt &&
+                mine.deletedAt == null && theirs.deletedAt == null &&
+                (mine.body != theirs.body || mine.doc != theirs.doc)
+            if (bothEdited) {
+                conflicts++
+                if (theirsNewer) {
+                    insert(mine.copy(id = 0, uid = newUid()), localLabels[mine.id].orEmpty())
+                } else {
+                    insert(theirs.toNote(folderId).copy(uid = newUid()), labels)
+                }
+            }
+            if (theirsNewer) {
+                dao.updateNote(theirs.toNote(folderId).copy(id = mine.id))
+                dao.clearLabels(mine.id)
+                dao.insertNoteLabels(labels.map { NoteLabel(mine.id, it) })
+                updated++
+            }
+        }
+        RestoreSummary(added, updated, conflicts)
+    }
+
+    /** Runs every locked note's sealed text through [transform], for when the vault's key pair changes. */
+    suspend fun reseal(transform: (String) -> String) = database.withTransaction {
+        dao.lockedNotes().forEach { note ->
+            val body = transform(note.body)
+            if (body != note.body) dao.writeSealedBody(note.id, body)
+        }
+    }
+
+    private suspend fun insert(note: Note, labels: List<Long>) {
+        val id = dao.insertNote(note)
+        dao.insertNoteLabels(labels.map { NoteLabel(id, it) })
+    }
+
+    /** Remote uid to local folder id. A folder matched by name takes the backup's uid, so later merges match. */
+    private suspend fun matchFolders(folders: List<BackupFolder>, rename: Boolean): Map<String, Long> {
+        val local = dao.folders()
+        val remoteUids = folders.map { it.uid }.toSet()
+        val ids = mutableMapOf<String, Long>()
+        for (f in folders) {
+            val match = local.firstOrNull { it.uid == f.uid }
+                ?: local.firstOrNull { it.name.equals(f.name, ignoreCase = true) && it.uid !in remoteUids && it.id !in ids.values }
+            if (match == null) {
+                ids[f.uid] = dao.insertFolder(Folder(name = f.name, uid = f.uid))
+                continue
+            }
+            if (match.uid != f.uid) dao.setFolderUid(match.id, f.uid)
+            if (rename && match.name != f.name) dao.renameFolder(match.id, f.name)
+            ids[f.uid] = match.id
+        }
+        return ids
+    }
+
+    private suspend fun matchLabels(labels: List<BackupLabel>): Map<String, Long> {
+        val local = dao.labels()
+        val remoteUids = labels.map { it.uid }.toSet()
+        val ids = mutableMapOf<String, Long>()
+        for (l in labels) {
+            val match = local.firstOrNull { it.uid == l.uid }
+                ?: local.firstOrNull { it.name.equals(l.name, ignoreCase = true) && it.uid !in remoteUids && it.id !in ids.values }
+            if (match == null) {
+                ids[l.uid] = dao.insertLabel(Label(name = l.name, uid = l.uid))
+                continue
+            }
+            if (match.uid != l.uid) dao.setLabelUid(match.id, l.uid)
+            ids[l.uid] = match.id
+        }
+        return ids
+    }
+
+    private fun BackupNote.toNote(folderId: Long) = Note(
+        folderId = folderId,
+        body = body,
+        doc = doc,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        pinned = pinned,
+        deletedAt = deletedAt,
+        color = color,
+        locked = locked,
+        uid = uid,
+        changedAt = changedAt,
+    )
+}

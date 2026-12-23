@@ -1,0 +1,191 @@
+package com.aungheinmin.notes.data
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** One phone's database, with its own clock. */
+class TestPhone(context: Context, val name: String, vault: Vault? = null) {
+    var now = 1_000L
+    val database = NotesDatabase.create(context, name)
+    val repository = NotesRepository(database, CoroutineScope(Dispatchers.Unconfined), vault) { now }
+    val backups = Backups(database) { now }
+
+    suspend fun notes(folderId: Long? = null): List<Note> = repository.notes(folderId, "").first()
+
+    suspend fun deleted(): List<Note> = repository.deleted().first()
+
+    suspend fun folders(): List<FolderSummary> = repository.folderSummaries().first()
+
+    suspend fun labelsOf(noteId: Long): List<String> = repository.noteLabels().first()[noteId].orEmpty().map { it.name }
+}
+
+@RunWith(RobolectricTestRunner::class)
+// SDK 35+ needs JDK 21 under Robolectric; CI runs JDK 17.
+@Config(sdk = [34])
+class BackupMergeTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val phones = mutableListOf<TestPhone>()
+
+    private fun phone(name: String) = TestPhone(context, name.also { context.deleteDatabase(it) }).also { phones += it }
+
+    @After
+    fun close() {
+        phones.forEach {
+            it.database.close()
+            context.deleteDatabase(it.name)
+        }
+    }
+
+    @Test
+    fun anEmptyPhoneGetsEverythingButTheBackupsDeletedNotes() = runBlocking {
+        val a = phone("a.db")
+        val work = a.repository.createFolder("Work")
+        val home = a.repository.createLabel("Home")!!
+        val plan = a.repository.createNote(work, "Plan\nsteps")
+        a.repository.setPinned(plan, true)
+        a.repository.setColor(listOf(plan), NoteColor.BLUE)
+        a.repository.setLabel(plan, home, true)
+        a.repository.createNote(DEFAULT_FOLDER_ID, "Groceries")
+        a.repository.delete(listOf(a.repository.createNote(DEFAULT_FOLDER_ID, "Old")))
+
+        val b = phone("b.db")
+        val summary = b.backups.restore(a.backups.snapshot(null), RestoreMode.MERGE, lastSyncAt = 0)
+
+        assertEquals(RestoreSummary(added = 2, updated = 0, conflicts = 0), summary)
+        val bWork = b.folders().single { it.name == "Work" }.id
+        val copied = b.notes(bWork).single()
+        assertEquals("Plan\nsteps", copied.body)
+        assertTrue(copied.pinned)
+        assertEquals(NoteColor.BLUE.ordinal, copied.color)
+        assertEquals(listOf("Home"), b.labelsOf(copied.id))
+        assertEquals(listOf("Groceries"), b.notes(DEFAULT_FOLDER_ID).map { it.body })
+        assertTrue(b.deleted().isEmpty())
+    }
+
+    @Test
+    fun restoringTwiceAddsNothing() = runBlocking {
+        val a = phone("a.db")
+        a.repository.createNote(DEFAULT_FOLDER_ID, "Plan")
+        val b = phone("b.db")
+        val backup = a.backups.snapshot(null)
+
+        b.backups.restore(backup, RestoreMode.MERGE, 0)
+        val again = b.backups.restore(backup, RestoreMode.MERGE, 0)
+
+        assertEquals(RestoreSummary(0, 0, 0), again)
+        assertEquals(1, b.notes().size)
+    }
+
+    @Test
+    fun theLaterChangeWinsEvenWhenItIsNotTheText() = runBlocking {
+        val a = phone("a.db")
+        val id = a.repository.createNote(DEFAULT_FOLDER_ID, "Plan")
+        val b = phone("b.db")
+        b.backups.restore(a.backups.snapshot(null), RestoreMode.MERGE, 0)
+        val synced = b.now
+
+        b.now = 2_000
+        val onB = b.notes().single().id
+        b.repository.setPinned(onB, true)
+        a.backups.restore(b.backups.snapshot(null), RestoreMode.MERGE, synced)
+
+        assertTrue(a.repository.get(id)!!.pinned)
+        assertEquals(1, a.notes().size)
+    }
+
+    @Test
+    fun anOlderCopyInTheBackupDoesNotUndoALaterEdit() = runBlocking {
+        val a = phone("a.db")
+        val id = a.repository.createNote(DEFAULT_FOLDER_ID, "Plan")
+        val old = a.backups.snapshot(null)
+
+        a.now = 2_000
+        a.repository.saveContent(id, "Plan v2", null)
+        val summary = a.backups.restore(old, RestoreMode.MERGE, lastSyncAt = 1_500)
+
+        assertEquals(RestoreSummary(0, 0, 0), summary)
+        assertEquals("Plan v2", a.repository.get(id)!!.body)
+    }
+
+    @Test
+    fun editsOnBothPhonesKeepBothTexts() = runBlocking {
+        val a = phone("a.db")
+        val id = a.repository.createNote(DEFAULT_FOLDER_ID, "Plan")
+        val b = phone("b.db")
+        b.backups.restore(a.backups.snapshot(null), RestoreMode.MERGE, 0)
+        val synced = 1_000L
+
+        a.now = 2_000
+        a.repository.saveContent(id, "Plan from A", null)
+        b.now = 3_000
+        b.repository.saveContent(b.notes().single().id, "Plan from B", null)
+        val summary = a.backups.restore(b.backups.snapshot(null), RestoreMode.MERGE, synced)
+
+        assertEquals(RestoreSummary(0, 1, 1), summary)
+        assertEquals(setOf("Plan from A", "Plan from B"), a.notes().map { it.body }.toSet())
+        assertEquals("Plan from B", a.repository.get(id)!!.body)
+    }
+
+    @Test
+    fun aDeleteOnOnePhoneReachesTheOther() = runBlocking {
+        val a = phone("a.db")
+        val id = a.repository.createNote(DEFAULT_FOLDER_ID, "Plan")
+        val b = phone("b.db")
+        b.backups.restore(a.backups.snapshot(null), RestoreMode.MERGE, 0)
+
+        a.now = 2_000
+        a.repository.delete(listOf(id))
+        b.backups.restore(a.backups.snapshot(null), RestoreMode.MERGE, 1_000)
+
+        assertTrue(b.notes().isEmpty())
+        assertEquals(listOf("Plan"), b.deleted().map { it.body })
+    }
+
+    @Test
+    fun foldersAndLabelsWithTheSameNameAreJoinedUp() = runBlocking {
+        val a = phone("a.db")
+        val aWork = a.repository.createFolder("Work")
+        val aHome = a.repository.createLabel("Home")!!
+        val note = a.repository.createNote(aWork, "Plan")
+        a.repository.setLabel(note, aHome, true)
+        val b = phone("b.db")
+        val bWork = b.repository.createFolder("work")
+        b.repository.createLabel("HOME")
+
+        b.backups.restore(a.backups.snapshot(null), RestoreMode.MERGE, 0)
+
+        assertEquals(listOf("Notes", "work"), b.folders().map { it.name })
+        assertEquals(listOf("Plan"), b.notes(bWork).map { it.body })
+        assertEquals(listOf("HOME"), b.labelsOf(b.notes(bWork).single().id))
+        val again = b.backups.snapshot(null)
+        assertEquals(a.backups.snapshot(null).folders.map { it.uid }.toSet(), again.folders.map { it.uid }.toSet())
+    }
+
+    @Test
+    fun replaceMakesThePhoneMatchTheBackup() = runBlocking {
+        val a = phone("a.db")
+        a.repository.createFolder("Work")
+        a.repository.createNote(DEFAULT_FOLDER_ID, "From A")
+        a.repository.delete(listOf(a.repository.createNote(DEFAULT_FOLDER_ID, "Trashed on A")))
+        val b = phone("b.db")
+        b.repository.createFolder("Only on B")
+        b.repository.createNote(DEFAULT_FOLDER_ID, "Only on B")
+
+        b.backups.restore(a.backups.snapshot(null), RestoreMode.REPLACE, 0)
+
+        assertEquals(listOf("Notes", "Work"), b.folders().map { it.name })
+        assertEquals(listOf("From A"), b.notes().map { it.body })
+        assertEquals(listOf("Trashed on A"), b.deleted().map { it.body })
+    }
+}

@@ -1,0 +1,154 @@
+package com.aungheinmin.notes.data
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+class FakeDrive : DriveFiles {
+    val files = mutableMapOf<String, ByteArray>()
+
+    override suspend fun read(name: String): ByteArray? = files[name]
+
+    override suspend fun write(name: String, bytes: ByteArray, mimeType: String) {
+        files[name] = bytes
+    }
+
+    override suspend fun rename(from: String, to: String): Boolean {
+        val bytes = files.remove(from) ?: return false
+        files[to] = bytes
+        return true
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+// SDK 35+ needs JDK 21 under Robolectric; CI runs JDK 17.
+@Config(sdk = [34])
+class LockedBackupTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val drive = FakeDrive()
+    private val phones = mutableListOf<Phone>()
+
+    /** A phone with its own database, vault and Drive settings, all signed in to the same Google account. */
+    private inner class Phone(name: String) {
+        private val vaultPrefs = context.getSharedPreferences("vault-$name", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
+        private val drivePrefs = context.getSharedPreferences("drive-$name", Context.MODE_PRIVATE).also { it.edit().clear().commit() }
+        val vault = testVault(vaultPrefs, FakeDeviceLock())
+        val phone = TestPhone(context, "$name.db".also { context.deleteDatabase(it) }, vault)
+        val sync = DriveSync(phone.backups, vault, drivePrefs) { phone.now }
+        val repository get() = phone.repository
+
+        suspend fun lockedBodies(): List<String> = repository.notes(null, "", null, locked = true).first().map { it.body }
+    }
+
+    private fun phone(name: String) = Phone(name).also { phones += it }
+
+    @After
+    fun close() {
+        phones.forEach {
+            it.phone.database.close()
+            context.deleteDatabase(it.phone.name)
+        }
+    }
+
+    /** Phone A with a locked note, backed up along with a recovery key. Returns the key. */
+    private suspend fun backedUpPhoneA(a: Phone): String {
+        a.vault.savePin("1234")
+        a.repository.lock(listOf(a.repository.createNote(DEFAULT_FOLDER_ID, "A secret\nsunflower")))
+        a.repository.createNote(DEFAULT_FOLDER_ID, "Groceries")
+        assertEquals(DriveOutcome.NeedsRecoveryKey, a.sync.backUp(drive))
+        val created = a.sync.createRecoveryKey(drive, a.vault.keys()!!) as DriveOutcome.RecoveryKeyCreated
+        assertTrue(a.sync.backUp(drive) is DriveOutcome.BackedUp)
+        return created.code
+    }
+
+    @Test
+    fun lockedNotesLeaveThePhoneStillSealed() = runBlocking {
+        val a = phone("a")
+        backedUpPhoneA(a)
+
+        val backup = Backup.decode(drive.files[Backup.NAME]!!)
+        val locked = backup.notes.single { it.locked }
+        assertTrue(Vault.isSealed(locked.body))
+        assertFalse(locked.body.contains("sunflower"))
+        assertEquals(a.vault.keyId, backup.vaultKeyId)
+        assertFalse(String(drive.files[VaultKeyFile.NAME]!!).contains("sunflower"))
+    }
+
+    @Test
+    fun aNewPhoneOpensThemWithTheRecoveryKeyOnly() = runBlocking {
+        val code = backedUpPhoneA(phone("a"))
+        val b = phone("b")
+
+        val asked = b.sync.restore(drive, RestoreMode.MERGE) as DriveOutcome.NeedsKeyFromDrive
+        assertEquals(AdoptResult.WRONG_KEY, b.sync.adopt(asked.keyFile, RecoveryKey.generate(), null))
+        assertFalse(b.vault.exists)
+
+        assertEquals(AdoptResult.DONE, b.sync.adopt(asked.keyFile, code.lowercase(), null))
+        assertTrue(b.sync.restore(drive, RestoreMode.MERGE) is DriveOutcome.Restored)
+
+        assertEquals(listOf("A secret\nsunflower"), b.lockedBodies())
+        b.vault.savePin("5678")
+        b.vault.close()
+        assertTrue(b.lockedBodies().isEmpty())
+        assertEquals(PinCheck.Right, b.vault.unlockWithPin("5678"))
+        assertEquals(listOf("A secret\nsunflower"), b.lockedBodies())
+    }
+
+    @Test
+    fun aPhoneWithItsOwnLockedNotesMovesThemToTheSharedKey() = runBlocking {
+        val code = backedUpPhoneA(phone("a"))
+        val b = phone("b")
+        b.vault.savePin("5678")
+        b.repository.lock(listOf(b.repository.createNote(DEFAULT_FOLDER_ID, "B secret")))
+        b.vault.close()
+
+        val asked = b.sync.restore(drive, RestoreMode.MERGE) as DriveOutcome.NeedsKeyFromDrive
+        assertEquals(AdoptResult.VAULT_CLOSED, b.sync.adopt(asked.keyFile, code, null))
+        b.vault.unlockWithPin("5678")
+        val keys = b.vault.keys()!!
+        b.vault.close()
+        assertEquals(AdoptResult.DONE, b.sync.adopt(asked.keyFile, code, keys))
+        assertTrue(b.sync.restore(drive, RestoreMode.MERGE) is DriveOutcome.Restored)
+
+        assertEquals(phones[0].vault.keyId, b.vault.keyId)
+        assertEquals(PinCheck.Right, b.vault.unlockWithPin("5678"))
+        assertEquals(setOf("A secret\nsunflower", "B secret"), b.lockedBodies().toSet())
+        assertTrue(b.sync.backUp(drive) is DriveOutcome.BackedUp)
+    }
+
+    @Test
+    fun anotherPhonesKeyInDriveIsNeverReplaced() = runBlocking {
+        backedUpPhoneA(phone("a"))
+        val keyFile = drive.files[VaultKeyFile.NAME]!!.copyOf()
+        val b = phone("b")
+        b.vault.savePin("5678")
+        b.repository.lock(listOf(b.repository.createNote(DEFAULT_FOLDER_ID, "B secret")))
+
+        assertTrue(b.sync.backUp(drive) is DriveOutcome.NeedsKeyFromDrive)
+        assertTrue(b.sync.createRecoveryKey(drive, b.vault.keys()!!) is DriveOutcome.NeedsKeyFromDrive)
+        assertTrue(keyFile.contentEquals(drive.files[VaultKeyFile.NAME]!!))
+    }
+
+    @Test
+    fun theLastBackupIsKeptOneStepBack() = runBlocking {
+        val a = phone("a")
+        a.repository.createNote(DEFAULT_FOLDER_ID, "First")
+        a.sync.backUp(drive)
+        a.phone.now = 2_000
+        a.repository.createNote(DEFAULT_FOLDER_ID, "Second")
+        a.sync.backUp(drive)
+
+        assertEquals(1, Backup.decode(drive.files[Backup.PREVIOUS_NAME]!!).notes.size)
+        assertEquals(2, Backup.decode(drive.files[Backup.NAME]!!).notes.size)
+        assertEquals(2_000L, a.sync.lastBackupAt)
+    }
+}

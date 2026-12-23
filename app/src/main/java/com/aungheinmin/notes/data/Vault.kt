@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.SecureRandom
@@ -48,6 +49,9 @@ interface DeviceLock {
     fun wrap(secret: ByteArray): ByteArray?
     fun unwrap(wrapped: ByteArray): ByteArray?
 }
+
+/** The keys of an open vault, taken while it is open; see [Vault.keys]. */
+class VaultKeys internal constructor(internal val privateKey: PrivateKey, internal val unlockKey: ByteArray)
 
 /**
  * The keys behind locked notes. Each locked note is sealed with its own random AES key, and that key with the
@@ -163,6 +167,83 @@ class Vault(
 
     data class Sealed(val body: String, val doc: String?)
 
+    /** Names the key pair, so a backup can tell whether this phone's vault is the one that sealed its notes. */
+    val keyId: String? get() = prefs.getString(KEY_PUBLIC, null)?.let(::keyIdOf)
+
+    /**
+     * The open vault's keys, for work that carries on after the PIN screen has gone and closed the vault. Null
+     * while it is closed.
+     */
+    fun keys(): VaultKeys? {
+        val private = privateKey ?: return null
+        val unlock = unlockKey ?: return null
+        return VaultKeys(private, unlock.copyOf())
+    }
+
+    /** The key file for Google Drive: the key pair, with the private half locked by [recoveryKey]. */
+    fun exportKey(keys: VaultKeys, recoveryKey: String): String =
+        VaultKeyFile.create(prefs.getString(KEY_PUBLIC, null)!!, keys.privateKey.encoded, recoveryKey)
+
+    /**
+     * Readies this phone to take the key pair in [keyFile], made on another phone. [keys] must be this phone's
+     * open vault when it has one, so notes sealed here can be sealed again for the new pair. Null when
+     * [recoveryKey] doesn't open the file.
+     */
+    fun prepareAdopt(keyFile: String, recoveryKey: String, keys: VaultKeys?): Adoption? {
+        require(!exists || keys != null) { "This phone's vault must be open to replace its keys" }
+        val file = VaultKeyFile.parse(keyFile)
+        val encoded = file.openPrivateKey(recoveryKey) ?: return null
+        val factory = KeyFactory.getInstance("RSA")
+        return Adoption(
+            publicKey = file.publicKey,
+            newPublic = factory.generatePublic(X509EncodedKeySpec(decode(file.publicKey))),
+            newPrivate = factory.generatePrivate(PKCS8EncodedKeySpec(encoded)),
+            oldPrivate = keys?.privateKey,
+            unlockKey = keys?.unlockKey,
+        )
+    }
+
+    /**
+     * Switches to the adopted key pair, kept under this phone's unlock key so the PIN and phone lock still open it.
+     * A phone with no vault gets a new unlock key, a phone-lock copy of it, and is left open so a PIN can be set.
+     * Call it after every locked note has gone through [Adoption.reseal].
+     */
+    fun commitAdopt(adoption: Adoption) {
+        val hadVault = exists
+        val key = adoption.unlockKey ?: random(32)
+        prefs.edit()
+            .putString(KEY_PUBLIC, adoption.publicKey)
+            .putString(KEY_PRIVATE, encode(aesSeal(SecretKeySpec(key, "AES"), adoption.newPrivate.encoded)))
+            .commit()
+        noteKeys.clear()
+        if (!hadVault) addPhoneCopy(key)
+        if (!hadVault || isOpen) openWith(key)
+    }
+
+    class Adoption internal constructor(
+        internal val publicKey: String,
+        private val newPublic: PublicKey,
+        internal val newPrivate: PrivateKey,
+        private val oldPrivate: PrivateKey?,
+        internal val unlockKey: ByteArray?,
+    ) {
+        val keyId: String get() = keyIdOf(publicKey)
+
+        /**
+         * The note sealed for the adopted pair. Only the note's own key is wrapped again; the text stays as it
+         * was. Notes already sealed for the new pair, such as ones from the backup or a run cut short, are left
+         * alone, and so are notes neither key opens.
+         */
+        fun reseal(body: String): String {
+            if (!isSealed(body)) return body
+            val (wrapped, text) = body.removePrefix(SEALED_PREFIX).split('.', limit = 2).takeIf { it.size == 2 } ?: return body
+            if (runCatching { rsa(Cipher.DECRYPT_MODE, newPrivate).doFinal(decode(wrapped)) }.isSuccess) return body
+            val old = oldPrivate ?: return body
+            val noteKey = runCatching { rsa(Cipher.DECRYPT_MODE, old).doFinal(decode(wrapped)) }.getOrNull() ?: return body
+            return SEALED_PREFIX + encode(rsa(Cipher.ENCRYPT_MODE, newPublic).doFinal(noteKey)) + "." + text
+        }
+    }
+
     private fun create() {
         val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
         val key = random(32)
@@ -198,6 +279,9 @@ class Vault(
 
         fun isSealed(body: String) = body.startsWith(SEALED_PREFIX)
 
+        fun keyIdOf(publicKey: String): String =
+            MessageDigest.getInstance("SHA-256").digest(decode(publicKey)).take(16).joinToString("") { "%02x".format(it) }
+
         fun create(context: Context): Vault =
             Vault(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE), ::keystoreMac, KeystoreDeviceLock(context))
 
@@ -224,22 +308,22 @@ private fun rsa(mode: Int, key: java.security.Key): Cipher =
 
 private const val IV_BYTES = 12
 
-private fun aesSeal(key: SecretKey, plain: ByteArray): ByteArray {
+internal fun aesSeal(key: SecretKey, plain: ByteArray): ByteArray {
     val iv = random(IV_BYTES)
     val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv)) }
     return iv + cipher.doFinal(plain)
 }
 
-private fun aesOpen(key: SecretKey, sealed: ByteArray): ByteArray {
+internal fun aesOpen(key: SecretKey, sealed: ByteArray): ByteArray {
     val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
         init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, sealed, 0, IV_BYTES))
     }
     return cipher.doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
 }
 
-private fun random(size: Int) = ByteArray(size).also { SecureRandom().nextBytes(it) }
-private fun encode(bytes: ByteArray): String = Base64.getEncoder().encodeToString(bytes)
-private fun decode(text: String): ByteArray = Base64.getDecoder().decode(text)
+internal fun random(size: Int) = ByteArray(size).also { SecureRandom().nextBytes(it) }
+internal fun encode(bytes: ByteArray): String = Base64.getEncoder().encodeToString(bytes)
+internal fun decode(text: String): ByteArray = Base64.getDecoder().decode(text)
 
 /**
  * An RSA key pair in the Android Keystore whose private half only works for a short while after the phone's

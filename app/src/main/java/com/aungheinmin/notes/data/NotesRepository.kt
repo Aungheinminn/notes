@@ -86,9 +86,11 @@ class NotesRepository(
         if (!labelNameTaken(name, except = id)) labels.rename(id, name.trim())
     }
 
-    suspend fun deleteLabel(id: Long) = labels.delete(id)
-    suspend fun setLabel(noteId: Long, labelId: Long, on: Boolean) =
+    suspend fun deleteLabel(id: Long) = labels.delete(id, clock())
+    suspend fun setLabel(noteId: Long, labelId: Long, on: Boolean) {
         if (on) labels.attach(noteId, labelId) else labels.detach(noteId, labelId)
+        labels.touchNote(noteId, clock())
+    }
 
     suspend fun get(id: Long): Note? = notes.get(id)?.let(::reveal)
 
@@ -121,8 +123,8 @@ class NotesRepository(
         if (vault?.isOpen == false && notes.get(id)?.locked == true) return
         notes.discard(id)
     }
-    suspend fun setPinned(id: Long, pinned: Boolean) = notes.setPinned(id, pinned)
-    suspend fun setColor(ids: List<Long>, color: NoteColor) = notes.setColor(ids, color.ordinal)
+    suspend fun setPinned(id: Long, pinned: Boolean) = notes.setPinned(id, pinned, clock())
+    suspend fun setColor(ids: List<Long>, color: NoteColor) = notes.setColor(ids, color.ordinal, clock())
     /**
      * Seals and hides the notes. Needs no PIN: sealing only takes the vault's public key. Returns the notes as they
      * were, for [undoLock].
@@ -131,19 +133,19 @@ class NotesRepository(
         val before = ids.mapNotNull { notes.get(it) }.filter { !it.locked }
         before.forEach { note ->
             val sealed = vault?.seal(note.body, note.doc)
-            notes.writeLocked(note.id, sealed?.body ?: note.body, sealed?.doc ?: note.doc, true)
+            notes.writeLocked(note.id, sealed?.body ?: note.body, sealed?.doc ?: note.doc, true, clock())
         }
         return before
     }
 
-    suspend fun undoLock(before: List<Note>) = before.forEach { notes.writeLocked(it.id, it.body, it.doc, false) }
+    suspend fun undoLock(before: List<Note>) = before.forEach { notes.writeLocked(it.id, it.body, it.doc, false, clock()) }
 
     /** Only works while the vault is open; false if a note couldn't be opened. */
     suspend fun unlock(ids: List<Long>): Boolean {
         var all = true
         ids.mapNotNull { notes.get(it) }.filter { it.locked }.forEach { raw ->
             val note = reveal(raw)
-            if (note == null) all = false else notes.writeLocked(note.id, note.body, note.doc, false)
+            if (note == null) all = false else notes.writeLocked(note.id, note.body, note.doc, false, clock())
         }
         return all
     }
@@ -158,9 +160,9 @@ class NotesRepository(
         if (!note.locked || v == null || !Vault.isSealed(note.body)) return note
         return v.open(note.body, note.doc)?.let { (body, doc) -> note.copy(body = body, doc = doc) }
     }
-    suspend fun move(ids: List<Long>, folderId: Long) = notes.move(ids, folderId)
+    suspend fun move(ids: List<Long>, folderId: Long) = notes.move(ids, folderId, clock())
     suspend fun delete(ids: List<Long>) = notes.markDeleted(ids, clock())
-    suspend fun restore(ids: List<Long>) = notes.restore(ids)
+    suspend fun restore(ids: List<Long>) = notes.restore(ids, clock())
     suspend fun deleteForever(ids: List<Long>) = notes.deleteForever(ids)
     suspend fun emptyDeleted() = notes.emptyDeleted()
     suspend fun purgeExpired() = notes.purgeDeletedBefore(deletedCutoff(clock()))

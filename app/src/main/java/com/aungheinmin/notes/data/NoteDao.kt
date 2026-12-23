@@ -48,28 +48,28 @@ interface NoteDao {
     /** Leaves updatedAt alone when nothing changed, so opening a note doesn't move it to the top. */
     @Query(
         """
-        UPDATE notes SET body = :body, doc = :doc, updatedAt = :at
+        UPDATE notes SET body = :body, doc = :doc, updatedAt = :at, changedAt = :at
         WHERE id = :id AND (body != :body OR doc IS NOT :doc)
         """
     )
     suspend fun updateContent(id: Long, body: String, doc: String?, at: Long)
 
-    @Query("UPDATE notes SET pinned = :pinned WHERE id = :id")
-    suspend fun setPinned(id: Long, pinned: Boolean)
+    @Query("UPDATE notes SET pinned = :pinned, changedAt = :at WHERE id = :id")
+    suspend fun setPinned(id: Long, pinned: Boolean, at: Long)
 
-    @Query("UPDATE notes SET color = :color WHERE id IN (:ids)")
-    suspend fun setColor(ids: List<Long>, color: Int)
+    @Query("UPDATE notes SET color = :color, changedAt = :at WHERE id IN (:ids)")
+    suspend fun setColor(ids: List<Long>, color: Int, at: Long)
 
     /** Locking and unlocking swap the text for its sealed form, or back, without touching updatedAt. */
-    @Query("UPDATE notes SET body = :body, doc = :doc, locked = :locked WHERE id = :id")
-    suspend fun writeLocked(id: Long, body: String, doc: String?, locked: Boolean)
+    @Query("UPDATE notes SET body = :body, doc = :doc, locked = :locked, changedAt = :at WHERE id = :id")
+    suspend fun writeLocked(id: Long, body: String, doc: String?, locked: Boolean, at: Long)
 
     /** For sealed text, which is new bytes on every save; the caller has already checked the note changed. */
-    @Query("UPDATE notes SET body = :body, doc = :doc, updatedAt = :at WHERE id = :id")
+    @Query("UPDATE notes SET body = :body, doc = :doc, updatedAt = :at, changedAt = :at WHERE id = :id")
     suspend fun writeContent(id: Long, body: String, doc: String?, at: Long)
 
-    @Query("UPDATE notes SET folderId = :folderId WHERE id IN (:ids)")
-    suspend fun move(ids: List<Long>, folderId: Long)
+    @Query("UPDATE notes SET folderId = :folderId, changedAt = :at WHERE id IN (:ids)")
+    suspend fun move(ids: List<Long>, folderId: Long, at: Long)
 
     /** For notes left empty, which skip Recently deleted. */
     @Query("DELETE FROM notes WHERE id = :id")
@@ -81,11 +81,11 @@ interface NoteDao {
     @Query("SELECT COUNT(*) FROM notes WHERE deletedAt IS NOT NULL")
     fun observeDeletedCount(): Flow<Int>
 
-    @Query("UPDATE notes SET deletedAt = :at WHERE id IN (:ids)")
+    @Query("UPDATE notes SET deletedAt = :at, changedAt = :at WHERE id IN (:ids)")
     suspend fun markDeleted(ids: List<Long>, at: Long)
 
-    @Query("UPDATE notes SET deletedAt = NULL WHERE id IN (:ids)")
-    suspend fun restore(ids: List<Long>)
+    @Query("UPDATE notes SET deletedAt = NULL, changedAt = :at WHERE id IN (:ids)")
+    suspend fun restore(ids: List<Long>, at: Long)
 
     /** Only touches notes already in Recently deleted, so a stale id can never remove a live note. */
     @Query("DELETE FROM notes WHERE id IN (:ids) AND deletedAt IS NOT NULL")

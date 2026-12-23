@@ -2,7 +2,9 @@
 <!-- Android 11 and lower. Notes don't sync to any server, so this backup is the only copy that survives a lost phone. -->
 <!-- Only the database is included. Shared preferences stay out, above all the "account" file: a sign-in session
      restored onto another phone would be a token that phone never earned. Android only allows an exclude inside
-     an included path, so leaving the domain out is how it's kept out. -->
+     an included path, so leaving the domain out is how it's kept out. The "vault" file stays out too: its keys
+     only open with this phone's Keystore, so locked notes restored this way open once the recovery key from a
+     Google Drive backup is entered. -->
 <full-backup-content>
     <!-- The whole folder, so notes.db travels with its -wal file. -->
     <include domain="database" path="." />

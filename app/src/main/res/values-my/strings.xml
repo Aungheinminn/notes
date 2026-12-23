@@ -123,7 +123,7 @@
     <string name="line_dividers_hint">မှတ်စုအားလုံးတွင် စာကြောင်းတိုင်းအောက်၌ မျဉ်းဆွဲပေးပါသည်။</string>
     <string name="note_colors_setting">မှတ်စုအရောင်များ</string>
     <string name="note_colors_setting_hint">ပိတ်ထားပါက မှတ်စုများတွင် အရောင်မပြတော့ဘဲ အရောင်ပြောင်း၍လည်း မရပါ။ ပြန်ဖွင့်သည့်အခါ မှတ်စုများ၏ အရောင်များ ပြန်ပေါ်လာပါမည်။</string>
-    <string name="settings_footer">မှတ်စုများကို ဤဖုန်းတွင်သာ သိမ်းထားပါသည်။</string>
+    <string name="settings_footer">မှတ်စုများကို ဤဖုန်းတွင် သိမ်းထားပါသည်။</string>
 
     <string name="account">အကောင့်</string>
     <string name="sign_in_with_google">Google ဖြင့် ဝင်မည်</string>
@@ -213,4 +213,41 @@
     </plurals>
     <string name="phone_lock_failed">ဖုန်းလော့ခ်ဖြင့် လော့ခ်ချထားသော မှတ်စုများကို ဖွင့်၍မရပါ။ ထပ်စမ်းပါ။</string>
     <string name="remove_pin_needs_screen_lock">ဖုန်းတွင် မျက်နှာပြင်လော့ခ်ကို အရင်သတ်မှတ်ပါ။ PIN မရှိလျှင် ၎င်းဖြင့် လော့ခ်ချထားသော မှတ်စုများကို ဖွင့်ရပါမည်။</string>
+    <string name="drive_section">Google Drive</string>
+    <string name="drive_back_up">ယခု အရန်သိမ်းမည်</string>
+    <string name="drive_working">လုပ်ဆောင်နေသည်…</string>
+    <string name="drive_restore">Drive မှ ပြန်ယူမည်</string>
+    <string name="drive_new_recovery_key">ပြန်ဖွင့်ကုဒ် အသစ်</string>
+    <string name="drive_footnote">မှတ်စုအားလုံးကို သင့် Google Drive ရှိ ဝှက်ထားသော အက်ပ်ဖိုင်တွဲတွင် သိမ်းပါသည်။ လော့ခ်ချထားသော မှတ်စုများသည် ကုဒ်ဝှက်ထားလျက် ရှိနေပါမည်။</string>
+    <string name="drive_last_backup">နောက်ဆုံး အရန်သိမ်းချိန် %1$s</string>
+    <string name="drive_backed_up">Google Drive သို့ အရန်သိမ်းပြီးပါပြီ</string>
+    <string name="drive_restored">ပြန်ယူပြီးပါပြီ။ %1$d ခု ထည့်ပြီး %2$d ခု ပြင်ဆင်ပြီး။</string>
+    <string name="drive_restored_conflicts">ပြန်ယူပြီးပါပြီ။ %1$d ခု ထည့်ပြီး %2$d ခု ပြင်ဆင်ပြီး။ ဖုန်းနှစ်လုံးစလုံးတွင် ပြင်ထားသော မှတ်စု %3$d ခုကို မိတ္တူနှစ်ခုအဖြစ် ထားပေးပါသည်။</string>
+    <string name="drive_no_backup">Google Drive တွင် အရန်သိမ်းထားခြင်း မရှိသေးပါ။</string>
+    <string name="drive_offline">Google Drive သို့ ချိတ်ဆက်၍မရပါ။ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပါ။</string>
+    <string name="drive_access_failed">Google Drive သုံးခွင့် မရပါ။</string>
+    <string name="drive_unreadable">Google Drive ရှိ အရန်ဖိုင်ကို ဖတ်၍မရပါ။ Notes ဗားရှင်းအသစ်ဖြင့် သိမ်းထားခြင်း ဖြစ်နိုင်ပါသည်။</string>
+    <string name="drive_key_missing">အရန်ဖိုင်တွင် လော့ခ်ချထားသော မှတ်စုများ ပါသော်လည်း Google Drive တွင် ၎င်းတို့ကို ဖွင့်မည့်ကီး မရှိပါ။</string>
+    <string name="drive_vault_closed">လော့ခ်ချထားသော မှတ်စုများ မပွင့်ပါ။ ထပ်စမ်းပါ။</string>
+    <string name="drive_key_adopted">ယခု ဤဖုန်းတွင် သင့်အခြားဖုန်းများမှ လော့ခ်ချထားသော မှတ်စုများကို ဖွင့်နိုင်ပါပြီ။</string>
+    <string name="drive_new_recovery_key_made">ပြန်ဖွင့်ကုဒ်အသစ် သိမ်းပြီးပါပြီ။ ကုဒ်အဟောင်း အလုပ်မလုပ်တော့ပါ။</string>
+    <string name="drive_continue">ဆက်လုပ်မည်</string>
+    <string name="restore_title">Google Drive မှ ပြန်ယူမည်</string>
+    <string name="restore_message">ပေါင်းမည် သည် ဤဖုန်းရှိ မှတ်စုများကို ထားပြီး အရန်ဖိုင်မှ မှတ်စုများကို ထည့်ပေးပါသည်။ အစားထိုးမည် သည် ဤဖုန်းကို အရန်ဖိုင်အတိုင်း ဖြစ်စေပါသည်။</string>
+    <string name="restore_merge">ပေါင်းမည်</string>
+    <string name="restore_replace">အစားထိုးမည်</string>
+    <string name="replace_title">ဤဖုန်းရှိ မှတ်စုများကို အစားထိုးမလား။</string>
+    <string name="replace_message">ဤဖုန်းရှိ မှတ်စု၊ ဖိုင်တွဲနှင့် တံဆိပ်အားလုံးကို အရန်ဖိုင်ဖြင့် အစားထိုးပါမည်။ အရန်ဖိုင်တွင် မပါသော မှတ်စုများ အပြီးပျောက်သွားပါမည်။</string>
+    <string name="recovery_key_intro_title">ပြန်ဖွင့်ကုဒ် ပြုလုပ်မည်</string>
+    <string name="recovery_key_intro_message">လော့ခ်ချထားသော မှတ်စုများကို လော့ခ်ချထားလျက်ပင် အရန်သိမ်းပါသည်။ အခြားဖုန်းတွင် ဖွင့်ရန် ပြန်ဖွင့်ကုဒ် လိုပါမည်။ PIN ထည့်ပြီးနောက် Notes က ၎င်းကို တစ်ကြိမ်သာ ပြပါမည်။</string>
+    <string name="recovery_key_title">သင့် ပြန်ဖွင့်ကုဒ်</string>
+    <string name="recovery_key_message">၎င်းကို ချရေးထားပါ သို့မဟုတ် စကားဝှက်မန်နေဂျာတွင် သိမ်းပါ။ အခြားဖုန်းတွင် လော့ခ်ချထားသော မှတ်စုများကို ဖွင့်နိုင်သည့် တစ်ခုတည်းသော နည်းလမ်းဖြစ်ပြီး Notes က ထပ်မပြတော့ပါ။</string>
+    <string name="recovery_key_saved">သိမ်းပြီးပါပြီ</string>
+    <string name="copy">ကူးမည်</string>
+    <string name="new_recovery_key_title">ပြန်ဖွင့်ကုဒ် အသစ်ပြုလုပ်မလား။</string>
+    <string name="new_recovery_key_message">ပြန်ဖွင့်ကုဒ်အဟောင်း အလုပ်မလုပ်တော့ပါ။ ကုဒ်ပျောက်သွားပါက ဤဖုန်းက လော့ခ်ချထားသော မှတ်စုများကို ဖွင့်နိုင်ဆဲတွင် ပြုလုပ်ပါ။</string>
+    <string name="enter_recovery_key_title">ပြန်ဖွင့်ကုဒ် ထည့်ပါ</string>
+    <string name="enter_recovery_key_message">သင့် Google Drive တွင် အခြားဖုန်းမှ လော့ခ်ချထားသော မှတ်စုများ ရှိပါသည်။ ထိုဖုန်းတွင် Notes ပြခဲ့သော ပြန်ဖွင့်ကုဒ်ကို ထည့်ပါ။</string>
+    <string name="recovery_key_hint">XXXX-XXXX-XXXX-XXXX-XXXX-XXXX</string>
+    <string name="recovery_key_wrong">ပြန်ဖွင့်ကုဒ် မကိုက်ညီပါ။ စစ်ဆေးပြီး ထပ်စမ်းပါ။</string>
 </resources>

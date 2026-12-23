@@ -65,13 +65,15 @@ private sealed interface Screen : Serializable {
 
     /**
      * [then] is the flow a Forgot PIN reset came from, [lockNoteId] the note waiting to be locked once a first PIN
-     * exists, and [changedNotice] says the PIN was just reset.
+     * exists, and [changedNotice] says the PIN was just reset. [returnAfter] unlocks only to hand the open vault
+     * to the screen below, such as a Google Drive backup, instead of showing Locked notes.
      */
     data class Pin(
         val mode: PinMode,
         val then: PinMode? = null,
         val lockNoteId: Long? = null,
         val changedNotice: Boolean = false,
+        val returnAfter: Boolean = false,
     ) : Screen
     data object Labels : Screen
     data object RecentlyDeleted : Screen
@@ -112,6 +114,7 @@ class MainActivity : ComponentActivity() {
         val settings = app.settings
         val account = app.account
         val vault = app.vault
+        val drive = app.drive
         setContent {
             val themeMode by settings.themeMode.collectAsStateWithLifecycle()
             val sort by settings.sort.collectAsStateWithLifecycle()
@@ -162,6 +165,8 @@ class MainActivity : ComponentActivity() {
                     afterPhoneCheck = { if (vault.unlockWithPhone()) then() else toast(R.string.phone_lock_failed) }
                     phoneCheck()
                 }
+                // Not saved: after process death the PIN screen just goes back to where it came from.
+                var afterVaultOpen by remember { mutableStateOf<(() -> Unit)?>(null) }
                 val push = { s: Screen -> stack = stack + s }
                 val replaceTop = { s: Screen -> stack = stack.dropLast(1) + s }
                 val pop = {
@@ -233,12 +238,19 @@ class MainActivity : ComponentActivity() {
                                 PinMode.CHANGE -> stringResource(R.string.change_pin)
                                 PinMode.REMOVE -> stringResource(R.string.remove_pin)
                                 PinMode.CREATE -> stringResource(if (screen.lockNoteId != null) R.string.lock_note else R.string.set_up_pin)
-                                PinMode.UNLOCK, PinMode.RESET -> null
+                                PinMode.UNLOCK, PinMode.RESET -> if (screen.returnAfter) stringResource(R.string.drive_section) else null
                             },
                             showChangedNotice = screen.changedNotice,
                             onDone = {
                                 when (screen.mode) {
-                                    PinMode.UNLOCK -> replaceTop(Screen.LockedNotes)
+                                    PinMode.UNLOCK -> if (screen.returnAfter) {
+                                        val then = afterVaultOpen
+                                        afterVaultOpen = null
+                                        then?.invoke()
+                                        pop()
+                                    } else {
+                                        replaceTop(Screen.LockedNotes)
+                                    }
                                     PinMode.CREATE -> {
                                         val id = screen.lockNoteId
                                         if (id != null) repository.scope.launch { repository.lock(listOf(id)) }
@@ -253,7 +265,7 @@ class MainActivity : ComponentActivity() {
                                         if (then != null && (then == PinMode.UNLOCK || then == PinMode.REMOVE)) {
                                             // Opened by the phone's lock only to set the PIN; getting in takes the new PIN.
                                             vault.close()
-                                            replaceTop(Screen.Pin(then, changedNotice = true))
+                                            replaceTop(Screen.Pin(then, changedNotice = true, returnAfter = screen.returnAfter))
                                         } else {
                                             message = R.string.pin_changed
                                             pop()
@@ -262,7 +274,11 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onForgotVerified = {
-                                if (vault.unlockWithPhone()) replaceTop(Screen.Pin(PinMode.RESET, then = screen.mode)) else toast(R.string.phone_lock_failed)
+                                if (vault.unlockWithPhone()) {
+                                    replaceTop(Screen.Pin(PinMode.RESET, then = screen.mode, returnAfter = screen.returnAfter))
+                                } else {
+                                    toast(R.string.phone_lock_failed)
+                                }
                             },
                             onClose = pop,
                         )
@@ -299,11 +315,24 @@ class MainActivity : ComponentActivity() {
                         settings = settings,
                         account = account,
                         vault = vault,
+                        drive = drive,
                         onBack = pop,
                         onPin = { mode ->
                             // A PIN set up again after it was removed needs the vault opened by the phone's lock.
                             if (mode == PinMode.CREATE && vault.exists) withPhone { push(Screen.Pin(mode)) } else push(Screen.Pin(mode))
                         },
+                        onOpenVault = { then ->
+                            when {
+                                vault.isOpen -> then()
+                                vault.hasPin.value -> {
+                                    afterVaultOpen = then
+                                    push(Screen.Pin(PinMode.UNLOCK, returnAfter = true))
+                                }
+                                vault.exists -> withPhone(then)
+                                else -> then()
+                            }
+                        },
+                        onSetUpPin = { push(Screen.Pin(PinMode.CREATE)) },
                         message = message,
                         onMessageShown = { message = null },
                     )
