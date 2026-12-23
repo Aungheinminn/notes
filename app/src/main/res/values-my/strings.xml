@@ -231,6 +231,7 @@
     <string name="drive_access_failed">Google Drive သုံးခွင့် မရပါ။</string>
     <string name="drive_unreadable">Google Drive ရှိ အရန်ဖိုင်ကို ဖတ်၍မရပါ။ Notes ဗားရှင်းအသစ်ဖြင့် သိမ်းထားခြင်း ဖြစ်နိုင်ပါသည်။</string>
     <string name="drive_key_missing">အရန်ဖိုင်တွင် လော့ခ်ချထားသော မှတ်စုများ ပါသော်လည်း Google Drive တွင် ၎င်းတို့ကို ဖွင့်မည့်ကီး မရှိပါ။</string>
+    <string name="drive_key_damaged">Google Drive ရှိ ကီးဖိုင်ကို ပြောင်းလဲထားခြင်း သို့မဟုတ် ပျက်စီးနေခြင်းကြောင့် Notes က မသုံးခဲ့ပါ။ ဤဖုန်းရှိ မှတ်စုများ မပြောင်းလဲပါ။</string>
     <string name="drive_vault_closed">လော့ခ်ချထားသော မှတ်စုများ မပွင့်ပါ။ ထပ်စမ်းပါ။</string>
     <string name="drive_key_adopted">ယခု ဤဖုန်းတွင် သင့်အခြားဖုန်းများမှ လော့ခ်ချထားသော မှတ်စုများကို ဖွင့်နိုင်ပါပြီ။</string>
     <string name="drive_new_recovery_key_made">ပြန်ဖွင့်ကုဒ်အသစ် သိမ်းပြီးပါပြီ။ ကုဒ်အဟောင်း အလုပ်မလုပ်တော့ပါ။</string>

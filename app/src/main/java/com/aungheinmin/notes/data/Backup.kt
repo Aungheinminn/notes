@@ -61,6 +61,7 @@ data class Backup(
 
     companion object {
         const val NAME = "notes-backup.json.gz"
+        /** Where test builds kept the backup before last; deleted on the next backup. */
         const val PREVIOUS_NAME = "notes-backup.prev.json.gz"
         const val FORMAT = 1
 

@@ -7,8 +7,8 @@ Kotlin, Jetpack Compose (Material 3), Room. Notes are stored on the device in a 
 
 Google Drive backup works only while you are signed in with Google in Settings, and uses that same account. It talks to Google directly; our backend never sees notes. The backup itself goes to the hidden app-data folder (`drive.appdata` scope), which only this app can read:
 
-- `notes-backup.json.gz`: every folder, label and note. Locked notes are copied as stored, still encrypted. The backup before it is kept as `notes-backup.prev.json.gz`.
-- `vault-key.json`: the locked-notes key pair, with the private key encrypted by a 24-character recovery key that Notes shows once and never stores. Another phone on the same Google account enters it once to open locked notes, then uses its own PIN.
+- `notes-backup.json.gz`: every folder, label and note. Locked notes are copied as stored, still encrypted. Each backup is uploaded as a new file before the old one is deleted, so no older copy or file version keeps a note readable after it's locked.
+- `vault-key.json`: the locked-notes key pair, with the private key encrypted by a 24-character recovery key that Notes shows once and never stores. The public key is bound into that encryption, and a phone taking the pair checks that the two halves match, so a swapped key can't make it lock notes for someone else. Another phone on the same Google account enters it once to open locked notes, then uses its own PIN.
 
 Each backup also copies every note that isn't locked or deleted to **My Drive → Notes → *folder* → *title*.txt** (`drive.file` scope, which only reaches files the app made), so notes can be read in Drive without the app. This copy only goes one way; restore always reads the hidden backup. `drive-mirror.json` in the hidden folder records which Drive file is which note, so every phone updates the same files.
 

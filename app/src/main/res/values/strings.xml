@@ -239,6 +239,7 @@
     <string name="drive_access_failed">Notes didn’t get access to Google Drive.</string>
     <string name="drive_unreadable">The backup in Google Drive couldn’t be read. It may be from a newer version of Notes.</string>
     <string name="drive_key_missing">The backup has locked notes, but Google Drive has no key to open them.</string>
+    <string name="drive_key_damaged">The key file in Google Drive was changed or damaged, so Notes didn’t use it. Your notes on this phone are unchanged.</string>
     <string name="drive_vault_closed">Locked notes didn’t open. Try again.</string>
     <string name="drive_key_adopted">This phone can now open locked notes from your other phones.</string>
     <string name="drive_new_recovery_key_made">New recovery key saved. The old one no longer works.</string>

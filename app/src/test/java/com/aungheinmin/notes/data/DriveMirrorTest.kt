@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -41,6 +42,11 @@ class FakeDriveTree : DriveTree {
     override suspend fun trash(id: String) {
         writes++
         items[id]?.trashed = true
+    }
+
+    override suspend fun delete(id: String) {
+        writes++
+        items.remove(id)
     }
 
     private fun add(item: Item): String {
@@ -141,6 +147,22 @@ class DriveMirrorTest {
         tree.writes = 0
         sync(a)
         assertEquals(0, tree.writes)
+    }
+
+    @Test
+    fun lockingANoteDeletesItsFileForGoodWhileDeletingTrashesIt() = runBlocking {
+        val a = phone("a.db")
+        val secret = a.repository.createNote(DEFAULT_FOLDER_ID, "Secret")
+        val old = a.repository.createNote(DEFAULT_FOLDER_ID, "Old")
+        sync(a)
+
+        a.repository.lock(listOf(secret))
+        a.repository.delete(listOf(old))
+        sync(a)
+
+        assertTrue(tree.visible().isEmpty())
+        assertEquals(listOf("Old.txt"), tree.items.values.filter { !it.folder }.map { it.name })
+        assertTrue(tree.items.values.single { !it.folder }.trashed)
     }
 
     @Test
