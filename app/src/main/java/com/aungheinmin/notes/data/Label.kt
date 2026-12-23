@@ -1,14 +1,16 @@
 package com.aungheinmin.notes.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "labels")
+@Entity(tableName = "labels", indices = [Index("uid", unique = true)])
 data class Label(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
+    @ColumnInfo(defaultValue = "") val uid: String = newUid(),
 )
 
 /**

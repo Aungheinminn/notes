@@ -49,12 +49,20 @@ abstract class LabelDao {
     @Query("DELETE FROM note_labels WHERE labelId = :id")
     protected abstract suspend fun detachAll(id: Long)
 
+    @Query("UPDATE notes SET changedAt = :at WHERE id IN (SELECT noteId FROM note_labels WHERE labelId = :id)")
+    protected abstract suspend fun touchNotesWith(id: Long, at: Long)
+
+    /** Label changes don't touch the notes table, but a backup merge has to see them as a change to the note. */
+    @Query("UPDATE notes SET changedAt = :at WHERE id = :noteId")
+    abstract suspend fun touchNote(noteId: Long, at: Long)
+
     @Query("DELETE FROM labels WHERE id = :id")
     protected abstract suspend fun deleteRow(id: Long)
 
     /** The notes stay as they are; only their links to this label go. */
     @Transaction
-    open suspend fun delete(id: Long) {
+    open suspend fun delete(id: Long, at: Long) {
+        touchNotesWith(id, at)
         detachAll(id)
         deleteRow(id)
     }

@@ -1,0 +1,219 @@
+package com.aungheinmin.notes.ui
+
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
+import android.os.PersistableBundle
+import android.text.format.DateUtils
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aungheinmin.notes.R
+import com.aungheinmin.notes.data.RestoreMode
+import com.aungheinmin.notes.data.Vault
+
+/** The Google Drive rows in Settings. [access] gets a Drive token, then runs what it's given. */
+@Composable
+fun DriveRows(state: DriveUiState, drive: DriveBackupController, vault: Vault, access: ((String) -> Unit) -> Unit) {
+    val busy = state.busy
+    val rows = if (vault.exists) 3 else 2
+    GroupedRow(index = 0, count = rows, onClick = { access { drive.backUp(it) } }, enabled = !busy) {
+        Text(
+            stringResource(if (busy) R.string.drive_working else R.string.drive_back_up),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (busy) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+    }
+    GroupedRow(index = 1, count = rows, onClick = { drive.chooseRestore() }, enabled = !busy) {
+        Text(stringResource(R.string.drive_restore), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Icon(NotesIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (vault.exists) {
+        GroupedRow(index = 2, count = rows, onClick = { drive.confirmNewRecoveryKey() }, enabled = !busy) {
+            Text(stringResource(R.string.drive_new_recovery_key), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        }
+    }
+    val last = state.lastBackupAt
+    val footnote = stringResource(R.string.drive_footnote)
+    Text(
+        if (last == null) footnote else stringResource(R.string.drive_last_backup, relativeTime(last)) + "\n" + footnote,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp),
+    )
+}
+
+private fun relativeTime(at: Long): String =
+    DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+
+/**
+ * The questions a backup or restore can stop to ask. [openVault] asks for the PIN (or the phone's lock) and runs
+ * its argument while the vault is open, so the keys can be taken.
+ */
+@Composable
+fun DriveDialogs(
+    state: DriveUiState,
+    drive: DriveBackupController,
+    vault: Vault,
+    access: ((String) -> Unit) -> Unit,
+    openVault: (() -> Unit) -> Unit,
+) {
+    when (val prompt = state.prompt) {
+        null -> Unit
+        DrivePrompt.ChooseRestore -> AlertDialog(
+            onDismissRequest = drive::dismissPrompt,
+            title = { Text(stringResource(R.string.restore_title)) },
+            text = { Text(stringResource(R.string.restore_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    drive.hidePrompt()
+                    access { drive.restore(it, RestoreMode.MERGE) }
+                }) { Text(stringResource(R.string.restore_merge)) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = drive::dismissPrompt) { Text(stringResource(R.string.cancel)) }
+                    TextButton(onClick = drive::confirmReplace) {
+                        Text(stringResource(R.string.restore_replace), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+        )
+        DrivePrompt.ConfirmReplace -> AlertDialog(
+            onDismissRequest = drive::dismissPrompt,
+            title = { Text(stringResource(R.string.replace_title)) },
+            text = { Text(stringResource(R.string.replace_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    drive.hidePrompt()
+                    access { drive.restore(it, RestoreMode.REPLACE) }
+                }) { Text(stringResource(R.string.restore_replace), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = drive::dismissPrompt) { Text(stringResource(R.string.cancel)) } },
+        )
+        DrivePrompt.ExplainRecoveryKey -> AlertDialog(
+            onDismissRequest = drive::dismissPrompt,
+            title = { Text(stringResource(R.string.recovery_key_intro_title)) },
+            text = { Text(stringResource(R.string.recovery_key_intro_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    drive.hidePrompt()
+                    openVault { drive.createRecoveryKey(vault.keys()) }
+                }) { Text(stringResource(R.string.drive_continue)) }
+            },
+            dismissButton = { TextButton(onClick = drive::dismissPrompt) { Text(stringResource(R.string.cancel)) } },
+        )
+        DrivePrompt.ConfirmNewRecoveryKey -> AlertDialog(
+            onDismissRequest = drive::dismissPrompt,
+            title = { Text(stringResource(R.string.new_recovery_key_title)) },
+            text = { Text(stringResource(R.string.new_recovery_key_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    drive.dismissPrompt()
+                    access { token ->
+                        drive.setToken(token)
+                        openVault { drive.createRecoveryKey(vault.keys()) }
+                    }
+                }) { Text(stringResource(R.string.drive_continue)) }
+            },
+            dismissButton = { TextButton(onClick = drive::dismissPrompt) { Text(stringResource(R.string.cancel)) } },
+        )
+        is DrivePrompt.ShowRecoveryKey -> {
+            val context = LocalContext.current
+            AlertDialog(
+                // Closing by accident would lose the only chance to see the key.
+                onDismissRequest = {},
+                title = { Text(stringResource(R.string.recovery_key_title)) },
+                text = {
+                    Column {
+                        Text(stringResource(R.string.recovery_key_message))
+                        SelectionContainer {
+                            Text(
+                                prompt.code,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 18.sp,
+                                modifier = Modifier.padding(top = 16.dp),
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = drive::recoveryKeySaved) { Text(stringResource(R.string.recovery_key_saved)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { copySecret(context, prompt.code) }) { Text(stringResource(R.string.copy)) }
+                },
+            )
+        }
+        is DrivePrompt.EnterRecoveryKey -> {
+            var code by rememberSaveable { mutableStateOf("") }
+            AlertDialog(
+                onDismissRequest = drive::dismissPrompt,
+                title = { Text(stringResource(R.string.enter_recovery_key_title)) },
+                text = {
+                    Column {
+                        Text(stringResource(R.string.enter_recovery_key_message))
+                        OutlinedTextField(
+                            value = code,
+                            onValueChange = { code = it },
+                            singleLine = true,
+                            isError = prompt.wrong,
+                            placeholder = { Text(stringResource(R.string.recovery_key_hint), fontFamily = FontFamily.Monospace) },
+                            supportingText = { if (prompt.wrong) Text(stringResource(R.string.recovery_key_wrong)) },
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
+                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val entered = code
+                        if (!drive.checkRecoveryKey(entered)) return@TextButton
+                        drive.hidePrompt()
+                        if (vault.exists) openVault { drive.adopt(entered, vault.keys()) } else drive.adopt(entered, null)
+                    }) { Text(stringResource(R.string.drive_continue)) }
+                },
+                dismissButton = { TextButton(onClick = drive::dismissPrompt) { Text(stringResource(R.string.cancel)) } },
+            )
+        }
+    }
+}
+
+private fun copySecret(context: Context, text: String) {
+    val clip = ClipData.newPlainText(context.getString(R.string.recovery_key_title), text)
+    // Keeps the key out of the clipboard preview Android 13 and up show on screen.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+    }
+    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
+}

@@ -81,8 +81,13 @@ fun SettingsScreen(
     settings: Settings,
     account: AccountRepository,
     vault: Vault,
+    drive: DriveBackupController,
     onBack: () -> Unit,
     onPin: (PinMode) -> Unit,
+    /** Asks for the PIN, or the phone's lock, and runs its argument while the vault is open. */
+    onOpenVault: (() -> Unit) -> Unit,
+    /** Sets a first PIN on a vault that is already open. */
+    onSetUpPin: () -> Unit,
     message: Int? = null,
     onMessageShown: () -> Unit = {},
 ) {
@@ -105,14 +110,35 @@ fun SettingsScreen(
 
     LaunchedEffect(Unit) { account.refresh() }
 
-    fun showMessage(@StringRes message: Int, retry: (() -> Unit)? = null) {
+    fun showText(message: String, retry: (() -> Unit)? = null) {
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
             val result = snackbar.showSnackbar(
-                context.getString(message),
+                message,
                 actionLabel = retry?.let { context.getString(R.string.retry) },
             )
             if (result == SnackbarResult.ActionPerformed) retry?.invoke()
+        }
+    }
+
+    fun showMessage(@StringRes message: Int, retry: (() -> Unit)? = null) = showText(context.getString(message), retry)
+
+    val driveState by drive.state.collectAsStateWithLifecycle()
+    val driveAccess = rememberDriveAccess((accountState as? AccountState.SignedIn)?.email) {
+        showMessage(R.string.drive_access_failed)
+    }
+
+    LaunchedEffect(driveState.message) {
+        driveState.message?.let {
+            showText(context.getString(it.text, *it.args.toTypedArray()))
+            drive.messageShown()
+        }
+    }
+
+    LaunchedEffect(driveState.needsPin) {
+        if (driveState.needsPin) {
+            drive.pinOffered()
+            onSetUpPin()
         }
     }
 
@@ -234,6 +260,9 @@ fun SettingsScreen(
                 }
             }
 
+            item { SectionHeader(stringResource(R.string.drive_section)) }
+            item { DriveRows(driveState, drive, vault, driveAccess) }
+
             item { SectionHeader(stringResource(R.string.appearance)) }
             themes.forEachIndexed { i, (mode, label) ->
                 item {
@@ -322,6 +351,8 @@ fun SettingsScreen(
             item { Footnote(stringResource(R.string.settings_footer), top = 24.dp) }
         }
     }
+
+    DriveDialogs(driveState, drive, vault, driveAccess, onOpenVault)
 
     if (confirmRemovePin) {
         AlertDialog(

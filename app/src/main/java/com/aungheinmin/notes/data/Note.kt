@@ -5,13 +5,14 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import java.util.UUID
 
 @Entity(
     tableName = "notes",
     foreignKeys = [
         ForeignKey(entity = Folder::class, parentColumns = ["id"], childColumns = ["folderId"], onDelete = ForeignKey.CASCADE),
     ],
-    indices = [Index("folderId")],
+    indices = [Index("folderId"), Index("uid", unique = true)],
 )
 data class Note(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -31,7 +32,16 @@ data class Note(
     val doc: String? = null,
     /** Hidden from every list, count and search; only the Locked notes list shows it. */
     @ColumnInfo(defaultValue = "0") val locked: Boolean = false,
+    /** Names the note across phones, since [id] is only unique on one phone. */
+    @ColumnInfo(defaultValue = "") val uid: String = newUid(),
+    /**
+     * When anything about the note last changed: text, pin, color, labels, folder, lock or trash. [updatedAt] only
+     * moves for text, because lists sort by it; merging a backup needs to know about the rest too.
+     */
+    @ColumnInfo(defaultValue = "0") val changedAt: Long = updatedAt,
 )
+
+fun newUid(): String = UUID.randomUUID().toString().replace("-", "")
 
 /** The first non-blank line, or null when the note is empty. */
 fun noteTitle(body: String): String? =

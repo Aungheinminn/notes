@@ -1,0 +1,133 @@
+package com.aungheinmin.notes.data
+
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+
+class BackupFormatException(message: String) : Exception(message)
+
+data class BackupFolder(val uid: String, val name: String)
+
+data class BackupLabel(val uid: String, val name: String)
+
+/** A note as stored: a locked note's [body] and [doc] stay sealed. [folder] and [labels] are uids. */
+data class BackupNote(
+    val uid: String,
+    val folder: String,
+    val body: String,
+    val doc: String?,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val changedAt: Long,
+    val pinned: Boolean,
+    val color: Int,
+    val locked: Boolean,
+    val deletedAt: Long?,
+    val labels: List<String>,
+)
+
+/**
+ * Everything in the app, as `notes-backup.json.gz` in Google Drive. [vaultKeyId] names the key pair that sealed
+ * the locked notes, or is null when there were none.
+ */
+data class Backup(
+    val exportedAt: Long,
+    val vaultKeyId: String?,
+    val folders: List<BackupFolder>,
+    val labels: List<BackupLabel>,
+    val notes: List<BackupNote>,
+) {
+    val hasLockedNotes: Boolean get() = notes.any { it.locked }
+
+    fun toJson(): String = JSONObject()
+        .put("format", FORMAT)
+        .put("exportedAt", exportedAt)
+        .put("vaultKeyId", vaultKeyId ?: JSONObject.NULL)
+        .put("folders", JSONArray(folders.map { JSONObject().put("uid", it.uid).put("name", it.name) }))
+        .put("labels", JSONArray(labels.map { JSONObject().put("uid", it.uid).put("name", it.name) }))
+        .put("notes", JSONArray(notes.map { it.toJson() }))
+        .toString()
+
+    fun encode(): ByteArray {
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { it.write(toJson().toByteArray()) }
+        return out.toByteArray()
+    }
+
+    companion object {
+        const val NAME = "notes-backup.json.gz"
+        const val PREVIOUS_NAME = "notes-backup.prev.json.gz"
+        const val FORMAT = 1
+
+        fun decode(bytes: ByteArray): Backup {
+            val json = try {
+                GZIPInputStream(ByteArrayInputStream(bytes)).use { String(it.readBytes()) }
+            } catch (e: IOException) {
+                throw BackupFormatException("Not a backup file: ${e.message}")
+            }
+            return parse(json)
+        }
+
+        fun parse(json: String): Backup = try {
+            val o = JSONObject(json)
+            val format = o.getInt("format")
+            // A newer app may have added things this one would silently drop, so it doesn't guess.
+            if (format > FORMAT) throw BackupFormatException("Made by a newer version of Notes (format $format)")
+            Backup(
+                exportedAt = o.getLong("exportedAt"),
+                vaultKeyId = o.optString("vaultKeyId").takeIf { !o.isNull("vaultKeyId") && it.isNotEmpty() },
+                folders = o.getJSONArray("folders").objects().map { BackupFolder(it.getString("uid"), it.getString("name")) },
+                labels = o.getJSONArray("labels").objects().map { BackupLabel(it.getString("uid"), it.getString("name")) },
+                notes = o.getJSONArray("notes").objects().map(::noteFromJson),
+            )
+        } catch (e: JSONException) {
+            throw BackupFormatException("Not a backup file: ${e.message}")
+        }
+
+        private fun BackupNote.toJson(): JSONObject = JSONObject()
+            .put("uid", uid)
+            .put("folder", folder)
+            .put("body", body)
+            .put("doc", doc ?: JSONObject.NULL)
+            .put("createdAt", createdAt)
+            .put("updatedAt", updatedAt)
+            .put("changedAt", changedAt)
+            .put("pinned", pinned)
+            .put("color", color)
+            .put("locked", locked)
+            .put("deletedAt", deletedAt ?: JSONObject.NULL)
+            .put("labels", JSONArray(labels))
+
+        private fun noteFromJson(o: JSONObject) = BackupNote(
+            uid = o.getString("uid"),
+            folder = o.getString("folder"),
+            body = o.getString("body"),
+            doc = if (o.isNull("doc")) null else o.getString("doc"),
+            createdAt = o.getLong("createdAt"),
+            updatedAt = o.getLong("updatedAt"),
+            changedAt = o.getLong("changedAt"),
+            pinned = o.getBoolean("pinned"),
+            color = o.getInt("color"),
+            locked = o.getBoolean("locked"),
+            deletedAt = if (o.isNull("deletedAt")) null else o.getLong("deletedAt"),
+            labels = o.getJSONArray("labels").let { a -> (0 until a.length()).map { a.getString(it) } },
+        )
+
+        private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
+    }
+}
+
+enum class RestoreMode {
+    /** Keeps this phone's notes and adds or updates from the backup, newest change winning. */
+    MERGE,
+
+    /** Makes this phone match the backup exactly. */
+    REPLACE,
+}
+
+data class RestoreSummary(val added: Int, val updated: Int, val conflicts: Int)

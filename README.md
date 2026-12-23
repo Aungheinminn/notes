@@ -3,9 +3,18 @@ Android notes app in the spirit of Apple Notes: folders, pinned notes, search, a
 
 ## Stack
 
-Kotlin, Jetpack Compose (Material 3), Room. Notes are stored on the device in a local SQLite database (`notes.db`) and are never uploaded.
+Kotlin, Jetpack Compose (Material 3), Room. Notes are stored on the device in a local SQLite database (`notes.db`). They leave the phone only when you back up to Google Drive from Settings.
 
-The only network use is the optional Google sign-in in Settings, which talks to the backend in [notes-backend](https://github.com/Aungheinminn/notes-backend). Signing in creates a session and nothing else: no notes are sent. The server keeps only the Google account's ID (`sub`); the phone keeps the session token plus the name, email and photo address to show in Settings, in a preferences file that is left out of backups and device transfer. Signed out, the app works exactly as before.
+Google Drive backup talks to Google directly; our backend never sees notes. The backup itself goes to the hidden app-data folder (`drive.appdata` scope), which only this app can read:
+
+- `notes-backup.json.gz`: every folder, label and note. Locked notes are copied as stored, still encrypted. The backup before it is kept as `notes-backup.prev.json.gz`.
+- `vault-key.json`: the locked-notes key pair, with the private key encrypted by a 24-character recovery key that Notes shows once and never stores. Another phone on the same Google account enters it once to open locked notes, then uses its own PIN.
+
+Each backup also copies every note that isn't locked or deleted to **My Drive → Notes → *folder* → *title*.txt** (`drive.file` scope, which only reaches files the app made), so notes can be read in Drive without the app. This copy only goes one way; restore always reads the hidden backup. `drive-mirror.json` in the hidden folder records which Drive file is which note, so every phone updates the same files.
+
+Restore can **merge** (matched by note, the latest change wins, and when both phones edited a note since they last synced both texts are kept) or **replace** this phone's notes with the backup.
+
+The other network use is the optional Google sign-in in Settings, which talks to the backend in [notes-backend](https://github.com/Aungheinminn/notes-backend). Signing in creates a session and nothing else: no notes are sent. The server keeps only the Google account's ID (`sub`); the phone keeps the session token plus the name, email and photo address to show in Settings, in a preferences file that is left out of backups and device transfer. Signed out, the app works exactly as before.
 
 ## Features
 
@@ -18,7 +27,8 @@ The only network use is the optional Google sign-in in Settings, which talks to 
 - Type a sum such as `3+4=` and the answer shows after the caret; press space to add it. The sum has to start the line or follow a space.
 - Settings has an app-wide option to draw ruled lines under the text in every note.
 - English and Burmese. Language follows the phone unless picked in Settings. Noto Sans Myanmar is bundled so Burmese shows correctly on phones whose system Myanmar font is broken.
-- Optional Sign in with Google in Settings. It doesn't sync anything yet; that comes in a later update.
+- Optional Sign in with Google in Settings.
+- Back up to and restore from Google Drive in Settings, including locked notes, which stay encrypted.
 
 ## Building
 
@@ -58,6 +68,15 @@ Locally, put them in `~/.gradle/gradle.properties` or pass `-PnotesWebClientId=�
 gh variable set NOTES_WEB_CLIENT_ID --body "….apps.googleusercontent.com"
 gh variable set NOTES_API_BASE_URL --body "https://notes-xxx.vercel.app"
 ```
+
+### Google Drive setup
+
+Drive backup needs no build settings. Google recognises the app by its package and signing SHA-1, so it uses the Android OAuth clients from the sign-in setup above.
+
+1. In the same Google Cloud project, open **APIs & Services → Library**, find **Google Drive API** and enable it.
+2. In **Google Auth Platform → Data access**, add the scopes `https://www.googleapis.com/auth/drive.appdata` and `https://www.googleapis.com/auth/drive.file`. Both are non-sensitive, so they need no security review.
+3. While **Audience** is set to *Testing*, only the Google accounts listed under **Test users** can give Drive access, and Google may ask again after about a week. To open it to everyone, fill in **Branding** (including a privacy policy link), verify it, and publish the app.
+4. If the app is ever installed from Google Play, add another Android client with the SHA-1 from Play's app signing page.
 
 ### Release key
 
