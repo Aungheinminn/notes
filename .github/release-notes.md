@@ -1,9 +1,11 @@
 ## What's new
 
-**New app icon:** Notes now has a teal quill on parchment. On Android 13 and later, it also follows your themed icon colours.
+**Back up to Google Drive:** Settings has a new Google Drive section. **Back up now** saves all your folders, labels and notes to a hidden app folder in your own Google Drive. **Restore from Drive** brings them back, either merged with the notes already on the phone or replacing them. If a note was edited on two phones, you keep both versions.
+
+**Locked notes go with you:** locked notes are backed up still encrypted. The first time, Notes shows you a recovery key once: write it down or keep it in a password manager. On another phone, enter it once to open your locked notes there, then use that phone's own PIN.
 
 ## Install
 
 **Android:** download the `.apk`, open it, and allow installing from this source when asked. It installs over an earlier Notes build without losing your notes.
 
-Your notes stay on the phone. If you sign in, the server keeps only your Google account ID, not your email or any notes.
+Your notes stay on the phone unless you back them up to a hidden folder in your own Google Drive. The Notes server never sees your notes. See the [privacy policy](https://aungheinminn.github.io/notes/privacy.html).
