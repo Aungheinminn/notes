@@ -262,4 +262,8 @@
     <string name="enter_recovery_key_message">Your Google Drive has locked notes from another phone. Enter the recovery key Notes showed you there.</string>
     <string name="recovery_key_hint">XXXX-XXXX-XXXX-XXXX-XXXX-XXXX</string>
     <string name="recovery_key_wrong">That recovery key doesn’t match. Check it and try again.</string>
+    <string name="drive_reset_key">Reset locked-notes key</string>
+    <string name="reset_key_title">Reset the locked-notes key?</string>
+    <string name="reset_key_message">Notes makes new keys for your locked notes and a new recovery key, then backs up. Your old recovery key stops opening anything in Google Drive. Your other phones will ask for the new recovery key. Use this if someone else may know your recovery key. Copies they already downloaded can’t be taken back.</string>
+    <string name="reset_key_confirm">Reset</string>
 </resources>

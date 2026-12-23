@@ -56,7 +56,7 @@ fun DriveRows(
     val enabled = signedIn && !busy
     val disabledColor = MaterialTheme.colorScheme.onSurfaceVariant
     val rowColor = if (signedIn) MaterialTheme.colorScheme.onSurface else disabledColor
-    val rows = if (vault.exists) 3 else 2
+    val rows = if (vault.exists) 4 else 2
     GroupedRow(index = 0, count = rows, onClick = { access { drive.backUp(it) } }, enabled = enabled) {
         Text(
             stringResource(if (busy) R.string.drive_working else R.string.drive_back_up),
@@ -73,6 +73,14 @@ fun DriveRows(
     if (vault.exists) {
         GroupedRow(index = 2, count = rows, onClick = { drive.confirmNewRecoveryKey() }, enabled = enabled) {
             Text(stringResource(R.string.drive_new_recovery_key), style = MaterialTheme.typography.bodyLarge, color = rowColor, modifier = Modifier.weight(1f))
+        }
+        GroupedRow(index = 3, count = rows, onClick = { drive.confirmResetKey() }, enabled = enabled) {
+            Text(
+                stringResource(R.string.drive_reset_key),
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (enabled) MaterialTheme.colorScheme.error else disabledColor,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
     val last = state.lastBackupAt.takeIf { signedIn }
@@ -147,6 +155,21 @@ fun DriveDialogs(
                     drive.hidePrompt()
                     openVault { drive.createRecoveryKey(vault.keys()) }
                 }) { Text(stringResource(R.string.drive_continue)) }
+            },
+            dismissButton = { TextButton(onClick = drive::dismissPrompt) { Text(stringResource(R.string.cancel)) } },
+        )
+        DrivePrompt.ConfirmResetKey -> AlertDialog(
+            onDismissRequest = drive::dismissPrompt,
+            title = { Text(stringResource(R.string.reset_key_title)) },
+            text = { Text(stringResource(R.string.reset_key_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    drive.dismissPrompt()
+                    access { token ->
+                        drive.setToken(token)
+                        openVault { drive.resetKey(vault.keys()) }
+                    }
+                }) { Text(stringResource(R.string.reset_key_confirm), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = drive::dismissPrompt) { Text(stringResource(R.string.cancel)) } },
         )

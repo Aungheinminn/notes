@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -140,6 +141,67 @@ class LockedBackupTest {
         assertTrue(b.sync.backUp(drive) is DriveOutcome.NeedsKeyFromDrive)
         assertTrue(b.sync.createRecoveryKey(drive, b.vault.keys()!!) is DriveOutcome.NeedsKeyFromDrive)
         assertTrue(keyFile.contentEquals(drive.files[VaultKeyFile.NAME]!!))
+    }
+
+    @Test
+    fun resettingTheKeyLocksOutTheOldRecoveryKey() = runBlocking {
+        val a = phone("a")
+        val oldCode = backedUpPhoneA(a)
+        val oldKeyId = a.vault.keyId
+
+        val reset = a.sync.resetKey(drive, a.vault.keys()!!) as DriveOutcome.RecoveryKeyCreated
+        assertTrue(a.sync.backUp(drive) is DriveOutcome.BackedUp)
+
+        assertNotEquals(oldKeyId, a.vault.keyId)
+        assertEquals(a.vault.keyId, VaultKeyFile.parse(String(drive.files.getValue(VaultKeyFile.NAME))).keyId)
+        assertEquals(a.vault.keyId, Backup.decode(drive.files.getValue(Backup.NAME)).vaultKeyId)
+        a.vault.close()
+        assertEquals(PinCheck.Right, a.vault.unlockWithPin("1234"))
+        assertEquals(listOf("A secret\nsunflower"), a.lockedBodies())
+
+        val b = phone("b")
+        val asked = b.sync.restore(drive, RestoreMode.MERGE) as DriveOutcome.NeedsKeyFromDrive
+        assertEquals(AdoptResult.WRONG_KEY, b.sync.adopt(asked.keyFile, oldCode, null))
+        assertEquals(AdoptResult.DONE, b.sync.adopt(asked.keyFile, reset.code, null))
+        assertTrue(b.sync.restore(drive, RestoreMode.MERGE) is DriveOutcome.Restored)
+        assertEquals(listOf("A secret\nsunflower"), b.lockedBodies())
+    }
+
+    @Test
+    fun aPhoneStillOnTheOldKeyMovesToTheNewOne() = runBlocking {
+        val a = phone("a")
+        val oldCode = backedUpPhoneA(a)
+        val b = phone("b")
+        val first = b.sync.restore(drive, RestoreMode.MERGE) as DriveOutcome.NeedsKeyFromDrive
+        b.sync.adopt(first.keyFile, oldCode, null)
+        b.sync.restore(drive, RestoreMode.MERGE)
+        b.vault.savePin("5678")
+        b.repository.lock(listOf(b.repository.createNote(DEFAULT_FOLDER_ID, "B secret")))
+
+        val reset = a.sync.resetKey(drive, a.vault.keys()!!) as DriveOutcome.RecoveryKeyCreated
+        a.sync.backUp(drive)
+
+        val asked = b.sync.backUp(drive) as DriveOutcome.NeedsKeyFromDrive
+        assertEquals(AdoptResult.DONE, b.sync.adopt(asked.keyFile, reset.code, b.vault.keys()!!))
+        assertEquals(a.vault.keyId, b.vault.keyId)
+        assertEquals(setOf("A secret\nsunflower", "B secret"), b.lockedBodies().toSet())
+    }
+
+    @Test
+    fun aResetKeyFileThatFailedToUploadGoesUpWithTheNextBackup() = runBlocking {
+        val a = phone("a")
+        backedUpPhoneA(a)
+        val oldFile = drive.files.getValue(VaultKeyFile.NAME).copyOf()
+        val offline = object : DriveFiles by drive {
+            override suspend fun replace(name: String, bytes: ByteArray, mimeType: String) = throw DriveException(503)
+        }
+
+        assertTrue(a.sync.resetKey(offline, a.vault.keys()!!) is DriveOutcome.RecoveryKeyCreated)
+        assertTrue(oldFile.contentEquals(drive.files.getValue(VaultKeyFile.NAME)))
+        a.sync.forgetAccount()
+        assertTrue(a.sync.backUp(drive) is DriveOutcome.BackedUp)
+
+        assertEquals(a.vault.keyId, VaultKeyFile.parse(String(drive.files.getValue(VaultKeyFile.NAME))).keyId)
     }
 
     @Test
