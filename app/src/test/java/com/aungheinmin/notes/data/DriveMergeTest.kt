@@ -77,6 +77,7 @@ class DriveMergeTest {
         val work = a.repository.createFolder("Work")
         a.sync.backUp(drive)
         a.phone.now = 2_000
+        a.repository.delete(listOf(old))
         a.repository.deleteForever(listOf(old))
         a.repository.deleteFolder(work)
 
