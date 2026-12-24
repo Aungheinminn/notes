@@ -243,7 +243,6 @@
     <string name="drive_working">Working…</string>
     <string name="drive_restore">Restore from Drive</string>
     <string name="drive_new_recovery_key">New recovery key</string>
-    <string name="drive_footnote">Saves all your notes to a hidden app folder in your Google Drive, which Restore uses. Notes that aren’t locked are also copied as text files to a Notes folder in My Drive, so you can read them there. Locked notes stay encrypted and only go in the hidden backup.</string>
     <string name="drive_signed_out_footnote">Sign in with Google above to back up your notes to your Google Drive or restore them from it.</string>
     <string name="drive_last_backup">Last backup %1$s</string>
     <string name="drive_just_now">just now</string>

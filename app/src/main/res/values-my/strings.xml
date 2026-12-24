@@ -235,7 +235,6 @@
     <string name="drive_working">လုပ်ဆောင်နေသည်…</string>
     <string name="drive_restore">Drive မှ ပြန်ယူမည်</string>
     <string name="drive_new_recovery_key">ပြန်ဖွင့်ကုဒ် အသစ်</string>
-    <string name="drive_footnote">မှတ်စုအားလုံးကို သင့် Google Drive ရှိ ဝှက်ထားသော အက်ပ်ဖိုင်တွဲတွင် သိမ်းပြီး ပြန်ယူရာတွင် ၎င်းကို သုံးပါသည်။ လော့ခ်မချထားသော မှတ်စုများကို My Drive ရှိ Notes ဖိုင်တွဲတွင် စာသားဖိုင်များအဖြစ်လည်း ကူးထားပေးသဖြင့် ထိုနေရာတွင် ဖတ်နိုင်ပါသည်။ လော့ခ်ချထားသော မှတ်စုများသည် ကုဒ်ဝှက်ထားလျက် ဝှက်ထားသော အရန်ဖိုင်တွင်သာ ရှိပါမည်။</string>
     <string name="drive_signed_out_footnote">မှတ်စုများကို သင့် Google Drive သို့ အရန်သိမ်းရန် သို့မဟုတ် ပြန်ယူရန် အထက်တွင် Google ဖြင့် ဝင်ပါ။</string>
     <string name="drive_last_backup">နောက်ဆုံး အရန်သိမ်းချိန် %1$s</string>
     <string name="drive_just_now">ယခုလေးတင်</string>

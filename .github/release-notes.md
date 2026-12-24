@@ -1,10 +1,12 @@
 ## What's new
 
-**Back up to Google Drive:** Settings has a new Google Drive section. Sign in with Google in Settings first; backup only works while you're signed in, and uses that account. **Back up now** saves all your folders, labels and notes to a hidden app folder in your own Google Drive. **Restore from Drive** brings them back, either merged with the notes already on the phone or replacing them. If a note was edited on two phones, you keep both versions. Notes that aren't locked are also copied as text files to a **Notes** folder in My Drive, one folder per Notes folder, so you can read them in Drive on any device.
+**Pinned notes:** a note you pin now shows under **Pinned** straight away, instead of only after you leave the list and come back. Tap the **Pinned** header to collapse or expand it; Notes remembers your choice in every list.
 
-**Automatic backup:** Notes backs up to Google Drive by itself every day, only on Wi-Fi and when the battery isn't low. You can change it to every 3 days, every week, or off in Settings. Every backup first brings in what your other phones backed up, so phones never wipe each other's notes in Drive.
+**Note titles:** a new note's first line is a little smaller by default (the Subheading size). **Title** is still in the style menu if you want it big. If you color the first line's text, the note's title in the list shows that color too.
 
-**Locked notes go with you:** locked notes are backed up still encrypted, in their own file. **Back up locked notes only** saves just those, and **Back up now** skips anything that hasn't changed. The first time, Notes shows you a recovery key once: write it down or keep it in a password manager. On another phone, enter it once to open your locked notes there, then use that phone's own PIN. If someone else may know your recovery key, **Reset locked-notes key** replaces every key and encrypts your locked notes again.
+**Locked notes in Google Drive:** while you have locked notes, the **Notes** folder in My Drive has a short "Locked notes - read me" file. It explains that they are backed up encrypted in a hidden folder, so you know they weren't lost.
+
+**Simpler Google Drive settings:** the long explanation under the backup buttons is gone.
 
 ## Install
 
