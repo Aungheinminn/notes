@@ -32,7 +32,8 @@ class NotesApp : Application() {
     }
     val settings: Settings by lazy { Settings(this) }
     val account: AccountRepository by lazy {
-        AccountRepository(this, if (isGoogleSignInConfigured) HttpAuthApi(BuildConfig.API_BASE_URL) else null)
+        val api = if (isGoogleSignInConfigured && BuildConfig.API_BASE_URL.isNotBlank()) HttpAuthApi(BuildConfig.API_BASE_URL) else null
+        AccountRepository(this, api, enabled = isGoogleSignInConfigured)
     }
 
     override fun onCreate() {

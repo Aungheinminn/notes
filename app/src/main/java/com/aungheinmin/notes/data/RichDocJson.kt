@@ -12,7 +12,7 @@ import org.json.JSONObject
  *
  * Every key but `text` is left out when it holds its default. `marks` and `colors` are runs of
  * `[start, end, value]` over the line's characters, end exclusive: `marks` holds the [Marks] style bits and
- * `colors` the text color. Other kinds of block carry a `type`, and a reader that doesn't know a type skips the
+ * `colors` the text color as [Marks.color] reads it. Other kinds of block carry a `type`, and a reader that doesn't know a type skips the
  * block:
  *
  * `{"type":"table","rows":[["Item","Cost"],["Gas","$62"]]}`
@@ -127,7 +127,7 @@ private fun lineOf(o: JSONObject): RichLine {
     val codes = IntArray(text.length)
     o.optJSONArray("marks")?.let { applyRuns(it, codes) { code, v -> code or (v and Marks.STYLE_BITS) } }
     o.optJSONArray("colors")?.let {
-        applyRuns(it, codes) { code, v -> Marks.withColor(code, v.coerceIn(0, Marks.TEXT_COLORS - 1)) }
+        applyRuns(it, codes) { code, v -> Marks.withColor(code, Marks.validColor(v)) }
     }
     val list = ListKind.entries.firstOrNull { it.key == o.optString("list") }
     return RichLine(

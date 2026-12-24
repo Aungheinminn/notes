@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aungheinmin.notes.data.LineStyle
+import com.aungheinmin.notes.data.Marks
 import com.aungheinmin.notes.data.RichLine
 import com.aungheinmin.notes.ui.theme.LocalDarkTheme
 
@@ -20,6 +21,19 @@ private val DarkTextColors = listOf(Color(0xFF66A0C8), Color(0xFF3AA99F), Color(
 val textColors: List<Color>
     @Composable @ReadOnlyComposable
     get() = listOf(MaterialTheme.colorScheme.onSurface) + if (LocalDarkTheme.current) DarkTextColors else LightTextColors
+
+/** The ARGB to draw text color [color] in, given the theme's [textColors] as [palette]; null for the default. */
+fun textColorArgb(color: Int, palette: List<Int>): Int? = when {
+    color == 0 -> null
+    Marks.isCustom(color) -> (0xFF shl 24) or (color and 0xFFFFFF)
+    else -> palette.getOrNull(color)
+}
+
+fun textColor(color: Int, palette: List<Color>): Color? = when {
+    color == 0 -> null
+    Marks.isCustom(color) -> Color(textColorArgb(color, emptyList())!!)
+    else -> palette.getOrNull(color)
+}
 
 class LineLook(val size: TextUnit, val lineHeight: TextUnit, val weight: FontWeight)
 

@@ -119,6 +119,30 @@ class AccountRepositoryTest {
     }
 
     @Test
+    fun withoutAServerSignInRemembersTheGoogleAccount() = runBlocking {
+        val repository = AccountRepository(context, null, enabled = true) { now }
+
+        assertTrue(repository.isConfigured)
+        assertTrue(repository.signIn("google-token", profile))
+        assertEquals(AccountState.SignedIn("Ada Lovelace", "ada@example.com", "https://example.com/ada.png"), repository.state.value)
+        assertNull(prefs.getString("token", null))
+
+        now += 365L * 24 * 60 * 60 * 1000
+        repository.refresh()
+        assertEquals(repository.state.value, AccountRepository(context, null, enabled = true) { now }.state.value)
+
+        repository.signOut()
+        assertEquals(AccountState.SignedOut, AccountRepository(context, null, enabled = true) { now }.state.value)
+    }
+
+    @Test
+    fun aLocalSignInNeedsSigningInAgainOnceAServerIsAdded() = runBlocking {
+        AccountRepository(context, null, enabled = true) { now }.signIn("google-token", profile)
+
+        assertEquals(AccountState.SignedOut, repository().state.value)
+    }
+
+    @Test
     fun aStoredSessionReadsAsSignedOutWithoutAnApi() = runBlocking {
         repository().signIn("google-token", profile)
 

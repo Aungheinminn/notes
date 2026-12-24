@@ -106,7 +106,8 @@
     <string name="text_color_mint">Mint</string>
     <string name="text_color_orange">Orange</string>
     <string name="text_color_pink">Pink</string>
-    <string name="text_color_purple">Purple</string>
+    <string name="text_color_custom">Custom color</string>
+    <string name="text_color">Text color</string>
 
     <string name="settings">Settings</string>
     <string name="appearance">Appearance</string>

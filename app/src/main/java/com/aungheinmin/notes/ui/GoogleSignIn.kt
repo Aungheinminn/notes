@@ -22,8 +22,9 @@ sealed interface GoogleSignInResult {
     data object Failed : GoogleSignInResult
 }
 
+/** Only the client ID is needed; without a server URL, signing in just remembers the account for Drive backup. */
 val isGoogleSignInConfigured: Boolean
-    get() = BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank() && BuildConfig.API_BASE_URL.isNotBlank()
+    get() = BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
 
 /** Shows the system Google account sheet. [activity] must be an Activity context, or the sheet can't open. */
 suspend fun requestGoogleSignIn(activity: Context, credentialManager: CredentialManager): GoogleSignInResult {

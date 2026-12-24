@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -124,29 +122,15 @@ fun FoldersScreen(
                 )
             }
             itemsIndexed(folders, key = { _, folder -> folder.id }) { i, folder ->
-                Box {
-                    FolderRow(
-                        index = i + 1,
-                        count = rows,
-                        leading = { FolderIcon(NotesIcons.Folder) },
-                        name = folderName(folder.id, folder.name),
-                        noteCount = folder.noteCount,
-                        onClick = { onOpenFolder(folder.id) },
-                        onLongClick = { menuFor = folder.id },
-                    )
-                    DropdownMenu(expanded = menuFor == folder.id, onDismissRequest = { menuFor = null }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.rename)) },
-                            onClick = { menuFor = null; renaming = folder.id },
-                        )
-                        if (folder.id != DEFAULT_FOLDER_ID) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.delete_folder)) },
-                                onClick = { menuFor = null; deleting = folder.id },
-                            )
-                        }
-                    }
-                }
+                FolderRow(
+                    index = i + 1,
+                    count = rows,
+                    leading = { FolderIcon(NotesIcons.Folder) },
+                    name = folderName(folder.id, folder.name),
+                    noteCount = folder.noteCount,
+                    onClick = { onOpenFolder(folder.id) },
+                    onLongClick = { menuFor = folder.id },
+                )
             }
             item(key = "labels") {
                 Box(Modifier.padding(top = 20.dp)) {
@@ -206,6 +190,15 @@ fun FoldersScreen(
                 creating = false
                 repository.scope.launch { repository.createFolder(name) }
             },
+        )
+    }
+
+    folders.find { it.id == menuFor }?.let { folder ->
+        FolderActionsSheet(
+            name = folderName(folder.id, folder.name),
+            onDismiss = { menuFor = null },
+            onRename = { renaming = folder.id },
+            onDelete = if (folder.id != DEFAULT_FOLDER_ID) ({ deleting = folder.id }) else null,
         )
     }
 

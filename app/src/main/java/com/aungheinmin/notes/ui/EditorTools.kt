@@ -4,6 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,12 +30,26 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -118,7 +135,10 @@ interface FormatActions {
     fun quote()
 }
 
-/** Shown in the keyboard's place; [minHeight] keeps it about as tall as the keyboard it replaces. */
+/**
+ * Shown in the keyboard's place; [minHeight] keeps it about as tall as the keyboard it replaces. The custom color
+ * swatch swaps its content for a color picker in the same panel.
+ */
 @Composable
 fun FormatPanel(
     state: FormatState?,
@@ -127,13 +147,23 @@ fun FormatPanel(
     minHeight: Dp,
     modifier: Modifier = Modifier,
 ) {
+    var picking by remember { mutableStateOf(false) }
     Surface(
         modifier.fillMaxWidth().heightIn(min = minHeight),
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         shadowElevation = 8.dp,
     ) {
-        Column(
+        if (picking) {
+            ColorPicker(
+                current = state?.color,
+                onPick = { color ->
+                    picking = false
+                    if (color != state?.color) actions.color(color)
+                },
+                onBack = { picking = false },
+            )
+        } else Column(
             Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -161,7 +191,7 @@ fun FormatPanel(
                 }
             }
             StyleRow(state?.style, actions)
-            ColorRow(state?.color, actions)
+            ColorRow(state?.color, actions, onCustom = { picking = true })
             Segments {
                 MarkButton(state, Marks.BOLD, R.string.bold, actions) { Text("B", fontWeight = FontWeight.Bold) }
                 MarkButton(state, Marks.ITALIC, R.string.italic, actions) {
@@ -246,36 +276,22 @@ private val ColorLabels = listOf(
     R.string.text_color_mint,
     R.string.text_color_orange,
     R.string.text_color_pink,
-    R.string.text_color_purple,
 )
 
+private val Rainbow = listOf(0f, 60f, 120f, 180f, 240f, 300f, 360f).map { Color.hsv(it, 1f, 1f) }
+
 @Composable
-private fun ColorRow(current: Int?, actions: FormatActions) {
+private fun ColorRow(current: Int?, actions: FormatActions, onCustom: () -> Unit) {
     val colors = textColors
-    val ring = MaterialTheme.colorScheme.surfaceContainer
     Row(
         Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ColorLabels.forEachIndexed { i, label ->
-            val on = current == i
-            val swatch = colors[i]
-            val description = stringResource(label)
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .then(if (on) Modifier.border(2.dp, swatch, CircleShape) else Modifier)
-                    .selectable(selected = on, role = Role.RadioButton) { actions.color(i) }
-                    .semantics { contentDescription = description }
-                    .padding(3.dp)
-                    .clip(CircleShape)
-                    .then(if (on) Modifier.border(2.dp, ring, CircleShape) else Modifier)
-                    .background(if (i == 0) MaterialTheme.colorScheme.surfaceContainerHigh else swatch)
-                    .border(1.dp, Color.Gray.copy(alpha = 0.3f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
+            val fill = if (i == 0) MaterialTheme.colorScheme.surfaceContainerHigh else colors[i]
+            Swatch(on = current == i, ring = colors[i], fill = SolidColor(fill), label = stringResource(label),
+                onClick = { actions.color(i) }) {
                 if (i == 0) {
                     Text(
                         "A",
@@ -285,6 +301,149 @@ private fun ColorRow(current: Int?, actions: FormatActions) {
                 }
             }
         }
+        val custom = current?.takeIf(Marks::isCustom)?.let { textColor(it, colors) }
+        Swatch(
+            on = custom != null,
+            ring = custom ?: Color.Transparent,
+            fill = if (custom != null) SolidColor(custom) else Brush.sweepGradient(Rainbow),
+            label = stringResource(R.string.text_color_custom),
+            onClick = onCustom,
+            edge = if (custom != null) Brush.sweepGradient(Rainbow) else null,
+        )
+    }
+}
+
+/** One round color choice; [edge], when given, replaces the hairline around the fill with a thicker ring. */
+@Composable
+private fun Swatch(
+    on: Boolean,
+    ring: Color,
+    fill: Brush,
+    label: String,
+    onClick: () -> Unit,
+    edge: Brush? = null,
+    content: @Composable () -> Unit = {},
+) {
+    val gap = MaterialTheme.colorScheme.surfaceContainer
+    Box(
+        Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .then(if (on) Modifier.border(2.dp, ring, CircleShape) else Modifier)
+            .selectable(selected = on, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = label }
+            .padding(3.dp)
+            .clip(CircleShape)
+            .then(if (on) Modifier.border(2.dp, gap, CircleShape) else Modifier)
+            .background(fill)
+            .then(
+                if (edge != null) Modifier.border(3.dp, edge, CircleShape)
+                else Modifier.border(1.dp, Color.Gray.copy(alpha = 0.3f), CircleShape)
+            ),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+/** Picks any text color by hue, saturation and brightness; [onPick] gets it as a [Marks.customColor]. */
+@Composable
+private fun ColorPicker(current: Int?, onPick: (Int) -> Unit, onBack: () -> Unit) {
+    val start = remember {
+        FloatArray(3).also { hsv ->
+            val rgb = current?.takeIf(Marks::isCustom)?.let { it and 0xFFFFFF } ?: 0x2F80ED
+            android.graphics.Color.colorToHSV(rgb or (0xFF shl 24), hsv)
+        }
+    }
+    var hue by remember { mutableFloatStateOf(start[0]) }
+    var saturation by remember { mutableFloatStateOf(start[1]) }
+    var brightness by remember { mutableFloatStateOf(start[2]) }
+    val picked = Color.hsv(hue, saturation, brightness)
+
+    Column(
+        Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(NotesIcons.Back, contentDescription = stringResource(R.string.back), modifier = Modifier.size(20.dp))
+            }
+            Text(
+                stringResource(R.string.text_color),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { onPick(Marks.customColor(picked.toArgb())) }) {
+                Text(stringResource(R.string.done), fontWeight = FontWeight.SemiBold)
+            }
+        }
+        val pure = Color.hsv(hue, 1f, 1f)
+        Box(
+            Modifier
+                .padding(horizontal = 8.dp)
+                .fillMaxWidth()
+                .height(150.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Brush.horizontalGradient(listOf(Color.White, pure)))
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+                .trackTouch { x, y ->
+                    saturation = x
+                    brightness = 1f - y
+                }
+                .drawWithContent {
+                    drawContent()
+                    val at = Offset(saturation * size.width, (1f - brightness) * size.height)
+                    drawCircle(picked, radius = 9.dp.toPx(), center = at)
+                    drawCircle(Color.White, radius = 10.dp.toPx(), center = at, style = Stroke(3.dp.toPx()))
+                },
+        )
+        Box(
+            Modifier
+                .padding(horizontal = 8.dp)
+                .fillMaxWidth()
+                .height(24.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Brush.horizontalGradient(Rainbow))
+                .trackTouch { x, _ -> hue = x * 360f }
+                .drawWithContent {
+                    drawContent()
+                    val at = Offset((hue / 360f * size.width).coerceIn(10.dp.toPx(), size.width - 10.dp.toPx()), size.height / 2)
+                    drawCircle(pure, radius = 8.dp.toPx(), center = at)
+                    drawCircle(Color.White, radius = 9.dp.toPx(), center = at, style = Stroke(3.dp.toPx()))
+                },
+        )
+        Row(
+            Modifier.padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(picked)
+                    .border(1.dp, Color.Gray.copy(alpha = 0.3f), CircleShape),
+            )
+            Text("Aa", color = picked, fontSize = 28.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+/** Reports each touch and drag inside the element as fractions of its width and height, clamped to 0..1. */
+private fun Modifier.trackTouch(onMove: (x: Float, y: Float) -> Unit): Modifier = pointerInput(Unit) {
+    fun report(change: PointerInputChange, size: IntSize) {
+        change.consume()
+        onMove(
+            (change.position.x / size.width).coerceIn(0f, 1f),
+            (change.position.y / size.height).coerceIn(0f, 1f),
+        )
+    }
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        report(down, size)
+        drag(down.id) { report(it, size) }
     }
 }
 

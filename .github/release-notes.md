@@ -1,12 +1,12 @@
 ## What's new
 
-**Pinned notes:** a note you pin now shows under **Pinned** straight away, instead of only after you leave the list and come back. Tap the **Pinned** header to collapse or expand it; Notes remembers your choice in every list.
+**Fewer false virus warnings:** some phones, such as Xiaomi, warned that Notes 0.8.0 "contains viruses". It doesn't: 0 of 68 virus scanners on VirusTotal flag it. The warning came from the phone's scanner guessing from how the app's code looked. This build keeps the code's real names, which should stop that guess. If your phone still warns, you can install anyway with ⋮ → one-time install permission (单次安装授权).
 
-**Note titles:** a new note's first line is a little smaller by default (the Subheading size). **Title** is still in the style menu if you want it big. If you color the first line's text, the note's title in the list shows that color too.
+**Sign in with Google works:** earlier builds said sign-in wasn't set up, so Google Drive backup couldn't be used. Now you can sign in under **Settings** and back up to your own Google Drive.
 
-**Locked notes in Google Drive:** while you have locked notes, the **Notes** folder in My Drive has a short "Locked notes - read me" file. It explains that they are backed up encrypted in a hidden folder, so you know they weren't lost.
+**Any text color:** in the editor's **Aa** panel, the last swatch is now a color picker. Tap it to choose any color for your text, then **Done**. Purple left the row to make room; text you already colored purple stays purple.
 
-**Simpler Google Drive settings:** the long explanation under the backup buttons is gone.
+**Folder menu:** holding a folder now opens a sheet like the one for notes, with **Rename** and **Delete Folder**.
 
 ## Install
 
