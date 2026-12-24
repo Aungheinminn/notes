@@ -47,7 +47,7 @@ class RichDocTest {
         val doc = RichDoc.fromBody("ab\n\ncd")
         assertEquals(listOf(0, 0, 0, 1, 2, 2, 2), (0..6).map(doc::lineAt))
         assertEquals(4, doc.lineStart(2))
-        assertEquals(LineStyle.TITLE, doc.effectiveStyle(0))
+        assertEquals(LineStyle.SUBHEADING, doc.effectiveStyle(0))
         assertEquals(LineStyle.BODY, doc.effectiveStyle(1))
     }
 }

@@ -6,6 +6,10 @@ import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.border
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -120,6 +124,37 @@ fun SectionHeader(text: String) {
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
     )
+}
+
+/** A section header that hides its section on a tap, such as Pinned; [count] shows while it is collapsed. */
+@Composable
+fun CollapsibleSectionHeader(text: String, collapsed: Boolean, count: Int, onToggle: () -> Unit) {
+    val state = stringResource(if (collapsed) R.string.section_collapsed else R.string.section_expanded)
+    val angle by animateFloatAsState(if (collapsed) 0f else 90f, label = "chevron")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onToggle)
+            .semantics { stateDescription = state }
+            .padding(start = 20.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        if (collapsed) {
+            Text(
+                count.toString(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 6.dp),
+            )
+        }
+        Icon(
+            NotesIcons.Chevron,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp).rotate(angle),
+        )
+    }
 }
 
 /**

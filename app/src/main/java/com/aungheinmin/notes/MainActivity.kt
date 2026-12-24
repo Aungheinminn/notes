@@ -120,6 +120,7 @@ class MainActivity : ComponentActivity() {
             val themeMode by settings.themeMode.collectAsStateWithLifecycle()
             val sort by settings.sort.collectAsStateWithLifecycle()
             val groupByDate by settings.groupByDate.collectAsStateWithLifecycle()
+            val pinnedCollapsed by settings.pinnedCollapsed.collectAsStateWithLifecycle()
             val lineDividers by settings.lineDividers.collectAsStateWithLifecycle()
             val noteColors by settings.noteColors.collectAsStateWithLifecycle()
             val language by settings.language.collectAsStateWithLifecycle()
@@ -213,6 +214,8 @@ class MainActivity : ComponentActivity() {
                         labelId = screen.labelId,
                         sort = sort,
                         groupByDate = groupByDate,
+                        pinnedCollapsed = pinnedCollapsed,
+                        onPinnedCollapsedChange = settings::setPinnedCollapsed,
                         focusSearch = screen.focusSearch,
                         initialColor = screen.color,
                         onBack = pop,
@@ -229,6 +232,8 @@ class MainActivity : ComponentActivity() {
                         labelId = null,
                         sort = sort,
                         groupByDate = groupByDate,
+                        pinnedCollapsed = pinnedCollapsed,
+                        onPinnedCollapsedChange = settings::setPinnedCollapsed,
                         focusSearch = false,
                         initialColor = null,
                         onBack = pop,

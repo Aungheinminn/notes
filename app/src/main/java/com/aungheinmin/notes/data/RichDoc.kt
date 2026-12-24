@@ -15,6 +15,9 @@ enum class LineStyle(val key: String) {
     MONOSPACED("mono"),
 }
 
+/** The first line is still the note's title in lists; it just isn't drawn at the largest size unless asked. */
+fun defaultStyle(line: Int): LineStyle = if (line == 0) LineStyle.SUBHEADING else LineStyle.BODY
+
 enum class ListKind(val key: String, val marker: String) {
     BULLET("bullet", "•"),
     DASH("dash", "–"),
@@ -44,7 +47,8 @@ object Marks {
 const val MAX_INDENT = 4
 
 /**
- * One line of a note. [style] null means the default for its position: Title for the first line, Body after it.
+ * One line of a note. [style] null means the default for its position: Subheading for the first line, Body after
+ * it.
  * [check] null means the line is not a checklist item; a line is never both a checklist item and in a list.
  * A line with an [embed] holds a table or drawing; its text is just [EMBED_CHAR] and it has no other formatting.
  */
@@ -100,7 +104,7 @@ data class RichDoc(val lines: List<RichLine>) {
     }
 
     fun effectiveStyle(line: Int): LineStyle =
-        lines[line].style ?: if (line == 0) LineStyle.TITLE else LineStyle.BODY
+        lines[line].style ?: defaultStyle(line)
 
     /** The number shown before each numbered item, or 0. Any other line restarts the count. */
     fun listNumbers(): IntArray {

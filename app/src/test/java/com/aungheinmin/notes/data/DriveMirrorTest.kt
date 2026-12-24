@@ -79,6 +79,8 @@ class DriveMirrorTest {
     private val mirror = DriveMirror()
     private val phones = mutableListOf<TestPhone>()
 
+    private val README = "Notes/" + DriveMirror.README_NAME
+
     private fun phone(name: String) = TestPhone(context, name.also { context.deleteDatabase(it) }).also { phones += it }
 
     private suspend fun sync(phone: TestPhone) = mirror.sync(phone.backups.snapshot(null), drive, tree)
@@ -104,7 +106,11 @@ class DriveMirrorTest {
         sync(a)
 
         assertEquals(
-            mapOf("Notes/Notes/Groceries.txt" to "Groceries\nmilk", "Notes/Work/Plan-draft.txt" to "Plan/draft\nsteps"),
+            mapOf(
+                "Notes/Notes/Groceries.txt" to "Groceries\nmilk",
+                "Notes/Work/Plan-draft.txt" to "Plan/draft\nsteps",
+                README to DriveMirror.README_TEXT,
+            ),
             tree.visible(),
         )
         assertEquals(setOf("Notes", "Work", "Empty"), tree.items.values.filter { it.folder && it.parent != null }.map { it.name }.toSet())
@@ -160,9 +166,31 @@ class DriveMirrorTest {
         a.repository.delete(listOf(old))
         sync(a)
 
-        assertTrue(tree.visible().isEmpty())
-        assertEquals(listOf("Old.txt"), tree.items.values.filter { !it.folder }.map { it.name })
-        assertTrue(tree.items.values.single { !it.folder }.trashed)
+        assertEquals(setOf(README), tree.visible().keys)
+        assertEquals(listOf("Old.txt", DriveMirror.README_NAME), tree.items.values.filter { !it.folder }.map { it.name })
+        assertTrue(tree.items.values.single { it.name == "Old.txt" }.trashed)
+    }
+
+    @Test
+    fun theReadMeIsThereOnlyWhileThereAreLockedNotes() = runBlocking {
+        val a = phone("a.db")
+        val secret = a.repository.createNote(DEFAULT_FOLDER_ID, "Secret")
+        a.repository.lock(listOf(secret))
+        sync(a)
+        assertEquals(setOf(README), tree.visible().keys)
+        tree.writes = 0
+        sync(a)
+        assertEquals(0, tree.writes)
+
+        tree.items.values.single { it.name == DriveMirror.README_NAME }.trashed = true
+        sync(a)
+        assertEquals(setOf(README), tree.visible().keys)
+
+        a.repository.unlock(listOf(secret))
+        sync(a)
+
+        assertEquals(setOf("Notes/Notes/Secret.txt"), tree.visible().keys)
+        assertTrue(tree.items.values.none { it.name == DriveMirror.README_NAME })
     }
 
     @Test

@@ -35,6 +35,8 @@
     <string name="remove_search_filter">%1$s ကို ဖယ်ရန်</string>
     <string name="no_notes_with_labels">တံဆိပ်ပါသော မှတ်စုမရှိပါ</string>
     <string name="pinned">ပင်ထိုးထားသည်</string>
+    <string name="section_collapsed">ခေါက်ထားသည်</string>
+    <string name="section_expanded">ဖြန့်ထားသည်</string>
     <string name="notes">မှတ်စုများ</string>
     <string name="no_notes">မှတ်စုမရှိပါ</string>
     <string name="no_results">ရလဒ်မရှိပါ</string>

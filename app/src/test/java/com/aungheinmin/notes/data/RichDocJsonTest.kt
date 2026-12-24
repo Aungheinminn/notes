@@ -118,4 +118,13 @@ class RichDocJsonTest {
         assertEquals("Trip\n☐ Pack\n☑ Book", doc.body)
         assertNotNull(parseRichDoc("""{"v":1,"blocks":[{"text":"Hi","style":"title"}]}""")!!.docJsonOrNull())
     }
+
+    @Test
+    fun theTitleKeepsItsTextColorsForTheList() {
+        val doc = """{"v":1,"blocks":[{"text":""},{"text":"  Trip plan","colors":[[2,6,3]]},{"text":"more","colors":[[0,4,1]]}]}"""
+        assertEquals(listOf(3, 3, 3, 3, 0, 0, 0, 0, 0), titleColors("\n  Trip plan\nmore", doc))
+        val onlyBody = """{"v":1,"blocks":[{"text":"Trip"},{"text":"more","colors":[[0,4,1]]}]}"""
+        assertNull(titleColors("Trip\nmore", onlyBody))
+        assertNull(titleColors("Trip", null))
+    }
 }
