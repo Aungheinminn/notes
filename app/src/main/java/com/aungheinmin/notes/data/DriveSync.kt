@@ -390,8 +390,9 @@ class DriveSync(
     }
 
     /**
-     * Replaces the key pair with a new one and makes a new recovery key, for when the old recovery key may be known
-     * to someone else. Every locked note here is sealed again for the new pair, the key file in Drive is replaced,
+     * Replaces the key pair and the unlock key with new ones and makes a new recovery key, for when the old recovery
+     * key may be known to someone else. Every locked note here is sealed again under a new note key for the new pair,
+     * the key file in Drive is replaced,
      * and other phones ask for the new recovery key on their next backup or restore. The next backup replaces
      * Drive's backup, which until then is still sealed for the old pair. Gives [DriveOutcome.NeedsKeyFromDrive]
      * instead when Drive holds another phone's pair.
@@ -406,10 +407,11 @@ class DriveSync(
             val code = RecoveryKey.generate()
             val file = VaultKeyFile.create(rotation.publicKey, rotation.newPrivate.encoded, code)
             withContext(NonCancellable) {
-                backups.reseal(rotation::reseal)
-                v.commitAdopt(rotation)
+                v.commitRotate(rotation)
                 // Until it reaches Drive, Drive's key file is the old pair, which would move this phone straight back.
                 prefs.edit().putString(KEY_PENDING_KEY_FILE, file).commit()
+                backups.rekey(rotation::rekey)
+                v.finishRotate()
             }
             try {
                 uploadPendingKeyFile(drive)
