@@ -4,7 +4,7 @@
 
 **Automatic backup:** Notes backs up to Google Drive by itself every day, only on Wi-Fi and when the battery isn't low. You can change it to every 3 days, every week, or off in Settings. Every backup first brings in what your other phones backed up, so phones never wipe each other's notes in Drive.
 
-**Locked notes go with you:** locked notes are backed up still encrypted, in their own file. **Back up locked notes only** saves just those, and **Back up now** skips anything that hasn't changed. The first time, Notes shows you a recovery key once: write it down or keep it in a password manager. On another phone, enter it once to open your locked notes there, then use that phone's own PIN.
+**Locked notes go with you:** locked notes are backed up still encrypted, in their own file. **Back up locked notes only** saves just those, and **Back up now** skips anything that hasn't changed. The first time, Notes shows you a recovery key once: write it down or keep it in a password manager. On another phone, enter it once to open your locked notes there, then use that phone's own PIN. If someone else may know your recovery key, **Reset locked-notes key** replaces every key and encrypts your locked notes again.
 
 ## Install
 
