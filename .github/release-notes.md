@@ -1,12 +1,6 @@
 ## What's new
 
-**Pinned notes:** a note you pin now shows under **Pinned** straight away, instead of only after you leave the list and come back. Tap the **Pinned** header to collapse or expand it; Notes remembers your choice in every list.
-
-**Note titles:** a new note's first line is a little smaller by default (the Subheading size). **Title** is still in the style menu if you want it big. If you color the first line's text, the note's title in the list shows that color too.
-
-**Locked notes in Google Drive:** while you have locked notes, the **Notes** folder in My Drive has a short "Locked notes - read me" file. It explains that they are backed up encrypted in a hidden folder, so you know they weren't lost.
-
-**Simpler Google Drive settings:** the long explanation under the backup buttons is gone.
+**Fewer false virus warnings:** some phones, such as Xiaomi, warned that Notes 0.8.0 "contains viruses". It doesn't: 0 of 68 virus scanners on VirusTotal flag it. The warning came from the phone's scanner guessing from how the app's code looked. This build keeps the code's real names, which should stop that guess. If your phone still warns, you can install anyway with ⋮ → one-time install permission (单次安装授权).
 
 ## Install
 
