@@ -334,7 +334,7 @@ class RichEditText(context: Context) : EditText(context) {
                 val range = start + i..start + j
                 val color = Marks.color(code)
                 when {
-                    color != 0 -> look.text.getOrNull(color)?.let { out += ForegroundColorSpan(it) to range }
+                    color != 0 -> textColorArgb(color, look.text)?.let { out += ForegroundColorSpan(it) to range }
                     checked -> out += ForegroundColorSpan(look.muted) to range
                 }
                 if (code and Marks.BOLD != 0) out += StyleSpan(Typeface.BOLD) to range

@@ -80,7 +80,7 @@ private fun highlighted(text: String, query: String, colors: List<Int>? = null):
     val palette = textColors
     return buildAnnotatedString {
         append(text)
-        colors?.forEachIndexed { i, c -> if (c != 0) palette.getOrNull(c)?.let { addStyle(SpanStyle(color = it), i, i + 1) } }
+        colors?.forEachIndexed { i, c -> textColor(c, palette)?.let { addStyle(SpanStyle(color = it), i, i + 1) } }
         ranges.forEach { addStyle(style, it.first, it.last + 1) }
         addMyanmarFont(text)
     }
@@ -245,6 +245,42 @@ fun NoteActionsSheet(
         ) { closeThen(onToggleLock) }
         SheetItem(NotesIcons.Delete, stringResource(R.string.delete), MaterialTheme.colorScheme.error) {
             closeThen(onDelete)
+        }
+        Box(Modifier.height(8.dp))
+    }
+}
+
+/** The long-press sheet for a folder, laid out like [NoteActionsSheet]. [onDelete] null hides Delete. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FolderActionsSheet(
+    name: String,
+    onDismiss: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: (() -> Unit)?,
+) {
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val closeThen = { action: () -> Unit ->
+        scope.launch { state.hide() }.invokeOnCompletion {
+            onDismiss()
+            action()
+        }
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
+        Text(
+            myanmarText(name),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+        )
+        SheetItem(NotesIcons.Pencil, stringResource(R.string.rename)) { closeThen(onRename) }
+        if (onDelete != null) {
+            SheetItem(NotesIcons.Delete, stringResource(R.string.delete_folder), MaterialTheme.colorScheme.error) {
+                closeThen(onDelete)
+            }
         }
         Box(Modifier.height(8.dp))
     }

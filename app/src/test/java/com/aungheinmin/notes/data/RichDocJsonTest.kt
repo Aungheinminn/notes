@@ -105,6 +105,17 @@ class RichDocJsonTest {
     }
 
     @Test
+    fun customColorsKeepTheirRgb() {
+        val teal = Marks.customColor(0x12AB9C)
+        val doc = RichDoc(listOf(RichLine("Hi", marks = listOf(Marks.withColor(Marks.BOLD, teal), 0))))
+        val json = doc.toJson()
+        assertEquals("""{"v":1,"blocks":[{"text":"Hi","marks":[[0,1,1]],"colors":[[0,1,${teal}]]}]}""", json)
+        val parsed = parseRichDoc(json)!!
+        assertEquals(doc, parsed)
+        assertEquals(teal, Marks.color(parsed.lines[0].marks[0]))
+    }
+
+    @Test
     fun outOfRangeRunsAreClipped() {
         val doc = parseRichDoc("""{"v":1,"blocks":[{"text":"Hi","marks":[[1,9,2]],"colors":[[0,1,99]],"indent":12}]}""")!!
         assertEquals(listOf(Marks.withColor(0, 5), Marks.ITALIC), doc.lines[0].marks)

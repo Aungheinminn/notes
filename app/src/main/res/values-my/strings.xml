@@ -105,7 +105,8 @@
     <string name="text_color_mint">မင့်စိမ်း</string>
     <string name="text_color_orange">လိမ္မော်</string>
     <string name="text_color_pink">ပန်းရောင်</string>
-    <string name="text_color_purple">ခရမ်း</string>
+    <string name="text_color_custom">စိတ်ကြိုက်အရောင်</string>
+    <string name="text_color">စာလုံးအရောင်</string>
 
     <string name="settings">ဆက်တင်</string>
     <string name="appearance">အသွင်အပြင်</string>

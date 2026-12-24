@@ -26,8 +26,9 @@ enum class ListKind(val key: String, val marker: String) {
 
 /**
  * Each character carries one packed code: the low four bits are [BOLD], [ITALIC], [UNDERLINE] and [STRIKE], the
- * bits above them the text color, 0 being the default color. Packing them means splitting, joining and typing
- * carry a color the same way they carry bold.
+ * bits above them the text color: 0 is the default color, 1 to [TEXT_COLORS] - 1 a palette color, and a value with
+ * [CUSTOM_COLOR] set a picked RGB color in its low 24 bits. Packing them means splitting, joining and typing carry a
+ * color the same way they carry bold.
  */
 object Marks {
     const val BOLD = 1
@@ -37,8 +38,15 @@ object Marks {
     const val STYLE_BITS = 0xF
     const val COLOR_SHIFT = 4
 
-    /** Default, blue, mint, orange, pink and purple. */
+    /** Default, blue, mint, orange, pink and purple. Purple left the format panel, but older notes still use it. */
     const val TEXT_COLORS = 6
+    const val CUSTOM_COLOR = 1 shl 24
+
+    fun customColor(rgb: Int): Int = CUSTOM_COLOR or (rgb and 0xFFFFFF)
+    fun isCustom(color: Int): Boolean = color and CUSTOM_COLOR != 0
+
+    /** A color read from a doc: a custom color keeps its RGB, a palette index is clamped to the palette. */
+    fun validColor(color: Int): Int = if (color > 0 && isCustom(color)) customColor(color) else color.coerceIn(0, TEXT_COLORS - 1)
 
     fun color(code: Int): Int = code ushr COLOR_SHIFT
     fun withColor(code: Int, color: Int): Int = (code and STYLE_BITS) or (color shl COLOR_SHIFT)
