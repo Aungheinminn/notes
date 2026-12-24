@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Notes</string>
+    <string name="app_name">Notenest</string>
 
     <string name="folders">Folders</string>
     <string name="all_notes">All Notes</string>
