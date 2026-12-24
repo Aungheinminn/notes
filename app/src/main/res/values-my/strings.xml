@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">မှတ်စု</string>
+    <string name="app_name">Notenest</string>
 
     <string name="folders">ဖိုင်တွဲများ</string>
     <string name="all_notes">မှတ်စုအားလုံး</string>
@@ -132,7 +132,7 @@
     <string name="sign_in_with_google">Google ဖြင့် ဝင်မည်</string>
     <string name="signing_in">ဝင်နေသည်…</string>
     <string name="sign_in_footnote">မဝင်လည်းရပါသည်။ သင့်မှတ်စုများသည် ဤဖုန်းပေါ်တွင် ရှိနေပါမည်။ အောက်ပါ Google Drive သို့ အရန်သိမ်းလိုလျှင် အကောင့်ဝင်ပါ။</string>
-    <string name="signed_in_footnote">Google ဖြင့် ဝင်ထားပါသည်။ မှတ်စုများကို Notes ဆာဗာသို့ မပို့ပါ။ အောက်ပါ Google Drive သို့ အရန်သိမ်းနိုင်ပါသည်။</string>
+    <string name="signed_in_footnote">Google ဖြင့် ဝင်ထားပါသည်။ မှတ်စုများကို Notenest ဆာဗာသို့ မပို့ပါ။ အောက်ပါ Google Drive သို့ အရန်သိမ်းနိုင်ပါသည်။</string>
     <string name="sign_out">ထွက်မည်</string>
     <string name="sign_out_title">ထွက်မလား။</string>
     <string name="sign_out_message">သင့်မှတ်စုများသည် ဤဖုန်းပေါ်တွင် ဆက်ရှိနေပါမည်။ Google Drive သို့ အရန်သိမ်းရန် အကောင့်ပြန်ဝင်ရပါမည်။</string>
@@ -207,7 +207,7 @@
     <string name="pin_removed">PIN ဖယ်ရှားပြီးပါပြီ</string>
     <string name="verified_with_phone_lock">ဖုန်းလော့ခ်ဖြင့် အတည်ပြုပြီးပါပြီ</string>
     <string name="verify_title">သင်ဖြစ်ကြောင်း အတည်ပြုပါ</string>
-    <string name="verify_subtitle">Notes PIN ကို ပြန်သတ်မှတ်ရန် လက်ဗွေ သို့မဟုတ် ဖုန်း၏ မျက်နှာပြင်လော့ခ်ကို သုံးပါ။</string>
+    <string name="verify_subtitle">Notenest PIN ကို ပြန်သတ်မှတ်ရန် လက်ဗွေ သို့မဟုတ် ဖုန်း၏ မျက်နှာပြင်လော့ခ်ကို သုံးပါ။</string>
     <string name="no_screen_lock">ဖုန်းတွင် မျက်နှာပြင်လော့ခ်ကို အရင်သတ်မှတ်ပါ။ PIN မေ့နေပါသလား သည် သင်ဖြစ်ကြောင်း ၎င်းဖြင့် စစ်ဆေးပါသည်။</string>
     <string name="delete_digit">ဂဏန်းဖျက်ရန်</string>
     <string name="close">ပိတ်ရန်</string>
@@ -246,9 +246,9 @@
     <string name="drive_no_backup">Google Drive တွင် အရန်သိမ်းထားခြင်း မရှိသေးပါ။</string>
     <string name="drive_offline">Google Drive သို့ ချိတ်ဆက်၍မရပါ။ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပါ။</string>
     <string name="drive_access_failed">Google Drive သုံးခွင့် မရပါ။</string>
-    <string name="drive_unreadable">Google Drive ရှိ အရန်ဖိုင်ကို ဖတ်၍မရပါ။ Notes ဗားရှင်းအသစ်ဖြင့် သိမ်းထားခြင်း ဖြစ်နိုင်ပါသည်။</string>
+    <string name="drive_unreadable">Google Drive ရှိ အရန်ဖိုင်ကို ဖတ်၍မရပါ။ Notenest ဗားရှင်းအသစ်ဖြင့် သိမ်းထားခြင်း ဖြစ်နိုင်ပါသည်။</string>
     <string name="drive_key_missing">အရန်ဖိုင်တွင် လော့ခ်ချထားသော မှတ်စုများ ပါသော်လည်း Google Drive တွင် ၎င်းတို့ကို ဖွင့်မည့်ကီး မရှိပါ။</string>
-    <string name="drive_key_damaged">Google Drive ရှိ ကီးဖိုင်ကို ပြောင်းလဲထားခြင်း သို့မဟုတ် ပျက်စီးနေခြင်းကြောင့် Notes က မသုံးခဲ့ပါ။ ဤဖုန်းရှိ မှတ်စုများ မပြောင်းလဲပါ။</string>
+    <string name="drive_key_damaged">Google Drive ရှိ ကီးဖိုင်ကို ပြောင်းလဲထားခြင်း သို့မဟုတ် ပျက်စီးနေခြင်းကြောင့် Notenest က မသုံးခဲ့ပါ။ ဤဖုန်းရှိ မှတ်စုများ မပြောင်းလဲပါ။</string>
     <string name="drive_vault_closed">လော့ခ်ချထားသော မှတ်စုများ မပွင့်ပါ။ ထပ်စမ်းပါ။</string>
     <string name="drive_key_adopted">ယခု ဤဖုန်းတွင် သင့်အခြားဖုန်းများမှ လော့ခ်ချထားသော မှတ်စုများကို ဖွင့်နိုင်ပါပြီ။</string>
     <string name="drive_new_recovery_key_made">ပြန်ဖွင့်ကုဒ်အသစ် သိမ်းပြီးပါပြီ။ ကုဒ်အဟောင်း အလုပ်မလုပ်တော့ပါ။</string>
@@ -260,19 +260,19 @@
     <string name="replace_title">ဤဖုန်းရှိ မှတ်စုများကို အစားထိုးမလား။</string>
     <string name="replace_message">ဤဖုန်းရှိ မှတ်စု၊ ဖိုင်တွဲနှင့် တံဆိပ်အားလုံးကို အရန်ဖိုင်ဖြင့် အစားထိုးပါမည်။ အရန်ဖိုင်တွင် မပါသော မှတ်စုများ အပြီးပျောက်သွားပါမည်။</string>
     <string name="recovery_key_intro_title">ပြန်ဖွင့်ကုဒ် ပြုလုပ်မည်</string>
-    <string name="recovery_key_intro_message">လော့ခ်ချထားသော မှတ်စုများကို လော့ခ်ချထားလျက်ပင် အရန်သိမ်းပါသည်။ အခြားဖုန်းတွင် ဖွင့်ရန် ပြန်ဖွင့်ကုဒ် လိုပါမည်။ PIN ထည့်ပြီးနောက် Notes က ၎င်းကို တစ်ကြိမ်သာ ပြပါမည်။</string>
+    <string name="recovery_key_intro_message">လော့ခ်ချထားသော မှတ်စုများကို လော့ခ်ချထားလျက်ပင် အရန်သိမ်းပါသည်။ အခြားဖုန်းတွင် ဖွင့်ရန် ပြန်ဖွင့်ကုဒ် လိုပါမည်။ PIN ထည့်ပြီးနောက် Notenest က ၎င်းကို တစ်ကြိမ်သာ ပြပါမည်။</string>
     <string name="recovery_key_title">သင့် ပြန်ဖွင့်ကုဒ်</string>
-    <string name="recovery_key_message">၎င်းကို ချရေးထားပါ သို့မဟုတ် စကားဝှက်မန်နေဂျာတွင် သိမ်းပါ။ အခြားဖုန်းတွင် လော့ခ်ချထားသော မှတ်စုများကို ဖွင့်နိုင်သည့် တစ်ခုတည်းသော နည်းလမ်းဖြစ်ပြီး Notes က ထပ်မပြတော့ပါ။</string>
+    <string name="recovery_key_message">၎င်းကို ချရေးထားပါ သို့မဟုတ် စကားဝှက်မန်နေဂျာတွင် သိမ်းပါ။ အခြားဖုန်းတွင် လော့ခ်ချထားသော မှတ်စုများကို ဖွင့်နိုင်သည့် တစ်ခုတည်းသော နည်းလမ်းဖြစ်ပြီး Notenest က ထပ်မပြတော့ပါ။</string>
     <string name="recovery_key_saved">သိမ်းပြီးပါပြီ</string>
     <string name="copy">ကူးမည်</string>
     <string name="new_recovery_key_title">ပြန်ဖွင့်ကုဒ် အသစ်ပြုလုပ်မလား။</string>
     <string name="new_recovery_key_message">ပြန်ဖွင့်ကုဒ်အဟောင်း အလုပ်မလုပ်တော့ပါ။ ကုဒ်ပျောက်သွားပါက ဤဖုန်းက လော့ခ်ချထားသော မှတ်စုများကို ဖွင့်နိုင်ဆဲတွင် ပြုလုပ်ပါ။</string>
     <string name="enter_recovery_key_title">ပြန်ဖွင့်ကုဒ် ထည့်ပါ</string>
-    <string name="enter_recovery_key_message">သင့် Google Drive တွင် အခြားဖုန်းမှ လော့ခ်ချထားသော မှတ်စုများ ရှိပါသည်။ ထိုဖုန်းတွင် Notes ပြခဲ့သော ပြန်ဖွင့်ကုဒ်ကို ထည့်ပါ။</string>
+    <string name="enter_recovery_key_message">သင့် Google Drive တွင် အခြားဖုန်းမှ လော့ခ်ချထားသော မှတ်စုများ ရှိပါသည်။ ထိုဖုန်းတွင် Notenest ပြခဲ့သော ပြန်ဖွင့်ကုဒ်ကို ထည့်ပါ။</string>
     <string name="recovery_key_hint">XXXX-XXXX-XXXX-XXXX-XXXX-XXXX</string>
     <string name="recovery_key_wrong">ပြန်ဖွင့်ကုဒ် မကိုက်ညီပါ။ စစ်ဆေးပြီး ထပ်စမ်းပါ။</string>
     <string name="drive_reset_key">လော့ခ်ချထားသော မှတ်စုကီး ပြန်သတ်မှတ်မည်</string>
     <string name="reset_key_title">လော့ခ်ချထားသော မှတ်စုကီးကို ပြန်သတ်မှတ်မလား။</string>
-    <string name="reset_key_message">Notes က လော့ခ်ချထားသော မှတ်စုများအတွက် ကီးအသစ်များနှင့် ပြန်ဖွင့်ကုဒ်အသစ်ကို ပြုလုပ်ပြီး အရန်သိမ်းပါမည်။ ပြန်ဖွင့်ကုဒ်အဟောင်းဖြင့် Google Drive ရှိ မည်သည့်အရာကိုမျှ ဖွင့်၍မရတော့ပါ။ သင့်အခြားဖုန်းများက ပြန်ဖွင့်ကုဒ်အသစ်ကို တောင်းပါမည်။ သင့်ပြန်ဖွင့်ကုဒ်ကို အခြားသူ သိနိုင်သည်ဟု ထင်လျှင် ဤအရာကို သုံးပါ။ ၎င်းတို့ ဒေါင်းလုဒ်လုပ်ပြီးသော မိတ္တူများကိုမူ ပြန်ယူ၍ မရပါ။</string>
+    <string name="reset_key_message">Notenest က လော့ခ်ချထားသော မှတ်စုများအတွက် ကီးအသစ်များနှင့် ပြန်ဖွင့်ကုဒ်အသစ်ကို ပြုလုပ်ပြီး အရန်သိမ်းပါမည်။ ပြန်ဖွင့်ကုဒ်အဟောင်းဖြင့် Google Drive ရှိ မည်သည့်အရာကိုမျှ ဖွင့်၍မရတော့ပါ။ သင့်အခြားဖုန်းများက ပြန်ဖွင့်ကုဒ်အသစ်ကို တောင်းပါမည်။ သင့်ပြန်ဖွင့်ကုဒ်ကို အခြားသူ သိနိုင်သည်ဟု ထင်လျှင် ဤအရာကို သုံးပါ။ ၎င်းတို့ ဒေါင်းလုဒ်လုပ်ပြီးသော မိတ္တူများကိုမူ ပြန်ယူ၍ မရပါ။</string>
     <string name="reset_key_confirm">ပြန်သတ်မှတ်မည်</string>
 </resources>
