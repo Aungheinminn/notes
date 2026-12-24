@@ -1,6 +1,7 @@
 package com.aungheinmin.notes.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,12 +20,14 @@ val AccountState.driveEmail: String? get() = (this as? AccountState.SignedIn)?.e
 data class GoogleProfile(val name: String?, val email: String?, val photoUrl: String?)
 
 /**
- * The optional account session. Signing in only trades a Google ID token for the server's session token; no notes
- * leave the phone. An expired session reads as signed out.
+ * The optional account session. With a server [api], signing in trades a Google ID token for the server's session
+ * token, and an expired session reads as signed out. Without one but [enabled], signing in only remembers the
+ * Google account on the phone, which is all Drive backup needs. Either way no notes go to the server.
  */
 class AccountRepository(
     context: Context,
     private val api: AuthApi?,
+    private val enabled: Boolean = api != null,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -32,11 +35,16 @@ class AccountRepository(
     private val _state = MutableStateFlow(storedState())
     val state: StateFlow<AccountState> = _state.asStateFlow()
 
-    val isConfigured: Boolean get() = api != null
+    val isConfigured: Boolean get() = enabled
 
     /** Returns false, and stays signed out, when the server can't be reached or rejects the token. */
     suspend fun signIn(idToken: String, profile: GoogleProfile): Boolean {
-        val api = api ?: return false
+        if (!enabled) return false
+        if (api == null) {
+            prefs.edit().putBoolean(KEY_LOCAL, true).putProfile(profile).apply()
+            _state.value = storedState()
+            return _state.value is AccountState.SignedIn
+        }
         _state.value = AccountState.SigningIn
         var signedIn = false
         try {
@@ -45,9 +53,7 @@ class AccountRepository(
                 .putString(KEY_TOKEN, session.token)
                 .putLong(KEY_EXPIRES_AT, session.expiresAt)
                 .putString(KEY_USER_ID, session.userId)
-                .putString(KEY_NAME, profile.name)
-                .putString(KEY_EMAIL, profile.email)
-                .putString(KEY_PHOTO_URL, profile.photoUrl)
+                .putProfile(profile)
                 .apply()
             signedIn = true
         } catch (e: IOException) {
@@ -65,6 +71,7 @@ class AccountRepository(
 
     /** Asks the server whether the session is still good. Only a definite no signs out; being offline doesn't. */
     suspend fun refresh() {
+        if (api == null) return
         val token = validToken()
         if (token == null) {
             if (_state.value is AccountState.SignedIn) signOut()
@@ -84,9 +91,12 @@ class AccountRepository(
     }
 
     private fun storedState(): AccountState {
-        if (api == null) return AccountState.SignedOut
-        if (validToken() == null) {
-            if (prefs.contains(KEY_TOKEN)) prefs.edit().clear().apply()
+        if (api == null) {
+            if (!enabled || !prefs.getBoolean(KEY_LOCAL, false) || prefs.getString(KEY_EMAIL, null) == null) {
+                return AccountState.SignedOut
+            }
+        } else if (validToken() == null) {
+            if (prefs.contains(KEY_TOKEN) || prefs.contains(KEY_LOCAL)) prefs.edit().clear().apply()
             return AccountState.SignedOut
         }
         return AccountState.SignedIn(
@@ -95,6 +105,11 @@ class AccountRepository(
             photoUrl = prefs.getString(KEY_PHOTO_URL, null),
         )
     }
+
+    private fun SharedPreferences.Editor.putProfile(profile: GoogleProfile) = this
+        .putString(KEY_NAME, profile.name)
+        .putString(KEY_EMAIL, profile.email)
+        .putString(KEY_PHOTO_URL, profile.photoUrl)
 
     companion object {
         /** Kept out of backups and device transfer in res/xml, so a session never moves to another phone. */
@@ -105,5 +120,6 @@ class AccountRepository(
         private const val KEY_NAME = "name"
         private const val KEY_EMAIL = "email"
         private const val KEY_PHOTO_URL = "photo_url"
+        private const val KEY_LOCAL = "local"
     }
 }

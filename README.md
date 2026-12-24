@@ -61,13 +61,14 @@ Sign-in is optional. A build without this configuration works normally, and tapp
    - A **Web application** client. Its client ID is the *Web client ID*; the app sends it to Google, and the backend checks that ID tokens were issued for it.
    - An **Android** client with package `com.aungheinmin.notes` and the SHA-1 of the debug keystore (`keytool -list -v -keystore app/debug.keystore -storepass android`).
    - A second **Android** client with the same package and the SHA-1 of the release key (`keytool -list -v -keystore release-key/notes-release.p12`).
-2. Deploy [notes-backend](https://github.com/Aungheinminn/notes-backend) (its README has the steps) and note its base URL, e.g. `https://notes-xxx.vercel.app`.
-3. Give both values to the build, as Gradle properties or environment variables:
+   - Turn on the **Google Drive API** in the same project, so Drive backup can get access.
+2. Optionally, deploy [notes-backend](https://github.com/Aungheinminn/notes-backend) (its README has the steps) and note its base URL, e.g. `https://notes-xxx.vercel.app`. Without it, signing in only remembers the Google account on the phone, which is enough for Google Drive backup.
+3. Give the values to the build, as Gradle properties or environment variables:
 
 | Gradle property | Environment variable | Value |
 |---|---|---|
 | `notesWebClientId` | `NOTES_WEB_CLIENT_ID` | The Web client ID (`….apps.googleusercontent.com`) |
-| `notesApiBaseUrl` | `NOTES_API_BASE_URL` | The backend base URL |
+| `notesApiBaseUrl` | `NOTES_API_BASE_URL` | The backend base URL (optional) |
 
 Locally, put them in `~/.gradle/gradle.properties` or pass `-PnotesWebClientId=… -PnotesApiBaseUrl=…`. In GitHub Actions, CI and Release read repository variables (or secrets) with the environment variable names:
 
