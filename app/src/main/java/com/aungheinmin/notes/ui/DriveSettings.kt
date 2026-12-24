@@ -110,7 +110,7 @@ fun DriveRows(
         }
     }
     val last = state.lastBackupAt.takeIf { signedIn }
-    val footnote = stringResource(if (signedIn) R.string.drive_footnote else R.string.drive_signed_out_footnote)
+    val footnote = if (signedIn) null else stringResource(R.string.drive_signed_out_footnote)
     // The same time as the full backup means they went together, which the first line already says.
     val lastLocked = state.lastLockedBackupAt.takeIf { signedIn && it != last }
     val lines = listOfNotNull(
@@ -118,6 +118,7 @@ fun DriveRows(
         lastLocked?.let { stringResource(R.string.drive_last_locked_backup, lastBackupTime(it)) },
         footnote,
     )
+    if (lines.isEmpty()) return
     Text(
         lines.joinToString("\n"),
         style = MaterialTheme.typography.bodySmall,
