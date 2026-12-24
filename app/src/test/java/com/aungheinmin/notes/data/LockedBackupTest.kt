@@ -331,7 +331,7 @@ class LockedBackupTest {
         a.sync.backUpLocked(drive, tree)
 
         assertEquals(listOf("Groceries"), Backup.decode(drive.files[Backup.NAME]!!).notes.map { it.body })
-        assertEquals(setOf("Notes/Notes/Groceries.txt"), tree.visible().keys)
+        assertEquals(setOf("Notes/Notes/Groceries.txt", "Notes/" + DriveMirror.README_NAME), tree.visible().keys)
         assertTrue(tree.items.values.none { it.name == "Soon secret.txt" })
         assertEquals(2, Backup.decode(drive.files[Backup.LOCKED_NAME]!!).notes.size)
     }

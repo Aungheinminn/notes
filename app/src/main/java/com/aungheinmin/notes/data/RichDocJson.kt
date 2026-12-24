@@ -152,6 +152,20 @@ private inline fun applyRuns(runs: JSONArray, codes: IntArray, apply: (Int, Int)
 }
 
 /** The note's content as the editor sees it: the doc when there is one, else the plain body. */
+/**
+ * The text color of each character of [noteTitle], from the note's rich [doc]; null when the title has none, which
+ * is nearly every note, so those skip parsing.
+ */
+fun titleColors(body: String, doc: String?): List<Int>? {
+    if (doc == null || "\"colors\"" !in doc) return null
+    val title = noteTitle(body) ?: return null
+    val line = parseRichDoc(doc)?.lines?.firstOrNull { it.embed == null && it.text.isNotBlank() } ?: return null
+    val start = line.text.indexOf(title)
+    if (start < 0) return null
+    val colors = List(title.length) { Marks.color(line.marks.getOrElse(start + it) { 0 }) }
+    return colors.takeIf { c -> c.any { it != 0 } }
+}
+
 fun loadRichDoc(body: String, doc: String?): RichDoc = doc?.let(::parseRichDoc) ?: RichDoc.fromBody(body)
 
 /** What to store in the doc column: null keeps a note without formatting plain. */

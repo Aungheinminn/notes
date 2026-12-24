@@ -212,14 +212,15 @@ class RichEditTest {
         )
         val state = formatState(RichValue(doc, 0, 3))
         assertEquals(FormatState(style = null, marks = 0, color = null, list = null, quote = true), state)
-        assertEquals(LineStyle.TITLE, formatState(RichValue(doc, 0)).style)
+        assertEquals(LineStyle.SUBHEADING, formatState(RichValue(doc, 0)).style)
     }
 
     @Test
     fun lineStylesStoreOnlyWhatDiffersFromTheDefault() {
         val doc = RichDoc.fromBody("Trip\nPack")
         assertEquals(LineStyle.BODY, applyLineStyle(RichValue(doc, 0), LineStyle.BODY).value.doc.lines[0].style)
-        assertNull(applyLineStyle(RichValue(doc, 0), LineStyle.TITLE).value.doc.lines[0].style)
+        assertNull(applyLineStyle(RichValue(doc, 0), LineStyle.SUBHEADING).value.doc.lines[0].style)
+        assertEquals(LineStyle.TITLE, applyLineStyle(RichValue(doc, 0), LineStyle.TITLE).value.doc.lines[0].style)
         assertNull(applyLineStyle(RichValue(doc, 6), LineStyle.BODY).value.doc.lines[1].style)
         assertEquals(LineStyle.TITLE, applyLineStyle(RichValue(doc, 6), LineStyle.TITLE).value.doc.lines[1].style)
     }

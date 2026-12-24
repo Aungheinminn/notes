@@ -27,6 +27,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +55,7 @@ import com.aungheinmin.notes.data.NoteColor
 import com.aungheinmin.notes.data.matchRanges
 import com.aungheinmin.notes.data.noteColor
 import com.aungheinmin.notes.data.noteTitle
+import com.aungheinmin.notes.data.titleColors
 import com.aungheinmin.notes.ui.theme.LocalDarkTheme
 import com.aungheinmin.notes.ui.theme.LocalNoteColors
 import com.aungheinmin.notes.ui.theme.label
@@ -71,12 +73,14 @@ private fun searchHighlight(): Color =
     Color(0xFFD0A215).copy(alpha = if (LocalDarkTheme.current) 0.38f else 0.42f)
 
 @Composable
-private fun highlighted(text: String, query: String): AnnotatedString {
+private fun highlighted(text: String, query: String, colors: List<Int>? = null): AnnotatedString {
     val ranges = matchRanges(text, query)
-    if (ranges.isEmpty()) return myanmarText(text)
+    if (ranges.isEmpty() && colors == null) return myanmarText(text)
     val style = SpanStyle(background = searchHighlight())
+    val palette = textColors
     return buildAnnotatedString {
         append(text)
+        colors?.forEachIndexed { i, c -> if (c != 0) palette.getOrNull(c)?.let { addStyle(SpanStyle(color = it), i, i + 1) } }
         ranges.forEach { addStyle(style, it.first, it.last + 1) }
         addMyanmarFont(text)
     }
@@ -118,8 +122,9 @@ fun NoteCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.weight(1f).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            val colors = remember(note.body, note.doc) { titleColors(note.body, note.doc) }
             Text(
-                highlighted(noteTitle(note.body) ?: stringResource(R.string.new_note), query),
+                highlighted(noteTitle(note.body) ?: stringResource(R.string.new_note), query, colors),
                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp),
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface,

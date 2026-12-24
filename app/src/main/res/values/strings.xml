@@ -35,6 +35,8 @@
     <string name="remove_search_filter">Remove %1$s</string>
     <string name="no_notes_with_labels">No notes with labels</string>
     <string name="pinned">Pinned</string>
+    <string name="section_collapsed">Collapsed</string>
+    <string name="section_expanded">Expanded</string>
     <string name="notes">Notes</string>
     <string name="no_notes">No Notes</string>
     <string name="no_results">No Results</string>

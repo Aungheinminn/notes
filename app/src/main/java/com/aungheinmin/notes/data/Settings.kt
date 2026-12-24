@@ -30,6 +30,9 @@ class Settings(context: Context) {
     private val _noteColors = MutableStateFlow(prefs.getBoolean(KEY_NOTE_COLORS, true))
     val noteColors: StateFlow<Boolean> = _noteColors.asStateFlow()
 
+    private val _pinnedCollapsed = MutableStateFlow(prefs.getBoolean(KEY_PINNED_COLLAPSED, false))
+    val pinnedCollapsed: StateFlow<Boolean> = _pinnedCollapsed.asStateFlow()
+
     private val _autoBackup = MutableStateFlow(enumPref(KEY_AUTO_BACKUP, AutoBackupInterval.DAILY))
     val autoBackup: StateFlow<AutoBackupInterval> = _autoBackup.asStateFlow()
 
@@ -67,6 +70,11 @@ class Settings(context: Context) {
         _noteColors.value = enabled
     }
 
+    fun setPinnedCollapsed(collapsed: Boolean) {
+        prefs.edit().putBoolean(KEY_PINNED_COLLAPSED, collapsed).apply()
+        _pinnedCollapsed.value = collapsed
+    }
+
     fun setAutoBackup(interval: AutoBackupInterval) {
         prefs.edit().putString(KEY_AUTO_BACKUP, interval.name).apply()
         _autoBackup.value = interval
@@ -84,6 +92,7 @@ class Settings(context: Context) {
         private const val KEY_LINE_DIVIDERS = "line_dividers"
         private const val KEY_NOTE_COLORS = "note_colors"
         private const val KEY_AUTO_BACKUP = "auto_backup"
+        private const val KEY_PINNED_COLLAPSED = "pinned_collapsed"
 
         private fun readLanguage(prefs: SharedPreferences) =
             runCatching { AppLanguage.valueOf(prefs.getString(KEY_LANGUAGE, null)!!) }.getOrDefault(AppLanguage.SYSTEM)

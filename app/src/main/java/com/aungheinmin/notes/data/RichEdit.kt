@@ -300,7 +300,7 @@ fun formatState(value: RichValue): FormatState {
 
 fun applyLineStyle(value: RichValue, style: LineStyle): RichChange =
     value.mapLines(selectedRanges(value)) { i, line, _ ->
-        val default = if (i == 0) LineStyle.TITLE else LineStyle.BODY
+        val default = defaultStyle(i)
         line.copy(style = if (style == default) null else style)
     }
 

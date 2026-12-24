@@ -12,6 +12,9 @@ import java.security.MessageDigest
  * Which Drive item belongs to which folder or note is kept in the hidden folder as [NAME], so every phone on the
  * account updates the same files instead of adding copies. Items someone deleted in Drive are made again. A note
  * that gets locked has its file deleted for good; one deleted in the app goes to Drive's trash.
+ *
+ * While there are locked notes, [README_NAME] in the top folder says where they went, so their absence here doesn't
+ * read as lost notes. It names none of them and doesn't count them.
  */
 class DriveMirror {
     private class Entry(val id: String, val parent: String, val name: String, val hash: String)
@@ -102,35 +105,59 @@ class DriveMirror {
         }
         val folders = backup.folders.map { it.uid }.toSet()
         m.folders.keys.filter { it !in folders }.forEach { tree.trash(m.folders.remove(it)!!.id) }
+
+        val readme = m.readme
+        if (locked.isEmpty()) {
+            readme?.let { tree.delete(it.id) }
+            m.readme = null
+            return
+        }
+        val bytes = README_TEXT.toByteArray()
+        val hash = sha256(bytes)
+        m.readme = try {
+            if (readme == null || readme.parent != root) throw DriveException(404)
+            if (!tree.isLive(readme.id)) tree.updateMetadata(readme.id, null, null, null)
+            if (readme.hash != hash) tree.updateFile(readme.id, bytes, TEXT)
+            Entry(readme.id, root, README_NAME, hash)
+        } catch (e: DriveException) {
+            if (e.status != 404) throw e
+            Entry(tree.createFile(README_NAME, root, bytes, TEXT), root, README_NAME, hash)
+        }
     }
 
     private class Manifest(
         var root: String? = null,
         val folders: MutableMap<String, Entry> = mutableMapOf(),
         val notes: MutableMap<String, Entry> = mutableMapOf(),
+        var readme: Entry? = null,
     ) {
         fun toJson(): String = JSONObject()
             .put("format", 1)
             .put("root", root ?: JSONObject.NULL)
             .put("folders", entries(folders))
             .put("notes", entries(notes))
+            .apply { readme?.let { put("readme", entry(it)) } }
             .toString()
 
+        private fun entry(e: Entry) = JSONObject().put("id", e.id).put("parent", e.parent).put("name", e.name).put("hash", e.hash)
+
         private fun entries(map: Map<String, Entry>) = JSONObject().apply {
-            map.forEach { (uid, e) ->
-                put(uid, JSONObject().put("id", e.id).put("parent", e.parent).put("name", e.name).put("hash", e.hash))
-            }
+            map.forEach { (uid, e) -> put(uid, entry(e)) }
         }
     }
 
     private fun parse(json: String): Manifest? = try {
         val o = JSONObject(json)
+        fun entry(e: JSONObject) = Entry(e.getString("id"), e.getString("parent"), e.getString("name"), e.getString("hash"))
         fun entries(key: String) = o.getJSONObject(key).let { map ->
-            map.keys().asSequence().associateWith { uid ->
-                map.getJSONObject(uid).let { Entry(it.getString("id"), it.getString("parent"), it.getString("name"), it.getString("hash")) }
-            }.toMutableMap()
+            map.keys().asSequence().associateWith { entry(map.getJSONObject(it)) }.toMutableMap()
         }
-        Manifest(if (o.isNull("root")) null else o.getString("root"), entries("folders"), entries("notes"))
+        Manifest(
+            if (o.isNull("root")) null else o.getString("root"),
+            entries("folders"),
+            entries("notes"),
+            o.optJSONObject("readme")?.let(::entry),
+        )
     } catch (e: JSONException) {
         // A damaged list only costs a fresh copy, so it isn't worth stopping the backup over.
         null
@@ -140,6 +167,16 @@ class DriveMirror {
         const val NAME = "drive-mirror.json"
         const val ROOT_NAME = "Notes"
         private const val TEXT = "text/plain; charset=UTF-8"
+        const val README_NAME = "Locked notes - read me.txt"
+
+        // In both of the app's languages, since this is written without knowing which one the reader uses.
+        const val README_TEXT =
+            "Your locked notes are backed up too, encrypted, in a hidden Notes app folder in this Google Drive. " +
+                "They don't show up here, so nobody can read them in Drive. To open them on another phone, sign in " +
+                "to Notes and enter your recovery key.\n\n" +
+                "လော့ခ်ချထားသော မှတ်စုများကိုလည်း ဤ Google Drive ထဲရှိ မမြင်ရသော Notes app ဖိုင်တွဲတွင် " +
+                "စာဝှက်၍ အရန်သိမ်းထားပါသည်။ ဤနေရာတွင် မပေါ်သောကြောင့် Drive ထဲတွင် မည်သူမျှ ဖတ်၍မရပါ။ " +
+                "အခြားဖုန်းတွင် ဖွင့်ရန် Notes သို့ အကောင့်ဝင်ပြီး သင့် ပြန်ဖွင့်ကုဒ်ကို ထည့်ပါ။\n"
 
         /** Each note's file name: its title, made safe and unique within its folder, oldest note first. */
         fun fileNames(notes: List<BackupNote>): Map<String, String> {

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -70,7 +71,7 @@ import java.time.ZoneId
  * [folderId] null shows every folder's notes; [labelId] narrows them to one label. [initialColor] starts the list
  * filtered to that color. [locked] makes this the Locked notes list, which shows only locked notes; every other
  * list leaves them out, and has no search or new note. Lock note before any PIN was ever set calls [onLockNeedsPin]
- * so one can be set up first.
+ * so one can be set up first. [pinnedCollapsed] hides the Pinned section's notes everywhere but in search.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,6 +81,8 @@ fun NotesScreen(
     labelId: Long?,
     sort: NoteSort,
     groupByDate: Boolean,
+    pinnedCollapsed: Boolean,
+    onPinnedCollapsedChange: (Boolean) -> Unit,
     focusSearch: Boolean,
     initialColor: NoteColor?,
     onBack: () -> Unit,
@@ -167,6 +170,8 @@ fun NotesScreen(
         else -> folder?.let { folderName(it.id, it.name) }.orEmpty()
     }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val listState = rememberLazyListState()
+    val pinnedSeen = remember { PinnedSeen() }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -210,7 +215,16 @@ fun NotesScreen(
             )
         },
     ) { padding ->
+        // A newly pinned note moves into Pinned at the top. The list otherwise holds on to the first note it was
+        // showing, which leaves the new Pinned section scrolled out of sight above it.
+        val pinnedNow = all?.filter { it.pinned }?.mapTo(HashSet()) { it.id }
+        if (pinnedNow != null) {
+            val before = pinnedSeen.ids
+            if (before != null && !before.containsAll(pinnedNow)) listState.requestScrollToItem(0)
+            pinnedSeen.ids = pinnedNow
+        }
         LazyColumn(
+            state = listState,
             // The bottom bar floats, so the list runs on under it.
             modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
             contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 16.dp),
@@ -298,7 +312,17 @@ fun NotesScreen(
             // A lone "Notes" header above an unsectioned list says nothing.
             val showHeaders = sections.singleOrNull()?.label != SectionLabel.Notes
             sections.forEach { section ->
-                if (showHeaders) item(key = "header-${section.label}") { SectionHeader(sectionTitle(section.label)) }
+                val collapsible = section.label == SectionLabel.Pinned && query.isBlank()
+                if (showHeaders) item(key = "header-${section.label}") {
+                    if (collapsible) {
+                        CollapsibleSectionHeader(sectionTitle(section.label), pinnedCollapsed, section.notes.size) {
+                            onPinnedCollapsedChange(!pinnedCollapsed)
+                        }
+                    } else {
+                        SectionHeader(sectionTitle(section.label))
+                    }
+                }
+                if (collapsible && pinnedCollapsed) return@forEach
                 itemsIndexed(section.notes, key = { _, note -> note.id }) { i, note ->
                     NoteCard(
                         note = note,
@@ -320,7 +344,10 @@ fun NotesScreen(
             note = note,
             onDismiss = { menuFor = null },
             onSetColor = { color -> repository.scope.launch { repository.setColor(listOf(note.id), color) } },
-            onTogglePin = { repository.scope.launch { repository.setPinned(note.id, !note.pinned) } },
+            onTogglePin = {
+                if (!note.pinned && pinnedCollapsed) onPinnedCollapsedChange(false)
+                repository.scope.launch { repository.setPinned(note.id, !note.pinned) }
+            },
             onMove = { moving = note.id },
             onDelete = { repository.scope.launch { repository.delete(listOf(note.id)) } },
             onLabels = { labelsFor = note.id },
@@ -398,4 +425,9 @@ private fun emptyMessage(query: String, color: NoteColor?): String = when {
     color == null -> stringResource(if (query.isEmpty()) R.string.no_notes else R.string.no_results)
     query.isEmpty() -> stringResource(R.string.no_color_notes, stringResource(color.label))
     else -> stringResource(R.string.no_results_in_color, query, stringResource(color.label))
+}
+
+/** The pinned note ids the list last showed; a plain holder, since updating it must not redraw the list. */
+private class PinnedSeen {
+    var ids: Set<Long>? = null
 }
