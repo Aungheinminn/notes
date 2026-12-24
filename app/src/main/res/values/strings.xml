@@ -136,7 +136,7 @@
     <string name="sign_in_with_google">Sign in with Google</string>
     <string name="signing_in">Signing in…</string>
     <string name="sign_in_footnote">Optional. Your notes stay on this phone. Sign in to back them up to Google Drive below.</string>
-    <string name="signed_in_footnote">Signed in with Google. No notes are sent to the Notes server; back them up to Google Drive below.</string>
+    <string name="signed_in_footnote">Signed in with Google. No notes are sent to the Notenest server; back them up to Google Drive below.</string>
     <string name="sign_out">Sign out</string>
     <string name="sign_out_title">Sign out?</string>
     <string name="sign_out_message">Your notes stay on this phone. To back up to Google Drive, you’ll need to sign in again.</string>
@@ -214,7 +214,7 @@
     <string name="pin_removed">PIN removed</string>
     <string name="verified_with_phone_lock">Verified with your phone’s lock</string>
     <string name="verify_title">Verify it’s you</string>
-    <string name="verify_subtitle">Use your fingerprint or screen lock to reset your Notes PIN.</string>
+    <string name="verify_subtitle">Use your fingerprint or screen lock to reset your Notenest PIN.</string>
     <string name="no_screen_lock">Set a screen lock on your phone first. Forgot PIN? uses it to check it’s you.</string>
     <string name="delete_digit">Delete digit</string>
     <string name="close">Close</string>
@@ -253,10 +253,10 @@
     <string name="drive_restored_conflicts">Restored. %1$d added, %2$d updated. %3$d notes changed on both phones were kept as two copies.</string>
     <string name="drive_no_backup">There’s no backup in Google Drive yet.</string>
     <string name="drive_offline">Couldn’t reach Google Drive. Check your connection.</string>
-    <string name="drive_access_failed">Notes didn’t get access to Google Drive.</string>
-    <string name="drive_unreadable">The backup in Google Drive couldn’t be read. It may be from a newer version of Notes.</string>
+    <string name="drive_access_failed">Notenest didn’t get access to Google Drive.</string>
+    <string name="drive_unreadable">The backup in Google Drive couldn’t be read. It may be from a newer version of Notenest.</string>
     <string name="drive_key_missing">The backup has locked notes, but Google Drive has no key to open them.</string>
-    <string name="drive_key_damaged">The key file in Google Drive was changed or damaged, so Notes didn’t use it. Your notes on this phone are unchanged.</string>
+    <string name="drive_key_damaged">The key file in Google Drive was changed or damaged, so Notenest didn’t use it. Your notes on this phone are unchanged.</string>
     <string name="drive_vault_closed">Locked notes didn’t open. Try again.</string>
     <string name="drive_key_adopted">This phone can now open locked notes from your other phones.</string>
     <string name="drive_new_recovery_key_made">New recovery key saved. The old one no longer works.</string>
@@ -268,19 +268,19 @@
     <string name="replace_title">Replace the notes on this phone?</string>
     <string name="replace_message">Every note, folder and label on this phone is swapped for the backup. Notes that aren’t in the backup are gone for good.</string>
     <string name="recovery_key_intro_title">Make a recovery key</string>
-    <string name="recovery_key_intro_message">Your locked notes are backed up still locked. To open them on another phone you’ll need a recovery key. Notes shows it once, after you enter your PIN.</string>
+    <string name="recovery_key_intro_message">Your locked notes are backed up still locked. To open them on another phone you’ll need a recovery key. Notenest shows it once, after you enter your PIN.</string>
     <string name="recovery_key_title">Your recovery key</string>
-    <string name="recovery_key_message">Write it down or keep it in a password manager. It’s the only way to open your locked notes on another phone, and Notes won’t show it again.</string>
+    <string name="recovery_key_message">Write it down or keep it in a password manager. It’s the only way to open your locked notes on another phone, and Notenest won’t show it again.</string>
     <string name="recovery_key_saved">I’ve saved it</string>
     <string name="copy">Copy</string>
     <string name="new_recovery_key_title">Make a new recovery key?</string>
     <string name="new_recovery_key_message">Your old recovery key will stop working. Do this if you lost it, while this phone can still open your locked notes.</string>
     <string name="enter_recovery_key_title">Enter your recovery key</string>
-    <string name="enter_recovery_key_message">Your Google Drive has locked notes from another phone. Enter the recovery key Notes showed you there.</string>
+    <string name="enter_recovery_key_message">Your Google Drive has locked notes from another phone. Enter the recovery key Notenest showed you there.</string>
     <string name="recovery_key_hint">XXXX-XXXX-XXXX-XXXX-XXXX-XXXX</string>
     <string name="recovery_key_wrong">That recovery key doesn’t match. Check it and try again.</string>
     <string name="drive_reset_key">Reset locked-notes key</string>
     <string name="reset_key_title">Reset the locked-notes key?</string>
-    <string name="reset_key_message">Notes makes new keys for your locked notes and a new recovery key, then backs up. Your old recovery key stops opening anything in Google Drive. Your other phones will ask for the new recovery key. Use this if someone else may know your recovery key. Copies they already downloaded can’t be taken back.</string>
+    <string name="reset_key_message">Notenest makes new keys for your locked notes and a new recovery key, then backs up. Your old recovery key stops opening anything in Google Drive. Your other phones will ask for the new recovery key. Use this if someone else may know your recovery key. Copies they already downloaded can’t be taken back.</string>
     <string name="reset_key_confirm">Reset</string>
 </resources>

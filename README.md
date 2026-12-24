@@ -1,4 +1,4 @@
-# Notes
+# Notenest
 Android notes app in the spirit of Apple Notes: folders, pinned notes, search, and Recently Deleted.
 
 ## Stack
@@ -42,7 +42,7 @@ The other network use is the optional Google sign-in in Settings, which talks to
 No local Android toolchain is required.
 
 - **CI** (`.github/workflows/ci.yml`) runs the unit tests and builds a debug APK on every push to `main` and on every pull request. The APK is uploaded as the `notes-debug-apk` artifact on the run.
-- **Release** (`.github/workflows/release.yml`) runs when a tag like `v0.2.0` is pushed. It builds `Notes-0.2.0-android.apk` and publishes a GitHub Release with it. Running it by hand from the Actions tab builds the APK without publishing.
+- **Release** (`.github/workflows/release.yml`) runs when a tag like `v0.2.0` is pushed. It builds `Notenest-0.2.0-android.apk` and publishes a GitHub Release with it. Running it by hand from the Actions tab builds the APK without publishing.
 
 ```sh
 git tag v0.1.0

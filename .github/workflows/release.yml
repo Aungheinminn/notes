@@ -49,7 +49,7 @@ jobs:
           NOTES_API_BASE_URL: ${{ vars.NOTES_API_BASE_URL || secrets.NOTES_API_BASE_URL }}
       - name: Sign with the release key
         env:
-          APK: Notes-${{ needs.version.outputs.name }}-android.apk
+          APK: Notenest-${{ needs.version.outputs.name }}-android.apk
           KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
@@ -70,7 +70,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: android
-          path: Notes-*-android.apk
+          path: Notenest-*-android.apk
 
   publish:
     if: github.ref_type == 'tag'
@@ -90,6 +90,6 @@ jobs:
           prerelease=()
           [[ "$GITHUB_REF_NAME" == *-* ]] && prerelease=(--prerelease)
           gh release create "$GITHUB_REF_NAME" dist/* "${prerelease[@]}" \
-            --title "Notes ${{ needs.version.outputs.name }}" \
+            --title "Notenest ${{ needs.version.outputs.name }}" \
             --notes-file .github/release-notes.md \
             --generate-notes
