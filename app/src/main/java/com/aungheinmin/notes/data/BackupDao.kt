@@ -71,6 +71,9 @@ interface BackupDao {
     @Query("UPDATE notes SET body = :body WHERE id = :id")
     suspend fun writeSealedBody(id: Long, body: String)
 
+    @Query("UPDATE notes SET body = :body, doc = :doc, changedAt = :changedAt WHERE id = :id")
+    suspend fun writeSealed(id: Long, body: String, doc: String?, changedAt: Long)
+
     @Query("DELETE FROM notes")
     suspend fun deleteAllNotes()
 

@@ -51,7 +51,12 @@ interface DeviceLock {
 }
 
 /** The keys of an open vault, taken while it is open; see [Vault.keys]. */
-class VaultKeys internal constructor(internal val privateKey: PrivateKey, internal val unlockKey: ByteArray)
+class VaultKeys internal constructor(
+    internal val privateKey: PrivateKey,
+    internal val unlockKey: ByteArray,
+    internal val pin: String?,
+    internal val retired: PrivateKey?,
+)
 
 /**
  * The keys behind locked notes. Each locked note is sealed with its own random AES key, and that key with the
@@ -73,6 +78,10 @@ class Vault(
     // Read from the list's background flow as well as the main thread.
     @Volatile private var unlockKey: ByteArray? = null
     @Volatile private var privateKey: PrivateKey? = null
+    // Kept only while open, so a key reset can store a new unlock key under it; the unlock key held alongside opens
+    // more than the PIN does.
+    @Volatile private var pin: String? = null
+    @Volatile private var retired: PrivateKey? = null
     private val noteKeys = ConcurrentHashMap<String, SecretKey>()
 
     /** Whether anything can be locked yet; the first lock sets up a PIN, which creates the keys. */
@@ -93,6 +102,7 @@ class Vault(
         }
         prefs.edit().putInt(KEY_FAILED, 0).apply()
         openWith(key)
+        this.pin = pin
         return PinCheck.Right
     }
 
@@ -118,6 +128,7 @@ class Vault(
             .putInt(KEY_FAILED, 0)
             .apply()
         addPhoneCopy(key)
+        this.pin = pin
         _hasPin.value = true
     }
 
@@ -130,6 +141,7 @@ class Vault(
         addPhoneCopy(key)
         if (!prefs.contains(KEY_DEVICE_WRAP)) return false
         prefs.edit().remove(KEY_PIN_SALT).remove(KEY_PIN_WRAP).remove(KEY_FAILED).apply()
+        pin = null
         _hasPin.value = false
         return true
     }
@@ -138,6 +150,8 @@ class Vault(
         unlockKey?.fill(0)
         unlockKey = null
         privateKey = null
+        pin = null
+        retired = null
         noteKeys.clear()
     }
 
@@ -159,7 +173,7 @@ class Vault(
         val (wrappedKey, text) = body.removePrefix(SEALED_PREFIX).split('.', limit = 2).takeIf { it.size == 2 } ?: return null
         return runCatching {
             val noteKey = noteKeys.getOrPut(wrappedKey) {
-                SecretKeySpec(rsa(Cipher.DECRYPT_MODE, private).doFinal(decode(wrappedKey)), "AES")
+                SecretKeySpec(unwrapNoteKey(listOfNotNull(private, retired), wrappedKey)!!, "AES")
             }
             String(aesOpen(noteKey, decode(text))) to doc?.let { String(aesOpen(noteKey, decode(it))) }
         }.getOrNull()
@@ -177,7 +191,7 @@ class Vault(
     fun keys(): VaultKeys? {
         val private = privateKey ?: return null
         val unlock = unlockKey ?: return null
-        return VaultKeys(private, unlock.copyOf())
+        return VaultKeys(private, unlock.copyOf(), pin, retired)
     }
 
     /** The key file for Google Drive: the key pair, with the private half locked by [recoveryKey]. */
@@ -207,15 +221,66 @@ class Vault(
             publicKey = file.publicKey,
             newPublic = newPublic,
             newPrivate = newPrivate,
-            oldPrivate = keys?.privateKey,
+            oldPrivates = listOfNotNull(keys?.privateKey, keys?.retired),
             unlockKey = keys?.unlockKey,
         )
     }
 
-    /** A new key pair to replace this phone's; it goes through [Adoption.reseal] and [commitAdopt] like an adopted one. */
-    fun prepareRotate(keys: VaultKeys): Adoption {
+    /**
+     * Everything new for a key reset: a key pair, an unlock key stored under the same PIN and phone lock, and,
+     * through [Rotation.rekey], a fresh key for every locked note. Nothing changes until [commitRotate].
+     */
+    fun prepareRotate(keys: VaultKeys): Rotation {
+        val hadPin = prefs.contains(KEY_PIN_WRAP)
+        val pin = keys.pin
+        check(!hadPin || pin != null) { "The PIN is needed to keep it working after a key reset" }
         val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
-        return Adoption(encode(pair.public.encoded), pair.public, pair.private, keys.privateKey, keys.unlockKey)
+        val key = random(32)
+        val salt = random(16)
+        val pinWrap = pin?.takeIf { hadPin }?.let { encode(aesSeal(SecretKeySpec(pinMac(salt + it.toByteArray()), "AES"), key)) }
+        val deviceWrap = device.wrap(key)?.let(::encode)
+        // With neither, nothing could ever open the new unlock key.
+        check(pinWrap != null || deviceWrap != null) { "Nothing would open the notes after a key reset" }
+        return Rotation(
+            publicKey = encode(pair.public.encoded),
+            newPublic = pair.public,
+            newPrivate = pair.private,
+            oldPrivates = listOfNotNull(keys.privateKey, keys.retired),
+            unlockKey = key,
+            pinSalt = salt.takeIf { pinWrap != null }?.let(::encode),
+            pinWrap = pinWrap,
+            deviceWrap = deviceWrap,
+        )
+    }
+
+    /**
+     * Switches to [rotation]'s keys before any note is sealed again. Until [finishRotate], the old private key is
+     * kept under the new unlock key, so every note opens whether it has gone through [Rotation.rekey] yet or not,
+     * even if the app is stopped halfway.
+     */
+    fun commitRotate(rotation: Rotation) {
+        val key = SecretKeySpec(rotation.unlockKey, "AES")
+        val edit = prefs.edit()
+            .putString(KEY_PUBLIC, rotation.publicKey)
+            .putString(KEY_PRIVATE, encode(aesSeal(key, rotation.newPrivate.encoded)))
+            .putString(KEY_RETIRED, encode(aesSeal(key, rotation.oldPrivates.first().encoded)))
+        if (rotation.pinWrap != null) {
+            edit.putString(KEY_PIN_SALT, rotation.pinSalt).putString(KEY_PIN_WRAP, rotation.pinWrap).putInt(KEY_FAILED, 0)
+        }
+        if (rotation.deviceWrap != null) edit.putString(KEY_DEVICE_WRAP, rotation.deviceWrap) else edit.remove(KEY_DEVICE_WRAP)
+        val wasOpen = isOpen
+        edit.commit()
+        noteKeys.clear()
+        if (wasOpen) {
+            unlockKey?.fill(0)
+            openWith(rotation.unlockKey)
+        }
+    }
+
+    /** After every locked note has gone through [Rotation.rekey]: the old private key is no longer needed. */
+    fun finishRotate() {
+        prefs.edit().remove(KEY_RETIRED).commit()
+        retired = null
     }
 
     /**
@@ -229,7 +294,9 @@ class Vault(
         prefs.edit()
             .putString(KEY_PUBLIC, adoption.publicKey)
             .putString(KEY_PRIVATE, encode(aesSeal(SecretKeySpec(key, "AES"), adoption.newPrivate.encoded)))
+            .remove(KEY_RETIRED)
             .commit()
+        retired = null
         noteKeys.clear()
         if (!hadVault) addPhoneCopy(key)
         if (!hadVault || isOpen) openWith(key)
@@ -239,7 +306,7 @@ class Vault(
         internal val publicKey: String,
         private val newPublic: PublicKey,
         internal val newPrivate: PrivateKey,
-        private val oldPrivate: PrivateKey?,
+        private val oldPrivates: List<PrivateKey>,
         internal val unlockKey: ByteArray?,
     ) {
         val keyId: String get() = keyIdOf(publicKey)
@@ -253,9 +320,39 @@ class Vault(
             if (!isSealed(body)) return body
             val (wrapped, text) = body.removePrefix(SEALED_PREFIX).split('.', limit = 2).takeIf { it.size == 2 } ?: return body
             if (runCatching { rsa(Cipher.DECRYPT_MODE, newPrivate).doFinal(decode(wrapped)) }.isSuccess) return body
-            val old = oldPrivate ?: return body
-            val noteKey = runCatching { rsa(Cipher.DECRYPT_MODE, old).doFinal(decode(wrapped)) }.getOrNull() ?: return body
+            val noteKey = unwrapNoteKey(oldPrivates, wrapped) ?: return body
             return SEALED_PREFIX + encode(rsa(Cipher.ENCRYPT_MODE, newPublic).doFinal(noteKey)) + "." + text
+        }
+    }
+
+    class Rotation internal constructor(
+        internal val publicKey: String,
+        private val newPublic: PublicKey,
+        internal val newPrivate: PrivateKey,
+        internal val oldPrivates: List<PrivateKey>,
+        internal val unlockKey: ByteArray,
+        internal val pinSalt: String?,
+        internal val pinWrap: String?,
+        internal val deviceWrap: String?,
+    ) {
+        val keyId: String get() = keyIdOf(publicKey)
+
+        /**
+         * The note sealed again under a brand-new note key, so a note key someone got from the old pair opens
+         * nothing from now on. Null for a note that needs nothing: not sealed, already done, or opened by no key.
+         */
+        fun rekey(body: String, doc: String?): Sealed? {
+            if (!isSealed(body)) return null
+            val (wrapped, text) = body.removePrefix(SEALED_PREFIX).split('.', limit = 2).takeIf { it.size == 2 } ?: return null
+            if (unwrapNoteKey(listOf(newPrivate), wrapped) != null) return null
+            val old = SecretKeySpec(unwrapNoteKey(oldPrivates, wrapped) ?: return null, "AES")
+            val plainBody = runCatching { aesOpen(old, decode(text)) }.getOrNull() ?: return null
+            val plainDoc = doc?.let { runCatching { aesOpen(old, decode(it)) }.getOrNull() ?: return null }
+            val fresh = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+            return Sealed(
+                body = SEALED_PREFIX + encode(rsa(Cipher.ENCRYPT_MODE, newPublic).doFinal(fresh.encoded)) + "." + encode(aesSeal(fresh, plainBody)),
+                doc = plainDoc?.let { encode(aesSeal(fresh, it)) },
+            )
         }
     }
 
@@ -271,7 +368,11 @@ class Vault(
 
     private fun openWith(key: ByteArray) {
         val encoded = aesOpen(SecretKeySpec(key, "AES"), decode(prefs.getString(KEY_PRIVATE, null)!!))
-        privateKey = KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(encoded))
+        val factory = KeyFactory.getInstance("RSA")
+        privateKey = factory.generatePrivate(PKCS8EncodedKeySpec(encoded))
+        retired = prefs.getString(KEY_RETIRED, null)?.let {
+            factory.generatePrivate(PKCS8EncodedKeySpec(aesOpen(SecretKeySpec(key, "AES"), decode(it))))
+        }
         unlockKey = key.copyOf()
     }
 
@@ -289,6 +390,7 @@ class Vault(
         private const val KEY_PIN_WRAP = "pin_wrap"
         private const val KEY_DEVICE_WRAP = "device_wrap"
         private const val KEY_FAILED = "pin_failed"
+        private const val KEY_RETIRED = "retired_private_key"
         private const val PIN_MAC_ALIAS = "notes_pin_mac"
         const val SEALED_PREFIX = "sealed1:"
 
@@ -320,6 +422,9 @@ private val OAEP = OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA1, 
 
 private fun rsa(mode: Int, key: java.security.Key): Cipher =
     Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding").apply { init(mode, key, OAEP) }
+
+private fun unwrapNoteKey(privates: List<PrivateKey>, wrapped: String): ByteArray? =
+    privates.firstNotNullOfOrNull { runCatching { rsa(Cipher.DECRYPT_MODE, it).doFinal(decode(wrapped)) }.getOrNull() }
 
 private const val IV_BYTES = 12
 

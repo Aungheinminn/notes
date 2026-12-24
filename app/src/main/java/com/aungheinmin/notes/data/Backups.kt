@@ -115,6 +115,18 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
         }
     }
 
+    /**
+     * Each locked note [transform] gives new sealed text for. Its sync time moves on so other phones take this copy,
+     * while the time lists sort by stays.
+     */
+    suspend fun rekey(transform: (body: String, doc: String?) -> Vault.Sealed?) = database.withTransaction {
+        val now = clock()
+        dao.lockedNotes().forEach { note ->
+            val sealed = transform(note.body, note.doc) ?: return@forEach
+            dao.writeSealed(note.id, sealed.body, sealed.doc, maxOf(now, note.changedAt + 1))
+        }
+    }
+
     private suspend fun insert(note: Note, labels: List<Long>) {
         val id = dao.insertNote(note)
         dao.insertNoteLabels(labels.map { NoteLabel(id, it) })
