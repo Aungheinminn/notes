@@ -100,6 +100,24 @@ class AccountRepository(
         }
     }
 
+    /**
+     * Deletes the server account of the live session with `DELETE /api/me`, without signing out. True once it is
+     * gone, which a 401 also means: the session or the account no longer exists. False on a network error or any
+     * other error status, so the person stays signed in and can try again.
+     */
+    suspend fun deleteServerAccount(): Boolean {
+        val api = api ?: return false
+        val token = validToken() ?: return false
+        return try {
+            api.deleteMe(token)
+            true
+        } catch (e: AuthApiException) {
+            e.status == 401
+        } catch (e: IOException) {
+            false
+        }
+    }
+
     private fun validToken(): String? {
         val token = prefs.getString(KEY_TOKEN, null) ?: return null
         return token.takeIf { prefs.getLong(KEY_EXPIRES_AT, 0) > now() }

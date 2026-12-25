@@ -1,6 +1,7 @@
 package com.aungheinmin.notes
 
 import android.app.Application
+import com.aungheinmin.notes.data.AccountDeletion
 import com.aungheinmin.notes.data.AccountRepository
 import com.aungheinmin.notes.data.AccountState
 import com.aungheinmin.notes.data.AutoBackup
@@ -50,6 +51,10 @@ class NotesApp : Application() {
         SyncController(repository.scope, account::sessionToken, account::onUnauthorized) { token ->
             account.sessionUserId()?.let { serverSync?.sync(token, it) }
         }
+    }
+    /** Null in a build without the API URL, where there is no server account to delete. */
+    val accountDeletion: AccountDeletion? by lazy {
+        serverSync?.let { AccountDeletion(repository.scope, account, sync::stop, it::forget) }
     }
     val syncInfo: Flow<SyncInfo?> get() = serverSync?.info() ?: flowOf(null)
 

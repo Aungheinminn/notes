@@ -376,6 +376,7 @@ class MainActivity : ComponentActivity() {
                         message = message,
                         onMessageShown = { message = null },
                         syncInfo = syncInfo,
+                        accountDeletion = app.accountDeletion,
                     )
                 }
             } }

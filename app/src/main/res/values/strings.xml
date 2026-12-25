@@ -285,6 +285,11 @@
 
     <string name="sign_in_footnote_sync">Optional. Signed out, your notes stay on this phone. Sign in to sync your normal notes through the Notenest server and back them up to Google Drive below. Locked notes never go to the server, only to your Drive backup, encrypted.</string>
     <string name="sign_out_message_sync">Your notes stay on this phone and stop syncing. To sync again or back up to Google Drive, you’ll need to sign in again.</string>
+    <string name="delete_account">Delete account</string>
+    <string name="delete_account_title">Delete your Notenest account?</string>
+    <string name="delete_account_message">This removes your synced notes, folders, labels and settings from the Notenest server. Notes on this phone and your Google Drive backup stay.</string>
+    <string name="account_deleted">Account deleted</string>
+    <string name="delete_account_failed">Couldn’t delete your account</string>
     <string name="syncing">Syncing…</string>
     <string name="synced">✓ Synced</string>
     <string name="sync_failed">Couldn’t sync</string>
