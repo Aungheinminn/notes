@@ -54,6 +54,15 @@ class ServerSync(
         SyncMeta(userId = userId).also { dao.putMeta(it) }
     }
 
+    /**
+     * Drops all sync state, account tag included, for an account deleted on the server: nothing it had is sent as
+     * a deletion later, and whoever signs in next starts from the beginning.
+     */
+    suspend fun forget(): Unit = database.withTransaction {
+        dao.clearSynced()
+        dao.clearMeta()
+    }
+
     // Building and parsing a few megabytes of JSON would hold up the main thread the triggers run on.
     suspend fun sync(token: String, userId: String) = withContext(Dispatchers.Default) {
         val startedAt = clock()

@@ -126,7 +126,6 @@
     <string name="line_dividers_hint">မှတ်စုအားလုံးတွင် စာကြောင်းတိုင်းအောက်၌ မျဉ်းဆွဲပေးပါသည်။</string>
     <string name="note_colors_setting">မှတ်စုအရောင်များ</string>
     <string name="note_colors_setting_hint">ပိတ်ထားပါက မှတ်စုများတွင် အရောင်မပြတော့ဘဲ အရောင်ပြောင်း၍လည်း မရပါ။ ပြန်ဖွင့်သည့်အခါ မှတ်စုများ၏ အရောင်များ ပြန်ပေါ်လာပါမည်။</string>
-    <string name="settings_footer">မှတ်စုများကို ဤဖုန်းတွင် သိမ်းထားပါသည်။</string>
 
     <string name="account">အကောင့်</string>
     <string name="sign_in_with_google">Google ဖြင့် ဝင်မည်</string>
@@ -277,6 +276,11 @@
 
     <string name="sign_in_footnote_sync">မဝင်လည်းရပါသည်။ အကောင့်မဝင်ထားလျှင် သင့်မှတ်စုများသည် ဤဖုန်းပေါ်တွင်သာ ရှိနေပါမည်။ အကောင့်ဝင်ပါက ပုံမှန်မှတ်စုများကို Notenest ဆာဗာမှတစ်ဆင့် စင့်ခ်လုပ်ပြီး အောက်ပါ Google Drive သို့ အရန်သိမ်းနိုင်ပါသည်။ လော့ခ်ချထားသော မှတ်စုများကို ဆာဗာသို့ ဘယ်တော့မှ မပို့ပါ၊ Drive အရန်သို့သာ ကုဒ်ဝှက်၍ သိမ်းပါသည်။</string>
     <string name="sign_out_message_sync">သင့်မှတ်စုများသည် ဤဖုန်းပေါ်တွင် ဆက်ရှိနေပြီး စင့်ခ်လုပ်ခြင်း ရပ်သွားပါမည်။ ပြန်စင့်ခ်လုပ်ရန် သို့မဟုတ် Google Drive သို့ အရန်သိမ်းရန် အကောင့်ပြန်ဝင်ရပါမည်။</string>
+    <string name="delete_account">အကောင့်ဖျက်မည်</string>
+    <string name="delete_account_title">သင့် Notenest အကောင့်ကို ဖျက်မလား။</string>
+    <string name="delete_account_message">စင့်ခ်လုပ်ထားသော မှတ်စုများ၊ ဖိုင်တွဲများ၊ တံဆိပ်များနှင့် ဆက်တင်များကို Notenest ဆာဗာမှ ဖယ်ရှားပါမည်။ ဤဖုန်းပေါ်ရှိ မှတ်စုများနှင့် သင့် Google Drive အရန်ဖိုင်သည် ဆက်ရှိနေပါမည်။</string>
+    <string name="account_deleted">အကောင့်ဖျက်ပြီးပါပြီ</string>
+    <string name="delete_account_failed">အကောင့်ကို ဖျက်၍မရပါ</string>
     <string name="syncing">စင့်ခ်လုပ်နေသည်…</string>
     <string name="synced">✓ စင့်ခ်လုပ်ပြီးပါပြီ</string>
     <string name="sync_failed">စင့်ခ်လုပ်၍ မရပါ</string>

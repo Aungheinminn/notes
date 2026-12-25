@@ -59,6 +59,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.exceptions.ClearCredentialException
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aungheinmin.notes.R
+import com.aungheinmin.notes.data.AccountDeletion
 import com.aungheinmin.notes.data.AccountRepository
 import com.aungheinmin.notes.data.AccountState
 import com.aungheinmin.notes.data.AppLanguage
@@ -94,6 +95,8 @@ fun SettingsScreen(
     message: Int? = null,
     onMessageShown: () -> Unit = {},
     syncInfo: SyncInfo? = null,
+    /** Null when there is no server account to delete. */
+    accountDeletion: AccountDeletion? = null,
 ) {
     val hasPin by vault.hasPin.collectAsStateWithLifecycle()
     var confirmRemovePin by rememberSaveable { mutableStateOf(false) }
@@ -112,6 +115,8 @@ fun SettingsScreen(
     val credentialManager = remember(context) { CredentialManager.create(context) }
     var picking by remember { mutableStateOf(false) }
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
+    var confirmDeleteAccount by rememberSaveable { mutableStateOf(false) }
+    val deletingAccount = accountDeletion?.running?.collectAsStateWithLifecycle()?.value == true
 
     LaunchedEffect(Unit) { account.refresh() }
 
@@ -183,6 +188,29 @@ fun SettingsScreen(
         }
     }
 
+    fun forgetGoogleCredential() {
+        scope.launch {
+            try {
+                credentialManager.clearCredentialState(ClearCredentialStateRequest())
+            } catch (e: ClearCredentialException) {
+            }
+        }
+    }
+
+    fun deleteAccount() {
+        val deletion = accountDeletion ?: return
+        scope.launch {
+            when (deletion.delete()) {
+                true -> {
+                    forgetGoogleCredential()
+                    showMessage(R.string.account_deleted)
+                }
+                false -> showMessage(R.string.delete_account_failed) { deleteAccount() }
+                null -> Unit
+            }
+        }
+    }
+
     val themes = listOf(
         ThemeMode.SYSTEM to stringResource(R.string.theme_system),
         ThemeMode.LIGHT to stringResource(R.string.theme_light),
@@ -241,12 +269,12 @@ fun SettingsScreen(
                         }
                     }
                     item {
-                        GroupedRow(index = 1, count = 2, onClick = { confirmSignOut = true }) {
+                        GroupedRow(index = 1, count = 2, onClick = { confirmSignOut = true }, enabled = !deletingAccount) {
                             Text(
                                 stringResource(R.string.sign_out),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).alpha(if (deletingAccount) 0.38f else 1f),
                             )
                         }
                         if (account.syncsNotes && syncInfo != null) syncLine(syncInfo)?.let { Footnote(it) }
@@ -372,7 +400,21 @@ fun SettingsScreen(
                 }
             }
 
-            item { Footnote(stringResource(R.string.settings_footer), top = 24.dp) }
+            if (accountState is AccountState.SignedIn && accountDeletion != null && account.syncsNotes) {
+                item {
+                    Box(Modifier.padding(top = 24.dp)) {
+                        GroupedRow(index = 0, count = 1, onClick = { confirmDeleteAccount = true }, enabled = !deletingAccount) {
+                            Text(
+                                stringResource(R.string.delete_account),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (deletingAccount) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -404,18 +446,32 @@ fun SettingsScreen(
                 TextButton(onClick = {
                     confirmSignOut = false
                     account.signOut()
-                    scope.launch {
-                        try {
-                            credentialManager.clearCredentialState(ClearCredentialStateRequest())
-                        } catch (e: ClearCredentialException) {
-                        }
-                    }
+                    forgetGoogleCredential()
                 }) {
                     Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
+    if (confirmDeleteAccount && accountState is AccountState.SignedIn) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteAccount = false },
+            title = { Text(stringResource(R.string.delete_account_title)) },
+            text = { Text(stringResource(R.string.delete_account_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDeleteAccount = false
+                    deleteAccount()
+                }) {
+                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteAccount = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }

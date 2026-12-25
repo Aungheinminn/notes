@@ -33,6 +33,7 @@ While signed in with a backend session (the build has `notesApiBaseUrl` and the 
 - **When:** on opening the app (a small "Syncing…" line at the top of the folders and notes lists, which stay usable; "✓ Synced" for a moment after, or "Couldn't sync" with Retry), on pulling a list down, and silently on leaving the app. There is no periodic sync. A failed sync is retried at most twice (after about 2 and 5 seconds), and only for network errors, timeouts and server errors; Retry makes one more attempt, and the sync on leaving the app makes only one. One sync runs at a time.
 - Settings → Account shows when the phone last synced, or that changes are waiting to sync.
 - What the phone knows the server has is kept through signing out, under that server account, so signing back into the same account sends what was deleted meanwhile; signing into a different account starts sync afresh.
+- **Delete account**, at the bottom of Settings, calls `DELETE /api/me`, which removes the account and everything synced under it from the server; the phone then signs out and drops its sync state, while its notes and the Google Drive backup stay.
 
 ## Features
 
