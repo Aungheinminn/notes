@@ -21,7 +21,7 @@ Each backup also copies every note that isn't locked or deleted to **My Drive �
 
 Restore reads both files and can **merge** (matched by note, the latest change wins, and when both phones edited a note since they last synced both texts are kept) or **replace** this phone's notes with the backup.
 
-The other network use is the optional Google sign-in in Settings, which talks to the backend in [notes-backend](https://github.com/Aungheinminn/notes-backend). Signing in creates a session, turns on Google Drive backup and turns on server sync (below). Of the account, the server keeps only the Google account's ID (`sub`), next to the synced normal notes; the phone keeps the session token plus the name, email and photo address to show in Settings, in a preferences file that is left out of backups and device transfer. Signing out stops any running backup or sync and clears the last backup and sync times and what the phone knew the server had; notes and locked-notes keys stay on the phone. Signed out, everything except Google Drive backup and sync works.
+The other network use is the optional Google sign-in in Settings, which talks to the backend in [notes-backend](https://github.com/Aungheinminn/notes-backend). Signing in creates a session, turns on Google Drive backup and turns on server sync (below). Of the account, the server keeps only the Google account's ID (`sub`), next to the synced normal notes; the phone keeps the session token plus the name, email and photo address to show in Settings, in a preferences file that is left out of backups and device transfer. Signing out stops any running backup or sync and clears the last backup times; notes and locked-notes keys stay on the phone. Signed out, everything except Google Drive backup and sync works.
 
 ### Server sync
 
@@ -32,6 +32,7 @@ While signed in with a backend session (the build has `notesApiBaseUrl` and the 
 - **How:** each sync first pulls what changed since the last one and merges it the same way a Drive restore merges (the latest change wins, and when both phones edited a note's text both texts are kept), then sends this phone's changes in batches of about 2 MB. Notes, folders and labels deleted for good send a deletion so other phones drop them too.
 - **When:** on opening the app (a small "Syncing…" line at the top of the folders and notes lists, which stay usable; "✓ Synced" for a moment after, or "Couldn't sync" with Retry), on pulling a list down, and silently on leaving the app. There is no periodic sync. A failed sync is retried at most twice (after about 2 and 5 seconds), and only for network errors, timeouts and server errors; Retry makes one more attempt, and the sync on leaving the app makes only one. One sync runs at a time.
 - Settings → Account shows when the phone last synced, or that changes are waiting to sync.
+- What the phone knows the server has is kept through signing out, under that server account, so signing back into the same account sends what was deleted meanwhile; signing into a different account starts sync afresh.
 
 ## Features
 

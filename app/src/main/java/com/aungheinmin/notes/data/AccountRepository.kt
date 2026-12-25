@@ -44,6 +44,9 @@ class AccountRepository(
     /** The server session token, or null when there is no live session. */
     fun sessionToken(): String? = if (api == null) null else validToken()
 
+    /** The server account of the live session, which server sync state is kept under. */
+    fun sessionUserId(): String? = sessionToken()?.let { prefs.getString(KEY_USER_ID, null) }
+
     /** The server turned [token] down with 401; signs out unless a newer session has replaced it since. */
     fun onUnauthorized(token: String) {
         if (prefs.getString(KEY_TOKEN, null) == token) signOut()

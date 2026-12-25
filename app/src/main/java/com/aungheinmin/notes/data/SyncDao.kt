@@ -18,7 +18,8 @@ data class SyncedItem(val kind: String, val uid: String, val changedAt: Long)
 
 /**
  * The single row of server sync state. [cursor] is where the next pull starts, [lastSyncAt] when the last complete
- * sync started, and [settingsAt] the version of the synced settings the server has.
+ * sync started, and [settingsAt] the version of the synced settings the server has. [userId] is the server account
+ * all of it, and the [SyncedItem] rows, belong to; it survives signing out so the same account carries on after.
  */
 @Entity(tableName = "sync_meta")
 data class SyncMeta(
@@ -26,6 +27,7 @@ data class SyncMeta(
     val cursor: Long = 0,
     val lastSyncAt: Long = 0,
     val settingsAt: Long = 0,
+    val userId: String? = null,
 )
 
 @Dao

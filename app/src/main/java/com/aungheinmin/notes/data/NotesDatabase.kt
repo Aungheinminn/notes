@@ -66,7 +66,7 @@ abstract class NotesDatabase : RoomDatabase() {
                 )
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `sync_meta` (`id` INTEGER NOT NULL, `cursor` INTEGER NOT NULL, " +
-                        "`lastSyncAt` INTEGER NOT NULL, `settingsAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                        "`lastSyncAt` INTEGER NOT NULL, `settingsAt` INTEGER NOT NULL, `userId` TEXT, PRIMARY KEY(`id`))",
                 )
             }
         }

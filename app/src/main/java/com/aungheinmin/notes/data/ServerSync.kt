@@ -42,16 +42,22 @@ class ServerSync(
         SyncInfo(meta?.lastSyncAt?.takeIf { it > 0 }, changes || settingsAt > (meta?.settingsAt ?: 0))
     }
 
-    /** Forgets what the server has, for when the account changes. Notes stay as they are. */
-    suspend fun forget() = database.withTransaction {
+    /**
+     * Makes the stored sync state [userId]'s. Kept when it already is, so whatever was deleted for good while signed
+     * out still goes up as a tombstone; otherwise, including state nobody's name is on, it is dropped and the next
+     * sync starts from the beginning. Notes stay as they are either way.
+     */
+    suspend fun claim(userId: String): SyncMeta = database.withTransaction {
+        val meta = dao.meta()
+        if (meta?.userId == userId) return@withTransaction meta
         dao.clearSynced()
-        dao.clearMeta()
+        SyncMeta(userId = userId).also { dao.putMeta(it) }
     }
 
     // Building and parsing a few megabytes of JSON would hold up the main thread the triggers run on.
-    suspend fun sync(token: String) = withContext(Dispatchers.Default) {
+    suspend fun sync(token: String, userId: String) = withContext(Dispatchers.Default) {
         val startedAt = clock()
-        val meta = dao.meta() ?: SyncMeta()
+        val meta = claim(userId)
         val run = Run(token, meta.cursor, meta.lastSyncAt, meta.settingsAt)
 
         var pulled = run.exchange(SyncRequest(since = run.cursor))
@@ -70,7 +76,7 @@ class ServerSync(
             run.apply(response)
             more = response.more
         }
-        dao.putMeta(SyncMeta(cursor = run.cursor, lastSyncAt = startedAt, settingsAt = run.settingsAt))
+        dao.putMeta(SyncMeta(cursor = run.cursor, lastSyncAt = startedAt, settingsAt = run.settingsAt, userId = userId))
     }
 
     private inner class Run(val token: String, var cursor: Long, val lastSyncAt: Long, var settingsAt: Long) {

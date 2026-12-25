@@ -41,6 +41,8 @@ class AccountRepositoryTest {
         assertEquals(AccountState.SignedIn("Ada Lovelace", "ada@example.com", "https://example.com/ada.png"), repository.state.value)
         assertEquals("jwt", prefs.getString("token", null))
         assertEquals("user-1", prefs.getString("user_id", null))
+        assertEquals("user-1", repository.sessionUserId())
+        assertEquals("jwt", repository.sessionToken())
         assertEquals(repository.state.value, repository().state.value)
     }
 

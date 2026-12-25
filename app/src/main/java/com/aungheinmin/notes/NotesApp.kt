@@ -47,7 +47,9 @@ class NotesApp : Application() {
         apiBaseUrl?.let { ServerSync(database, HttpSyncTransport(it), settings) }
     }
     val sync: SyncController by lazy {
-        SyncController(repository.scope, account::sessionToken, account::onUnauthorized) { token -> serverSync?.sync(token) }
+        SyncController(repository.scope, account::sessionToken, account::onUnauthorized) { token ->
+            account.sessionUserId()?.let { serverSync?.sync(token, it) }
+        }
     }
     val syncInfo: Flow<SyncInfo?> get() = serverSync?.info() ?: flowOf(null)
 
@@ -68,11 +70,13 @@ class NotesApp : Application() {
             }
         }
         repository.scope.launch {
-            // What the server had belongs to the account that was signed in, so it goes on signing out.
+            // What the server had is kept through signing out, under its account, and dropped only when another
+            // account signs in; so what was deleted for good meanwhile still reaches the server afterwards.
             account.state.map { it is AccountState.SignedIn }.distinctUntilChanged().collect { signedIn ->
                 if (!signedIn) {
                     sync.stop()
-                    serverSync?.forget()
+                } else {
+                    account.sessionUserId()?.let { serverSync?.claim(it) }
                 }
             }
         }

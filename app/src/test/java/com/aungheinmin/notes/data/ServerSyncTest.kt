@@ -47,10 +47,12 @@ class ServerSyncTest {
     private inner class Phone(name: String, maxBatchBytes: Int = ServerSync.MAX_BATCH_BYTES) {
         val phone = TestPhone(context, "sync-$name.db".also { context.deleteDatabase(it) })
         val settings = FakeSettings()
-        val sync = ServerSync(phone.database, server, settings, clock = { phone.now }, maxBatchBytes = maxBatchBytes)
+        var server = this@ServerSyncTest.server
+        var user = "u1"
+        val sync get() = ServerSync(phone.database, server, settings, clock = { phone.now }, maxBatchBytes = maxBatchBytes)
         val repository get() = phone.repository
 
-        suspend fun sync() = sync.sync("token")
+        suspend fun sync() = sync.sync("token", user)
         suspend fun bodies(): Set<String> = phone.notes().map { it.body }.toSet()
         suspend fun info(): SyncInfo = sync.info().first()
     }
@@ -429,7 +431,7 @@ class ServerSyncTest {
         a.phone.now = 2_000
         a.repository.createFolder("Later")
         assertTrue(a.info().hasChanges)
-        a.sync.forget()
+        a.sync.claim("someone else")
         assertNull(a.info().lastSyncAt)
     }
 
@@ -447,6 +449,76 @@ class ServerSyncTest {
         assertEquals(response, SyncResponse.parse(response.toJson()))
         val sparse = SyncResponse.parse("""{"cursor":3,"more":false,"settings":null}""")
         assertEquals(SyncResponse(3, false), sparse)
+    }
+
+    @Test
+    fun whatWasDeletedWhileSignedOutGoesUpOnSigningBackIntoTheSameAccount() = runBlocking {
+        val a = phone("a")
+        val old = a.repository.createNote(DEFAULT_FOLDER_ID, "Old")
+        a.repository.createNote(DEFAULT_FOLDER_ID, "Keep")
+        a.sync()
+        val b = phone("b")
+        b.phone.now = 2_000
+        b.sync()
+
+        // Signed out: nothing syncs, and the sync state stays, still tagged with u1.
+        a.phone.now = 3_000
+        a.repository.delete(listOf(old))
+        a.repository.deleteForever(listOf(old))
+
+        a.phone.now = 4_000
+        a.sync.claim("u1")
+        a.sync()
+        assertEquals(listOf("Keep"), server.notes.map { it.body })
+        assertEquals(listOf(SyncKind.NOTE), server.tombstones.map { it.kind })
+
+        b.phone.now = 5_000
+        b.sync()
+        assertEquals(setOf("Keep"), b.bodies())
+        a.phone.now = 6_000
+        a.sync()
+        assertEquals(setOf("Keep"), a.bodies())
+    }
+
+    @Test
+    fun anotherAccountStartsFresh() = runBlocking {
+        val a = phone("a")
+        val old = a.repository.createNote(DEFAULT_FOLDER_ID, "Old")
+        a.repository.createNote(DEFAULT_FOLDER_ID, "Keep")
+        a.sync()
+        a.phone.now = 2_000
+        a.repository.delete(listOf(old))
+        a.repository.deleteForever(listOf(old))
+
+        val second = FakeSyncServer()
+        a.server = second
+        a.user = "u2"
+        a.sync()
+
+        assertEquals(0L, second.requests.first().since)
+        assertTrue(second.tombstones.isEmpty())
+        assertTrue(second.bodies.none { "Old" in it })
+        assertEquals(listOf("Keep"), second.notes.map { it.body })
+        val meta = a.phone.database.syncDao().meta()!!
+        assertEquals("u2", meta.userId)
+        assertEquals(second.lastSeq, meta.cursor)
+    }
+
+    @Test
+    fun syncStateWithNoAccountOnItStartsFresh() = runBlocking {
+        val a = phone("a")
+        val dao = a.phone.database.syncDao()
+        // As a database could hold it with no account recorded: a row for a note no longer here, and a cursor.
+        dao.putSynced(listOf(SyncedItem(SyncKind.NOTE, "gone", 500)))
+        dao.putMeta(SyncMeta(cursor = 42, lastSyncAt = 900))
+        a.repository.createNote(DEFAULT_FOLDER_ID, "Here")
+        a.sync()
+
+        assertEquals(0L, server.requests.first().since)
+        assertTrue(server.tombstones.isEmpty())
+        assertEquals(listOf("Here"), server.notes.map { it.body })
+        assertEquals("u1", dao.meta()!!.userId)
+        assertTrue(dao.synced().none { it.uid == "gone" })
     }
 
     private fun note(uid: String, body: String) = SyncNote(
