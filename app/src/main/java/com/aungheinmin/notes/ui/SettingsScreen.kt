@@ -400,8 +400,6 @@ fun SettingsScreen(
                 }
             }
 
-            item { Footnote(stringResource(R.string.settings_footer), top = 24.dp) }
-
             if (accountState is AccountState.SignedIn && accountDeletion != null && account.syncsNotes) {
                 item {
                     Box(Modifier.padding(top = 24.dp)) {

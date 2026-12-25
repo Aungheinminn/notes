@@ -129,7 +129,6 @@
     <string name="line_dividers_hint">Draws a ruled line under every line in all notes.</string>
     <string name="note_colors_setting">Note colors</string>
     <string name="note_colors_setting_hint">When off, notes show no colors and can’t be colored. Notes keep their colors for when you turn this back on.</string>
-    <string name="settings_footer">Notes are stored on this phone.</string>
 
     <string name="account">Account</string>
     <string name="google_mark" translatable="false">G</string>
