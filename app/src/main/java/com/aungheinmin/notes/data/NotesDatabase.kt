@@ -9,8 +9,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Folder::class, Note::class, Label::class, NoteLabel::class],
-    version = 5,
+    entities = [Folder::class, Note::class, Label::class, NoteLabel::class, SyncedItem::class, SyncMeta::class],
+    version = 6,
     exportSchema = true,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
@@ -19,6 +19,7 @@ abstract class NotesDatabase : RoomDatabase() {
     abstract fun folderDao(): FolderDao
     abstract fun labelDao(): LabelDao
     abstract fun backupDao(): BackupDao
+    abstract fun syncDao(): SyncDao
 
     companion object {
         const val NAME = "notes.db"
@@ -55,9 +56,24 @@ abstract class NotesDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `folders` ADD COLUMN `changedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `labels` ADD COLUMN `changedAt` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `synced` (`kind` TEXT NOT NULL, `uid` TEXT NOT NULL, " +
+                        "`changedAt` INTEGER NOT NULL, PRIMARY KEY(`kind`, `uid`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sync_meta` (`id` INTEGER NOT NULL, `cursor` INTEGER NOT NULL, " +
+                        "`lastSyncAt` INTEGER NOT NULL, `settingsAt` INTEGER NOT NULL, `userId` TEXT, PRIMARY KEY(`id`))",
+                )
+            }
+        }
+
         fun create(context: Context, name: String = NAME): NotesDatabase =
             Room.databaseBuilder(context, NotesDatabase::class.java, name)
-                .addMigrations(MIGRATION_4_5)
+                .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
                 .addCallback(seedOnCreate)
                 .build()
     }

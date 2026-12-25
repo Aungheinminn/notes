@@ -2,21 +2,29 @@ package com.aungheinmin.notes
 
 import android.app.Application
 import com.aungheinmin.notes.data.AccountRepository
+import com.aungheinmin.notes.data.AccountState
 import com.aungheinmin.notes.data.AutoBackup
 import com.aungheinmin.notes.data.AutoBackupInterval
 import com.aungheinmin.notes.data.Backups
 import com.aungheinmin.notes.data.DriveSync
 import com.aungheinmin.notes.data.HttpAuthApi
+import com.aungheinmin.notes.data.HttpSyncTransport
 import com.aungheinmin.notes.data.NotesDatabase
 import com.aungheinmin.notes.data.NotesRepository
+import com.aungheinmin.notes.data.ServerSync
+import com.aungheinmin.notes.data.SyncController
+import com.aungheinmin.notes.data.SyncInfo
 import com.aungheinmin.notes.data.Vault
 import com.aungheinmin.notes.data.Settings
 import com.aungheinmin.notes.data.driveEmail
 import com.aungheinmin.notes.ui.DriveBackupController
 import com.aungheinmin.notes.ui.isGoogleSignInConfigured
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class NotesApp : Application() {
@@ -31,10 +39,22 @@ class NotesApp : Application() {
         AutoBackup(driveSync, account.state, { AutoBackupWorker.driveToken(this, it) })
     }
     val settings: Settings by lazy { Settings(this) }
+    private val apiBaseUrl: String? get() = BuildConfig.API_BASE_URL.takeIf { isGoogleSignInConfigured && it.isNotBlank() }
     val account: AccountRepository by lazy {
-        val api = if (isGoogleSignInConfigured && BuildConfig.API_BASE_URL.isNotBlank()) HttpAuthApi(BuildConfig.API_BASE_URL) else null
-        AccountRepository(this, api, enabled = isGoogleSignInConfigured)
+        AccountRepository(this, apiBaseUrl?.let(::HttpAuthApi), enabled = isGoogleSignInConfigured)
     }
+    private val serverSync: ServerSync? by lazy {
+        apiBaseUrl?.let { ServerSync(database, HttpSyncTransport(it), settings) }
+    }
+    val sync: SyncController by lazy {
+        SyncController(repository.scope, account::sessionToken, account::onUnauthorized) { token ->
+            account.sessionUserId()?.let { serverSync?.sync(token, it) }
+        }
+    }
+    val syncInfo: Flow<SyncInfo?> get() = serverSync?.info() ?: flowOf(null)
+
+    /** Set while the activity is only being recreated, so coming back from it isn't counted as opening the app. */
+    var recreating = false
 
     override fun onCreate() {
         super.onCreate()
@@ -47,6 +67,17 @@ class NotesApp : Application() {
                 // Nothing to cancel at startup; a leftover run cancels itself. This keeps WorkManager unloaded then.
                 if (!first || it != AutoBackupInterval.OFF) AutoBackupWorker.schedule(this@NotesApp, it)
                 first = false
+            }
+        }
+        repository.scope.launch {
+            // What the server had is kept through signing out, under its account, and dropped only when another
+            // account signs in; so what was deleted for good meanwhile still reaches the server afterwards.
+            account.state.map { it is AccountState.SignedIn }.distinctUntilChanged().collect { signedIn ->
+                if (!signedIn) {
+                    sync.stop()
+                } else {
+                    account.sessionUserId()?.let { serverSync?.claim(it) }
+                }
             }
         }
     }

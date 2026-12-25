@@ -93,6 +93,7 @@ fun NotesScreen(
     onLockNeedsPin: (Long) -> Unit = {},
     message: Int? = null,
     onMessageShown: () -> Unit = {},
+    sync: SyncUi? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val searchInput = remember { PlatformTextInputController() }
@@ -223,116 +224,118 @@ fun NotesScreen(
             if (before != null && !before.containsAll(pinnedNow)) listState.requestScrollToItem(0)
             pinnedSeen.ids = pinnedNow
         }
-        LazyColumn(
-            state = listState,
-            // The bottom bar floats, so the list runs on under it.
-            modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
-            contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 16.dp),
-        ) {
-            val scope = all.orEmpty()
-            // With colors off, a label's list has nothing to suggest, so it keeps showing its notes.
-            val suggest = noteColors || labelId == null
-            if (suggest && searching && query.isEmpty() && !labelsToken && (!noteColors || colorToken == null)) {
-                if (noteColors && pickingColor) {
-                    item(key = "suggested-back") {
-                        TextButton(onClick = { pickingColor = false }, modifier = Modifier.padding(start = 4.dp)) {
-                            Icon(NotesIcons.Back, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(18.dp))
-                            Text(stringResource(R.string.suggested))
+        // The bottom bar floats, so the list runs on under it.
+        SyncRefreshBox(sync, Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 16.dp),
+            ) {
+                val scope = all.orEmpty()
+                // With colors off, a label's list has nothing to suggest, so it keeps showing its notes.
+                val suggest = noteColors || labelId == null
+                if (suggest && searching && query.isEmpty() && !labelsToken && (!noteColors || colorToken == null)) {
+                    if (noteColors && pickingColor) {
+                        item(key = "suggested-back") {
+                            TextButton(onClick = { pickingColor = false }, modifier = Modifier.padding(start = 4.dp)) {
+                                Icon(NotesIcons.Back, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(18.dp))
+                                Text(stringResource(R.string.suggested))
+                            }
                         }
-                    }
-                    item(key = "colors-header") { SectionHeader(stringResource(R.string.notes_with_color)) }
-                    val counts = colorCounts(scope)
-                    itemsIndexed(counts, key = { _, (color, _) -> "pick-${color.name}" }) { i, (color, count) ->
-                        FolderRow(
-                            index = i,
-                            count = counts.size,
-                            leading = { Box(Modifier.padding(5.dp).size(14.dp).clip(CircleShape).background(color.swatch)) },
-                            name = stringResource(color.label),
-                            noteCount = count,
-                            onClick = { colorToken = color },
-                        )
-                    }
-                } else {
-                    item(key = "suggested") { SectionHeader(stringResource(R.string.suggested)) }
-                    val rows = listOfNotNull(
-                        if (labelId == null) Triple(NotesIcons.Tag, R.string.notes_with_labels, scope.count { !noteLabels[it.id].isNullOrEmpty() }) else null,
-                        if (noteColors) Triple(NotesIcons.Palette, R.string.notes_with_color, scope.count { it.noteColor != NoteColor.DEFAULT }) else null,
-                    )
-                    itemsIndexed(rows, key = { _, row -> "suggestion-${row.second}" }) { i, (icon, name, count) ->
-                        FolderRow(
-                            index = i,
-                            count = rows.size,
-                            leading = { FolderIcon(icon) },
-                            name = stringResource(name),
-                            noteCount = count,
-                            onClick = { if (name == R.string.notes_with_labels) labelsToken = true else pickingColor = true },
-                        )
-                    }
-                }
-                return@LazyColumn
-            }
-            if (noteColors && colorToken == null) {
-                item(key = "chips") {
-                    ColorFilterChips(filterChipColors, colorFilter) { colorFilter = it }
-                }
-            }
-            val matched = notes ?: return@LazyColumn
-            val color = if (noteColors) colorToken ?: colorFilter else null
-            // With the Labels token, typed text also finds notes by their label names.
-            val labelMatch = { note: Note -> labelsToken && labelsMatch(noteLabels[note.id].orEmpty().map { it.name }, query) }
-            val found = if (labelsToken && query.isNotBlank()) {
-                val ids = matched.mapTo(HashSet()) { it.id }
-                scope.filter { it.id in ids || labelMatch(it) }
-            } else {
-                matched
-            }
-            val list = found.filter { note ->
-                (color == null || note.noteColor == color) && (!labelsToken || !noteLabels[note.id].isNullOrEmpty())
-            }
-            if (list.isEmpty()) {
-                item(key = "empty") {
-                    Box(Modifier.fillMaxWidth().padding(top = 64.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            if (labelsToken && query.isBlank() && color == null) {
-                                stringResource(R.string.no_notes_with_labels)
-                            } else if (locked && query.isBlank() && color == null) {
-                                stringResource(R.string.no_locked_notes)
-                            } else {
-                                emptyMessage(query.trim(), color)
-                            },
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-                return@LazyColumn
-            }
-
-            val sections = arrangeNotes(list, sort, groupByDate, System.currentTimeMillis(), ZoneId.systemDefault())
-            // A lone "Notes" header above an unsectioned list says nothing.
-            val showHeaders = sections.singleOrNull()?.label != SectionLabel.Notes
-            sections.forEach { section ->
-                val collapsible = section.label == SectionLabel.Pinned && query.isBlank()
-                if (showHeaders) item(key = "header-${section.label}") {
-                    if (collapsible) {
-                        CollapsibleSectionHeader(sectionTitle(section.label), pinnedCollapsed, section.notes.size) {
-                            onPinnedCollapsedChange(!pinnedCollapsed)
+                        item(key = "colors-header") { SectionHeader(stringResource(R.string.notes_with_color)) }
+                        val counts = colorCounts(scope)
+                        itemsIndexed(counts, key = { _, (color, _) -> "pick-${color.name}" }) { i, (color, count) ->
+                            FolderRow(
+                                index = i,
+                                count = counts.size,
+                                leading = { Box(Modifier.padding(5.dp).size(14.dp).clip(CircleShape).background(color.swatch)) },
+                                name = stringResource(color.label),
+                                noteCount = count,
+                                onClick = { colorToken = color },
+                            )
                         }
                     } else {
-                        SectionHeader(sectionTitle(section.label))
+                        item(key = "suggested") { SectionHeader(stringResource(R.string.suggested)) }
+                        val rows = listOfNotNull(
+                            if (labelId == null) Triple(NotesIcons.Tag, R.string.notes_with_labels, scope.count { !noteLabels[it.id].isNullOrEmpty() }) else null,
+                            if (noteColors) Triple(NotesIcons.Palette, R.string.notes_with_color, scope.count { it.noteColor != NoteColor.DEFAULT }) else null,
+                        )
+                        itemsIndexed(rows, key = { _, row -> "suggestion-${row.second}" }) { i, (icon, name, count) ->
+                            FolderRow(
+                                index = i,
+                                count = rows.size,
+                                leading = { FolderIcon(icon) },
+                                name = stringResource(name),
+                                noteCount = count,
+                                onClick = { if (name == R.string.notes_with_labels) labelsToken = true else pickingColor = true },
+                            )
+                        }
+                    }
+                    return@LazyColumn
+                }
+                if (noteColors && colorToken == null) {
+                    item(key = "chips") {
+                        ColorFilterChips(filterChipColors, colorFilter) { colorFilter = it }
                     }
                 }
-                if (collapsible && pinnedCollapsed) return@forEach
-                itemsIndexed(section.notes, key = { _, note -> note.id }) { i, note ->
-                    NoteCard(
-                        note = note,
-                        date = note.sortTime(sort),
-                        query = query,
-                        onClick = { onOpenNote(note) },
-                        onLongClick = { menuFor = note.id },
-                        first = i == 0,
-                        last = i == section.notes.lastIndex,
-                    )
+                val matched = notes ?: return@LazyColumn
+                val color = if (noteColors) colorToken ?: colorFilter else null
+                // With the Labels token, typed text also finds notes by their label names.
+                val labelMatch = { note: Note -> labelsToken && labelsMatch(noteLabels[note.id].orEmpty().map { it.name }, query) }
+                val found = if (labelsToken && query.isNotBlank()) {
+                    val ids = matched.mapTo(HashSet()) { it.id }
+                    scope.filter { it.id in ids || labelMatch(it) }
+                } else {
+                    matched
+                }
+                val list = found.filter { note ->
+                    (color == null || note.noteColor == color) && (!labelsToken || !noteLabels[note.id].isNullOrEmpty())
+                }
+                if (list.isEmpty()) {
+                    item(key = "empty") {
+                        Box(Modifier.fillMaxWidth().padding(top = 64.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                if (labelsToken && query.isBlank() && color == null) {
+                                    stringResource(R.string.no_notes_with_labels)
+                                } else if (locked && query.isBlank() && color == null) {
+                                    stringResource(R.string.no_locked_notes)
+                                } else {
+                                    emptyMessage(query.trim(), color)
+                                },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                    return@LazyColumn
+                }
+
+                val sections = arrangeNotes(list, sort, groupByDate, System.currentTimeMillis(), ZoneId.systemDefault())
+                // A lone "Notes" header above an unsectioned list says nothing.
+                val showHeaders = sections.singleOrNull()?.label != SectionLabel.Notes
+                sections.forEach { section ->
+                    val collapsible = section.label == SectionLabel.Pinned && query.isBlank()
+                    if (showHeaders) item(key = "header-${section.label}") {
+                        if (collapsible) {
+                            CollapsibleSectionHeader(sectionTitle(section.label), pinnedCollapsed, section.notes.size) {
+                                onPinnedCollapsedChange(!pinnedCollapsed)
+                            }
+                        } else {
+                            SectionHeader(sectionTitle(section.label))
+                        }
+                    }
+                    if (collapsible && pinnedCollapsed) return@forEach
+                    itemsIndexed(section.notes, key = { _, note -> note.id }) { i, note ->
+                        NoteCard(
+                            note = note,
+                            date = note.sortTime(sort),
+                            query = query,
+                            onClick = { onOpenNote(note) },
+                            onLongClick = { menuFor = note.id },
+                            first = i == 0,
+                            last = i == section.notes.lastIndex,
+                        )
+                    }
                 }
             }
         }

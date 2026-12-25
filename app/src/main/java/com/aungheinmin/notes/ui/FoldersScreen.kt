@@ -55,6 +55,7 @@ fun FoldersScreen(
     onNewNote: () -> Unit,
     onOpenSettings: () -> Unit,
     onSearch: () -> Unit,
+    sync: SyncUi? = null,
 ) {
     val folders by remember { repository.folderSummaries() }.collectAsStateWithLifecycle(emptyList())
     val total by remember { repository.noteCount() }.collectAsStateWithLifecycle(0)
@@ -103,78 +104,80 @@ fun FoldersScreen(
             SearchBottomBar(query = "", onQueryChange = {}, onCompose = onNewNote, onNewLabel = { creatingLabel = true }, onSearchClick = onSearch)
         },
     ) { padding ->
-        LazyColumn(
-            // The bottom bar floats, so the list runs on under it.
-            modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
-            contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 16.dp),
-        ) {
-            val rows = 1 + folders.size
-            item(key = "all") {
-                FolderRow(
-                    index = 0,
-                    count = rows,
-                    leading = { FolderIcon(NotesIcons.Folder) },
-                    name = stringResource(R.string.all_notes),
-                    noteCount = total,
-                    onClick = { onOpenFolder(null) },
-                    // Deliberately unmarked, so nobody else holding the phone can tell locked notes exist.
-                    onLongClick = onOpenLocked,
-                )
-            }
-            itemsIndexed(folders, key = { _, folder -> folder.id }) { i, folder ->
-                FolderRow(
-                    index = i + 1,
-                    count = rows,
-                    leading = { FolderIcon(NotesIcons.Folder) },
-                    name = folderName(folder.id, folder.name),
-                    noteCount = folder.noteCount,
-                    onClick = { onOpenFolder(folder.id) },
-                    onLongClick = { menuFor = folder.id },
-                )
-            }
-            item(key = "labels") {
-                Box(Modifier.padding(top = 20.dp)) {
+        // The bottom bar floats, so the list runs on under it.
+        SyncRefreshBox(sync, Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 16.dp),
+            ) {
+                val rows = 1 + folders.size
+                item(key = "all") {
                     FolderRow(
                         index = 0,
-                        count = 1,
-                        leading = { FolderIcon(NotesIcons.Tag) },
-                        name = stringResource(R.string.labels),
-                        noteCount = labels.size,
-                        onClick = onOpenLabels,
+                        count = rows,
+                        leading = { FolderIcon(NotesIcons.Folder) },
+                        name = stringResource(R.string.all_notes),
+                        noteCount = total,
+                        onClick = { onOpenFolder(null) },
+                        // Deliberately unmarked, so nobody else holding the phone can tell locked notes exist.
+                        onLongClick = onOpenLocked,
                     )
                 }
-            }
-            if (noteColors && colorCounts.isNotEmpty()) {
-                item(key = "colors-header") {
-                    Text(
-                        stringResource(R.string.colors),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 20.dp, bottom = 6.dp),
-                    )
-                }
-                itemsIndexed(colorCounts, key = { _, (color, _) -> "color-${color.name}" }) { i, (color, count) ->
+                itemsIndexed(folders, key = { _, folder -> folder.id }) { i, folder ->
                     FolderRow(
-                        index = i,
-                        count = colorCounts.size,
-                        leading = { Box(Modifier.padding(5.dp).size(14.dp).clip(CircleShape).background(color.swatch)) },
-                        name = stringResource(color.label),
-                        noteCount = count,
-                        onClick = { onOpenColor(color) },
+                        index = i + 1,
+                        count = rows,
+                        leading = { FolderIcon(NotesIcons.Folder) },
+                        name = folderName(folder.id, folder.name),
+                        noteCount = folder.noteCount,
+                        onClick = { onOpenFolder(folder.id) },
+                        onLongClick = { menuFor = folder.id },
                     )
                 }
-            }
-            if (deletedCount > 0) {
-                item(key = "deleted") {
+                item(key = "labels") {
                     Box(Modifier.padding(top = 20.dp)) {
                         FolderRow(
                             index = 0,
                             count = 1,
-                            leading = { FolderIcon(NotesIcons.Delete) },
-                            name = stringResource(R.string.recently_deleted),
-                            noteCount = deletedCount,
-                            onClick = onOpenRecentlyDeleted,
+                            leading = { FolderIcon(NotesIcons.Tag) },
+                            name = stringResource(R.string.labels),
+                            noteCount = labels.size,
+                            onClick = onOpenLabels,
                         )
+                    }
+                }
+                if (noteColors && colorCounts.isNotEmpty()) {
+                    item(key = "colors-header") {
+                        Text(
+                            stringResource(R.string.colors),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 20.dp, bottom = 6.dp),
+                        )
+                    }
+                    itemsIndexed(colorCounts, key = { _, (color, _) -> "color-${color.name}" }) { i, (color, count) ->
+                        FolderRow(
+                            index = i,
+                            count = colorCounts.size,
+                            leading = { Box(Modifier.padding(5.dp).size(14.dp).clip(CircleShape).background(color.swatch)) },
+                            name = stringResource(color.label),
+                            noteCount = count,
+                            onClick = { onOpenColor(color) },
+                        )
+                    }
+                }
+                if (deletedCount > 0) {
+                    item(key = "deleted") {
+                        Box(Modifier.padding(top = 20.dp)) {
+                            FolderRow(
+                                index = 0,
+                                count = 1,
+                                leading = { FolderIcon(NotesIcons.Delete) },
+                                name = stringResource(R.string.recently_deleted),
+                                noteCount = deletedCount,
+                                onClick = onOpenRecentlyDeleted,
+                            )
+                        }
                     }
                 }
             }

@@ -81,6 +81,33 @@ class MigrationTest {
     }
 
     @Test
+    fun version5RowsStartWithNothingSynced() = runBlocking {
+        createVersion(5) {
+            execSQL("INSERT INTO folders (id, name, uid) VALUES (1, 'Notes', 'default'), (2, 'Work', 'w')")
+            execSQL("INSERT INTO labels (id, name, uid) VALUES (1, 'Home', 'h')")
+            execSQL(
+                """
+                INSERT INTO notes (id, folderId, body, createdAt, updatedAt, pinned, deletedAt, color, doc, locked, uid, changedAt)
+                VALUES (1, 2, 'Plan', 100, 200, 0, NULL, 0, NULL, 0, 'n', 200)
+                """,
+            )
+        }
+
+        val database = NotesDatabase.create(context, name)
+        try {
+            val dao = database.backupDao()
+            assertEquals(listOf(0L, 0L), dao.folders().map { it.changedAt })
+            assertEquals(listOf("Work"), dao.folders().filter { it.uid == "w" }.map { it.name })
+            assertEquals(0L, dao.labels().single().changedAt)
+            assertEquals("Plan", dao.notes().single().body)
+            assertTrue(database.syncDao().synced().isEmpty())
+            assertEquals(null, database.syncDao().meta())
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun aNewDatabaseNamesItsDefaultFolder() = runBlocking {
         context.deleteDatabase(name)
         val database = NotesDatabase.create(context, name)

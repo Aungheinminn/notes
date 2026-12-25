@@ -24,8 +24,8 @@ abstract class FolderDao {
     @Insert
     abstract suspend fun insert(folder: Folder): Long
 
-    @Query("UPDATE folders SET name = :name WHERE id = :id")
-    abstract suspend fun rename(id: Long, name: String)
+    @Query("UPDATE folders SET name = :name, changedAt = :at WHERE id = :id")
+    abstract suspend fun rename(id: Long, name: String, at: Long)
 
     @Query("UPDATE notes SET deletedAt = :at, changedAt = :at WHERE folderId = :folderId AND deletedAt IS NULL")
     protected abstract suspend fun trashNotesIn(folderId: Long, at: Long)

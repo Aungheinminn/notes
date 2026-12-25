@@ -22,7 +22,8 @@ data class GoogleProfile(val name: String?, val email: String?, val photoUrl: St
 /**
  * The optional account session. With a server [api], signing in trades a Google ID token for the server's session
  * token, and an expired session reads as signed out. Without one but [enabled], signing in only remembers the
- * Google account on the phone, which is all Drive backup needs. Either way no notes go to the server.
+ * Google account on the phone, which is all Drive backup needs. Only a server session syncs notes, through
+ * [ServerSync]; locked notes never go to the server.
  */
 class AccountRepository(
     context: Context,
@@ -36,6 +37,20 @@ class AccountRepository(
     val state: StateFlow<AccountState> = _state.asStateFlow()
 
     val isConfigured: Boolean get() = enabled
+
+    /** Whether signing in makes a server session, which is what syncs normal notes. */
+    val syncsNotes: Boolean get() = api != null
+
+    /** The server session token, or null when there is no live session. */
+    fun sessionToken(): String? = if (api == null) null else validToken()
+
+    /** The server account of the live session, which server sync state is kept under. */
+    fun sessionUserId(): String? = sessionToken()?.let { prefs.getString(KEY_USER_ID, null) }
+
+    /** The server turned [token] down with 401; signs out unless a newer session has replaced it since. */
+    fun onUnauthorized(token: String) {
+        if (prefs.getString(KEY_TOKEN, null) == token) signOut()
+    }
 
     /** Returns false, and stays signed out, when the server can't be reached or rejects the token. */
     suspend fun signIn(idToken: String, profile: GoogleProfile): Boolean {
