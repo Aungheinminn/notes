@@ -279,9 +279,9 @@
     <string name="sign_out_message_sync">သင့်မှတ်စုများသည် ဤဖုန်းပေါ်တွင် ဆက်ရှိနေပြီး စင့်ခ်လုပ်ခြင်း ရပ်သွားပါမည်။ ပြန်စင့်ခ်လုပ်ရန် သို့မဟုတ် Google Drive သို့ အရန်သိမ်းရန် အကောင့်ပြန်ဝင်ရပါမည်။</string>
     <string name="delete_account">အကောင့်ဖျက်မည်</string>
     <string name="delete_account_title">သင့် Notenest အကောင့်ကို ဖျက်မလား။</string>
-    <string name="delete_account_message">စင့်ခ်လုပ်ထားသော သင့်မှတ်စုများ၊ ဖိုင်တွဲများ၊ တံဆိပ်များနှင့် ဆက်တင်များကို Notenest ဆာဗာမှ ဖယ်ရှားပါမည်။ ဤဖုန်းပေါ်ရှိ မှတ်စုများနှင့် Google Drive အရန်တို့ ဆက်ရှိနေပါမည်။</string>
+    <string name="delete_account_message">စင့်ခ်လုပ်ထားသော မှတ်စုများ၊ ဖိုင်တွဲများ၊ တံဆိပ်များနှင့် ဆက်တင်များကို Notenest ဆာဗာမှ ဖယ်ရှားပါမည်။ ဤဖုန်းပေါ်ရှိ မှတ်စုများနှင့် သင့် Google Drive အရန်ဖိုင်သည် ဆက်ရှိနေပါမည်။</string>
     <string name="account_deleted">အကောင့်ဖျက်ပြီးပါပြီ</string>
-    <string name="delete_account_failed">သင့်အကောင့်ကို ဖျက်၍မရပါ</string>
+    <string name="delete_account_failed">အကောင့်ကို ဖျက်၍မရပါ</string>
     <string name="syncing">စင့်ခ်လုပ်နေသည်…</string>
     <string name="synced">✓ စင့်ခ်လုပ်ပြီးပါပြီ</string>
     <string name="sync_failed">စင့်ခ်လုပ်၍ မရပါ</string>
