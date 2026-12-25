@@ -298,7 +298,7 @@ class ServerSyncTest {
         b.phone.now = 2_000
         server.failures += java.io.IOException("offline")
         runCatching { b.sync() }
-        assertNull(b.phone.database.syncDao().meta())
+        assertEquals(SyncMeta(userId = "u1"), b.phone.database.syncDao().meta())
         b.sync()
         assertEquals(setOf("One"), b.bodies())
     }
