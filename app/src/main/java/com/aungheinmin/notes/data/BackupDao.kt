@@ -61,8 +61,14 @@ interface BackupDao {
     @Query("UPDATE folders SET name = :name WHERE id = :id")
     suspend fun renameFolder(id: Long, name: String)
 
+    @Query("UPDATE folders SET name = :name, changedAt = :changedAt WHERE id = :id")
+    suspend fun renameFolderAt(id: Long, name: String, changedAt: Long)
+
     @Query("UPDATE labels SET uid = :uid WHERE id = :id")
     suspend fun setLabelUid(id: Long, uid: String)
+
+    @Query("UPDATE labels SET name = :name, changedAt = :changedAt WHERE id = :id")
+    suspend fun renameLabelAt(id: Long, name: String, changedAt: Long)
 
     @Query("DELETE FROM note_labels WHERE noteId = :noteId")
     suspend fun clearLabels(noteId: Long)

@@ -132,7 +132,6 @@
     <string name="sign_in_with_google">Google ဖြင့် ဝင်မည်</string>
     <string name="signing_in">ဝင်နေသည်…</string>
     <string name="sign_in_footnote">မဝင်လည်းရပါသည်။ သင့်မှတ်စုများသည် ဤဖုန်းပေါ်တွင် ရှိနေပါမည်။ အောက်ပါ Google Drive သို့ အရန်သိမ်းလိုလျှင် အကောင့်ဝင်ပါ။</string>
-    <string name="signed_in_footnote">Google ဖြင့် ဝင်ထားပါသည်။ မှတ်စုများကို Notenest ဆာဗာသို့ မပို့ပါ။ အောက်ပါ Google Drive သို့ အရန်သိမ်းနိုင်ပါသည်။</string>
     <string name="sign_out">ထွက်မည်</string>
     <string name="sign_out_title">ထွက်မလား။</string>
     <string name="sign_out_message">သင့်မှတ်စုများသည် ဤဖုန်းပေါ်တွင် ဆက်ရှိနေပါမည်။ Google Drive သို့ အရန်သိမ်းရန် အကောင့်ပြန်ဝင်ရပါမည်။</string>
@@ -275,4 +274,19 @@
     <string name="reset_key_title">လော့ခ်ချထားသော မှတ်စုကီးကို ပြန်သတ်မှတ်မလား။</string>
     <string name="reset_key_message">Notenest က လော့ခ်ချထားသော မှတ်စုများအတွက် ကီးအသစ်များနှင့် ပြန်ဖွင့်ကုဒ်အသစ်ကို ပြုလုပ်ပြီး အရန်သိမ်းပါမည်။ ပြန်ဖွင့်ကုဒ်အဟောင်းဖြင့် Google Drive ရှိ မည်သည့်အရာကိုမျှ ဖွင့်၍မရတော့ပါ။ သင့်အခြားဖုန်းများက ပြန်ဖွင့်ကုဒ်အသစ်ကို တောင်းပါမည်။ သင့်ပြန်ဖွင့်ကုဒ်ကို အခြားသူ သိနိုင်သည်ဟု ထင်လျှင် ဤအရာကို သုံးပါ။ ၎င်းတို့ ဒေါင်းလုဒ်လုပ်ပြီးသော မိတ္တူများကိုမူ ပြန်ယူ၍ မရပါ။</string>
     <string name="reset_key_confirm">ပြန်သတ်မှတ်မည်</string>
+
+    <string name="sign_in_footnote_sync">မဝင်လည်းရပါသည်။ အကောင့်မဝင်ထားလျှင် သင့်မှတ်စုများသည် ဤဖုန်းပေါ်တွင်သာ ရှိနေပါမည်။ အကောင့်ဝင်ပါက ပုံမှန်မှတ်စုများကို Notenest ဆာဗာမှတစ်ဆင့် စင့်ခ်လုပ်ပြီး အောက်ပါ Google Drive သို့ အရန်သိမ်းနိုင်ပါသည်။ လော့ခ်ချထားသော မှတ်စုများကို ဆာဗာသို့ ဘယ်တော့မှ မပို့ပါ၊ Drive အရန်သို့သာ ကုဒ်ဝှက်၍ သိမ်းပါသည်။</string>
+    <string name="sign_out_message_sync">သင့်မှတ်စုများသည် ဤဖုန်းပေါ်တွင် ဆက်ရှိနေပြီး စင့်ခ်လုပ်ခြင်း ရပ်သွားပါမည်။ ပြန်စင့်ခ်လုပ်ရန် သို့မဟုတ် Google Drive သို့ အရန်သိမ်းရန် အကောင့်ပြန်ဝင်ရပါမည်။</string>
+    <string name="syncing">စင့်ခ်လုပ်နေသည်…</string>
+    <string name="synced">✓ စင့်ခ်လုပ်ပြီးပါပြီ</string>
+    <string name="sync_failed">စင့်ခ်လုပ်၍ မရပါ</string>
+    <string name="sync_last_synced">နောက်ဆုံး စင့်ခ်လုပ်ချိန်- %1$s</string>
+    <string name="sync_changes_waiting">စင့်ခ်လုပ်ရန် ပြောင်းလဲမှုများ ကျန်ပါသည်</string>
+    <string name="sync_just_now">ယခုလေးတင်</string>
+    <string name="sync_today_at">ယနေ့ %1$s</string>
+    <string name="sync_yesterday_at">မနေ့က %1$s</string>
+    <string name="sync_date_at">%1$s %2$s</string>
+    <plurals name="sync_minutes_ago">
+        <item quantity="other">%d မိနစ်က</item>
+    </plurals>
 </resources>

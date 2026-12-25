@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aungheinmin.notes.data.AccountState
 import com.aungheinmin.notes.data.AppLanguage
 import com.aungheinmin.notes.data.DEFAULT_FOLDER_ID
 import com.aungheinmin.notes.data.NoteColor
@@ -38,6 +39,7 @@ import com.aungheinmin.notes.ui.PinScreen
 import com.aungheinmin.notes.ui.rememberDeviceCredentialCheck
 import com.aungheinmin.notes.ui.RecentlyDeletedScreen
 import com.aungheinmin.notes.ui.SettingsScreen
+import com.aungheinmin.notes.ui.SyncUi
 import com.aungheinmin.notes.ui.theme.LocalNoteColors
 import com.aungheinmin.notes.ui.theme.isDarkTheme
 import com.aungheinmin.notes.ui.theme.NotesTheme
@@ -107,6 +109,22 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(newBase.createConfigurationContext(config))
     }
 
+    override fun onStart() {
+        super.onStart()
+        val app = application as NotesApp
+        if (!app.recreating) app.sync.sync()
+        app.recreating = false
+    }
+
+    override fun onStop() {
+        super.onStop()
+        val app = application as NotesApp
+        app.recreating = isChangingConfigurations
+        // The open note's own ON_STOP save is launched first, and the sync's pull goes over the network before it
+        // reads anything to send, so that save is in by then.
+        if (!isChangingConfigurations) app.sync.syncInBackground()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -125,6 +143,14 @@ class MainActivity : ComponentActivity() {
             val noteColors by settings.noteColors.collectAsStateWithLifecycle()
             val language by settings.language.collectAsStateWithLifecycle()
             val hasPin by vault.hasPin.collectAsStateWithLifecycle()
+            val accountState by account.state.collectAsStateWithLifecycle()
+            val syncStatus by app.sync.status.collectAsStateWithLifecycle()
+            val syncInfo by remember { app.syncInfo }.collectAsStateWithLifecycle(null)
+            val syncUi = if (accountState is AccountState.SignedIn && account.syncsNotes) {
+                SyncUi(syncStatus, onRefresh = { app.sync.sync() }, onRetry = { app.sync.retry() })
+            } else {
+                null
+            }
             LaunchedEffect(language) { if (language != startLanguage) recreate() }
             val dark = isDarkTheme(themeMode)
             var stack by rememberSaveable(
@@ -207,6 +233,7 @@ class MainActivity : ComponentActivity() {
                         onNewNote = { newNote(DEFAULT_FOLDER_ID, null, false) },
                         onOpenSettings = { push(Screen.Settings) },
                         onSearch = { push(Screen.Notes(null, focusSearch = true)) },
+                        sync = syncUi,
                     )
                     is Screen.Notes -> NotesScreen(
                         repository = repository,
@@ -225,6 +252,7 @@ class MainActivity : ComponentActivity() {
                         onLockNeedsPin = { push(Screen.Pin(PinMode.CREATE, lockNoteId = it)) },
                         message = message,
                         onMessageShown = { message = null },
+                        sync = syncUi,
                     )
                     is Screen.LockedNotes -> NotesScreen(
                         repository = repository,
@@ -347,6 +375,7 @@ class MainActivity : ComponentActivity() {
                         onSetUpPin = { push(Screen.Pin(PinMode.CREATE)) },
                         message = message,
                         onMessageShown = { message = null },
+                        syncInfo = syncInfo,
                     )
                 }
             } }

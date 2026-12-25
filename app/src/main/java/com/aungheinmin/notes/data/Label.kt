@@ -11,6 +11,8 @@ data class Label(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     @ColumnInfo(defaultValue = "") val uid: String = newUid(),
+    /** When it was created or renamed, for server sync; 0 for labels from before sync. */
+    @ColumnInfo(defaultValue = "0") val changedAt: Long = 0,
 )
 
 /**

@@ -65,8 +65,8 @@ class NotesRepository(
     fun deleted(): Flow<List<Note>> = notes.observeDeleted()
     fun deletedCount(): Flow<Int> = notes.observeDeletedCount()
 
-    suspend fun createFolder(name: String): Long = folders.insert(Folder(name = name.trim()))
-    suspend fun renameFolder(id: Long, name: String) = folders.rename(id, name.trim())
+    suspend fun createFolder(name: String): Long = folders.insert(Folder(name = name.trim(), changedAt = clock()))
+    suspend fun renameFolder(id: Long, name: String) = folders.rename(id, name.trim(), clock())
     suspend fun deleteFolder(id: Long) = folders.delete(id, clock())
 
     fun labelSummaries(): Flow<List<LabelSummary>> = labels.observeSummaries()
@@ -80,10 +80,10 @@ class NotesRepository(
 
     /** Null when the name is taken. */
     suspend fun createLabel(name: String): Long? =
-        if (labelNameTaken(name)) null else labels.insert(Label(name = name.trim()))
+        if (labelNameTaken(name)) null else labels.insert(Label(name = name.trim(), changedAt = clock()))
 
     suspend fun renameLabel(id: Long, name: String) {
-        if (!labelNameTaken(name, except = id)) labels.rename(id, name.trim())
+        if (!labelNameTaken(name, except = id)) labels.rename(id, name.trim(), clock())
     }
 
     suspend fun deleteLabel(id: Long) = labels.delete(id, clock())

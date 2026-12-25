@@ -36,8 +36,8 @@ abstract class LabelDao {
     @Insert
     abstract suspend fun insert(label: Label): Long
 
-    @Query("UPDATE labels SET name = :name WHERE id = :id")
-    abstract suspend fun rename(id: Long, name: String)
+    @Query("UPDATE labels SET name = :name, changedAt = :at WHERE id = :id")
+    abstract suspend fun rename(id: Long, name: String, at: Long)
 
     /** Does nothing if the label was deleted meanwhile, such as one picked for a note that wasn't saved yet. */
     @Query("INSERT OR IGNORE INTO note_labels (noteId, labelId) SELECT :noteId, id FROM labels WHERE id = :labelId")

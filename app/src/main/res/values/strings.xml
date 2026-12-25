@@ -136,7 +136,6 @@
     <string name="sign_in_with_google">Sign in with Google</string>
     <string name="signing_in">Signing in…</string>
     <string name="sign_in_footnote">Optional. Your notes stay on this phone. Sign in to back them up to Google Drive below.</string>
-    <string name="signed_in_footnote">Signed in with Google. No notes are sent to the Notenest server; back them up to Google Drive below.</string>
     <string name="sign_out">Sign out</string>
     <string name="sign_out_title">Sign out?</string>
     <string name="sign_out_message">Your notes stay on this phone. To back up to Google Drive, you’ll need to sign in again.</string>
@@ -283,4 +282,20 @@
     <string name="reset_key_title">Reset the locked-notes key?</string>
     <string name="reset_key_message">Notenest makes new keys for your locked notes and a new recovery key, then backs up. Your old recovery key stops opening anything in Google Drive. Your other phones will ask for the new recovery key. Use this if someone else may know your recovery key. Copies they already downloaded can’t be taken back.</string>
     <string name="reset_key_confirm">Reset</string>
+
+    <string name="sign_in_footnote_sync">Optional. Signed out, your notes stay on this phone. Sign in to sync your normal notes through the Notenest server and back them up to Google Drive below. Locked notes never go to the server, only to your Drive backup, encrypted.</string>
+    <string name="sign_out_message_sync">Your notes stay on this phone and stop syncing. To sync again or back up to Google Drive, you’ll need to sign in again.</string>
+    <string name="syncing">Syncing…</string>
+    <string name="synced">✓ Synced</string>
+    <string name="sync_failed">Couldn’t sync</string>
+    <string name="sync_last_synced">Last synced: %1$s</string>
+    <string name="sync_changes_waiting">Changes waiting to sync</string>
+    <string name="sync_just_now">just now</string>
+    <string name="sync_today_at">today at %1$s</string>
+    <string name="sync_yesterday_at">yesterday at %1$s</string>
+    <string name="sync_date_at">%1$s at %2$s</string>
+    <plurals name="sync_minutes_ago">
+        <item quantity="one">%d min ago</item>
+        <item quantity="other">%d min ago</item>
+    </plurals>
 </resources>

@@ -69,6 +69,7 @@ import com.aungheinmin.notes.data.PinMode
 import com.aungheinmin.notes.data.Vault
 import com.aungheinmin.notes.data.driveEmail
 import com.aungheinmin.notes.data.Settings
+import com.aungheinmin.notes.data.SyncInfo
 import com.aungheinmin.notes.data.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -92,6 +93,7 @@ fun SettingsScreen(
     onSetUpPin: () -> Unit,
     message: Int? = null,
     onMessageShown: () -> Unit = {},
+    syncInfo: SyncInfo? = null,
 ) {
     val hasPin by vault.hasPin.collectAsStateWithLifecycle()
     var confirmRemovePin by rememberSaveable { mutableStateOf(false) }
@@ -247,7 +249,7 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f),
                             )
                         }
-                        Footnote(stringResource(R.string.signed_in_footnote))
+                        if (account.syncsNotes && syncInfo != null) syncLine(syncInfo)?.let { Footnote(it) }
                     }
                 }
                 AccountState.SignedOut, AccountState.SigningIn -> item {
@@ -266,7 +268,7 @@ fun SettingsScreen(
                             Icon(NotesIcons.Chevron, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Footnote(stringResource(R.string.sign_in_footnote))
+                    Footnote(stringResource(if (account.syncsNotes) R.string.sign_in_footnote_sync else R.string.sign_in_footnote))
                 }
             }
 
@@ -397,7 +399,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
             title = { Text(stringResource(R.string.sign_out_title)) },
-            text = { Text(stringResource(R.string.sign_out_message)) },
+            text = { Text(stringResource(if (account.syncsNotes) R.string.sign_out_message_sync else R.string.sign_out_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmSignOut = false

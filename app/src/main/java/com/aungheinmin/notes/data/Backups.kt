@@ -60,15 +60,26 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
      * since this phone last synced ([lastSyncAt]) and their text differs, the losing text is kept as a separate
      * note so neither edit is lost. Notes in the backup's Recently deleted that this phone never had are skipped
      * when merging. Folders and labels are matched by uid, then by name; a merge keeps this phone's names.
+     *
+     * Server sync passes when each folder and label was last changed ([folderTimes], [labelTimes]), so a newer name
+     * wins there too, and the uids the server already knows ([keepUids]), which must never be renamed to another uid
+     * by a name match.
      */
-    suspend fun restore(backup: Backup, mode: RestoreMode, lastSyncAt: Long): RestoreSummary = database.withTransaction {
+    suspend fun restore(
+        backup: Backup,
+        mode: RestoreMode,
+        lastSyncAt: Long,
+        folderTimes: Map<String, Long> = emptyMap(),
+        labelTimes: Map<String, Long> = emptyMap(),
+        keepUids: Set<String> = emptySet(),
+    ): RestoreSummary = database.withTransaction {
         if (mode == RestoreMode.REPLACE) {
             dao.deleteAllNotes()
             dao.deleteAllLabels()
             dao.deleteFoldersButDefault()
         }
-        val folderIds = matchFolders(backup.folders, rename = mode == RestoreMode.REPLACE)
-        val labelIds = matchLabels(backup.labels)
+        val folderIds = matchFolders(backup.folders, rename = mode == RestoreMode.REPLACE, folderTimes, keepUids)
+        val labelIds = matchLabels(backup.labels, labelTimes, keepUids)
         val local = dao.notes().associateBy { it.uid }
         val localLabels = dao.noteLabels().groupBy({ it.noteId }, { it.labelId })
         var added = 0
@@ -133,36 +144,52 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
     }
 
     /** Remote uid to local folder id. A folder matched by name takes the backup's uid, so later merges match. */
-    private suspend fun matchFolders(folders: List<BackupFolder>, rename: Boolean): Map<String, Long> {
+    private suspend fun matchFolders(
+        folders: List<BackupFolder>,
+        rename: Boolean,
+        times: Map<String, Long>,
+        keepUids: Set<String>,
+    ): Map<String, Long> {
         val local = dao.folders()
         val remoteUids = folders.map { it.uid }.toSet()
         val ids = mutableMapOf<String, Long>()
         for (f in folders) {
             val match = local.firstOrNull { it.uid == f.uid }
-                ?: local.firstOrNull { it.name.equals(f.name, ignoreCase = true) && it.uid !in remoteUids && it.id !in ids.values }
+                ?: local.firstOrNull {
+                    it.name.equals(f.name, ignoreCase = true) && it.uid !in remoteUids && it.uid !in keepUids && it.id !in ids.values
+                }
+            val at = times[f.uid]
             if (match == null) {
-                ids[f.uid] = dao.insertFolder(Folder(name = f.name, uid = f.uid))
+                ids[f.uid] = dao.insertFolder(Folder(name = f.name, uid = f.uid, changedAt = at ?: 0))
                 continue
             }
             if (match.uid != f.uid) dao.setFolderUid(match.id, f.uid)
-            if (rename && match.name != f.name) dao.renameFolder(match.id, f.name)
+            if (at != null && at > match.changedAt) {
+                dao.renameFolderAt(match.id, f.name, at)
+            } else if (rename && match.name != f.name) {
+                dao.renameFolder(match.id, f.name)
+            }
             ids[f.uid] = match.id
         }
         return ids
     }
 
-    private suspend fun matchLabels(labels: List<BackupLabel>): Map<String, Long> {
+    private suspend fun matchLabels(labels: List<BackupLabel>, times: Map<String, Long>, keepUids: Set<String>): Map<String, Long> {
         val local = dao.labels()
         val remoteUids = labels.map { it.uid }.toSet()
         val ids = mutableMapOf<String, Long>()
         for (l in labels) {
             val match = local.firstOrNull { it.uid == l.uid }
-                ?: local.firstOrNull { it.name.equals(l.name, ignoreCase = true) && it.uid !in remoteUids && it.id !in ids.values }
+                ?: local.firstOrNull {
+                    it.name.equals(l.name, ignoreCase = true) && it.uid !in remoteUids && it.uid !in keepUids && it.id !in ids.values
+                }
+            val at = times[l.uid]
             if (match == null) {
-                ids[l.uid] = dao.insertLabel(Label(name = l.name, uid = l.uid))
+                ids[l.uid] = dao.insertLabel(Label(name = l.name, uid = l.uid, changedAt = at ?: 0))
                 continue
             }
             if (match.uid != l.uid) dao.setLabelUid(match.id, l.uid)
+            if (at != null && at > match.changedAt) dao.renameLabelAt(match.id, l.name, at)
             ids[l.uid] = match.id
         }
         return ids
