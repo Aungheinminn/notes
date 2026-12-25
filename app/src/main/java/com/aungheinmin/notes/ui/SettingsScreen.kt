@@ -263,32 +263,19 @@ fun SettingsScreen(
             item { SectionHeader(stringResource(R.string.account)) }
             when (val state = accountState) {
                 is AccountState.SignedIn -> {
-                    val canDelete = accountDeletion != null && account.syncsNotes
-                    val rows = if (canDelete) 3 else 2
                     item {
-                        GroupedRow(index = 0, count = rows, onClick = {}, enabled = false) {
+                        GroupedRow(index = 0, count = 2, onClick = {}, enabled = false) {
                             ProfileRow(state)
                         }
                     }
                     item {
-                        GroupedRow(index = 1, count = rows, onClick = { confirmSignOut = true }, enabled = !deletingAccount) {
+                        GroupedRow(index = 1, count = 2, onClick = { confirmSignOut = true }, enabled = !deletingAccount) {
                             Text(
                                 stringResource(R.string.sign_out),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.weight(1f).alpha(if (deletingAccount) 0.38f else 1f),
                             )
-                        }
-                        if (canDelete) {
-                            GroupedRow(index = 2, count = rows, onClick = { confirmDeleteAccount = true }, enabled = !deletingAccount) {
-                                Text(
-                                    stringResource(R.string.delete_account),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (deletingAccount) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            }
                         }
                         if (account.syncsNotes && syncInfo != null) syncLine(syncInfo)?.let { Footnote(it) }
                     }
@@ -414,6 +401,22 @@ fun SettingsScreen(
             }
 
             item { Footnote(stringResource(R.string.settings_footer), top = 24.dp) }
+
+            if (accountState is AccountState.SignedIn && accountDeletion != null && account.syncsNotes) {
+                item {
+                    Box(Modifier.padding(top = 24.dp)) {
+                        GroupedRow(index = 0, count = 1, onClick = { confirmDeleteAccount = true }, enabled = !deletingAccount) {
+                            Text(
+                                stringResource(R.string.delete_account),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (deletingAccount) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        }
+                    }
+                }
+            }
         }
     }
 
