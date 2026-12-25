@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 6,
-    "identityHash": "8e1ffd6cc7e3a573d009978bf77de2c6",
+    "identityHash": "c3b9f57f90bd96687ca4b3d036e6a972",
     "entities": [
       {
         "tableName": "folders",
@@ -314,7 +314,7 @@
       },
       {
         "tableName": "sync_meta",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `cursor` INTEGER NOT NULL, `lastSyncAt` INTEGER NOT NULL, `settingsAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `cursor` INTEGER NOT NULL, `lastSyncAt` INTEGER NOT NULL, `settingsAt` INTEGER NOT NULL, `userId` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -339,6 +339,11 @@
             "columnName": "settingsAt",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "userId",
+            "columnName": "userId",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -351,7 +356,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '8e1ffd6cc7e3a573d009978bf77de2c6')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c3b9f57f90bd96687ca4b3d036e6a972')"
     ]
   }
 }

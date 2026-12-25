@@ -44,7 +44,7 @@ class ServerSyncTest {
     private val server = FakeSyncServer()
     private val phones = mutableListOf<Phone>()
 
-    private inner class Phone(name: String, maxBatchBytes: Int = ServerSync.MAX_BATCH_BYTES) {
+    private inner class Phone(name: String, private val maxBatchBytes: Int = ServerSync.MAX_BATCH_BYTES) {
         val phone = TestPhone(context, "sync-$name.db".also { context.deleteDatabase(it) })
         val settings = FakeSettings()
         var server = this@ServerSyncTest.server
