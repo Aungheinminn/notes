@@ -47,7 +47,7 @@ class SyncControllerTest {
     }
 
     @Test
-    fun networkErrorsAndTimeoutsRetryTwiceThenStop() = runBlocking {
+    fun networkErrorsAndTimeoutsRetryTwiceThenStop() = runBlocking<Unit> {
         val sync = controller { if (it == 2) SocketTimeoutException() else IOException("offline") }
         sync.sync()!!.join()
         assertEquals(3, attempts)
@@ -55,7 +55,7 @@ class SyncControllerTest {
     }
 
     @Test
-    fun aRetryThatWorksShowsSyncedThenNothing() = runBlocking {
+    fun aRetryThatWorksShowsSyncedThenNothing() = runBlocking<Unit> {
         val sync = controller { if (it == 1) IOException("offline") else null }
         sync.sync()!!.join()
         assertEquals(2, attempts)
@@ -64,7 +64,7 @@ class SyncControllerTest {
     }
 
     @Test
-    fun serverErrorsRetry() = runBlocking {
+    fun serverErrorsRetry() = runBlocking<Unit> {
         val sync = controller { AuthApiException(503, null) }
         sync.sync()!!.join()
         assertEquals(3, attempts)
@@ -72,7 +72,7 @@ class SyncControllerTest {
     }
 
     @Test
-    fun clientErrorsNeverRetry() = runBlocking {
+    fun clientErrorsNeverRetry() = runBlocking<Unit> {
         val sync = controller { AuthApiException(413, "payload_too_large") }
         sync.sync()!!.join()
         assertEquals(1, attempts)
@@ -80,7 +80,7 @@ class SyncControllerTest {
     }
 
     @Test
-    fun anUnexpectedReplyIsNotRetried() = runBlocking {
+    fun anUnexpectedReplyIsNotRetried() = runBlocking<Unit> {
         val sync = controller { SyncFormatException("bad") }
         sync.sync()!!.join()
         assertEquals(1, attempts)
@@ -88,7 +88,7 @@ class SyncControllerTest {
     }
 
     @Test
-    fun unauthorizedSignsOutWithoutRetrying() = runBlocking {
+    fun unauthorizedSignsOutWithoutRetrying() = runBlocking<Unit> {
         val sync = controller { AuthApiException(401, "unauthorized") }
         sync.sync()!!.join()
         assertEquals(1, attempts)
@@ -97,7 +97,7 @@ class SyncControllerTest {
     }
 
     @Test
-    fun retryMakesExactlyOneAttempt() = runBlocking {
+    fun retryMakesExactlyOneAttempt() = runBlocking<Unit> {
         val sync = controller { IOException("offline") }
         sync.sync()!!.join()
         attempts = 0
@@ -107,7 +107,7 @@ class SyncControllerTest {
     }
 
     @Test
-    fun theSyncOnLeavingMakesOneAttemptAndShowsNothing() = runBlocking {
+    fun theSyncOnLeavingMakesOneAttemptAndShowsNothing() = runBlocking<Unit> {
         val sync = controller { IOException("offline") }
         val seen = scope.launch(Dispatchers.Unconfined) { sync.status.collect { statuses += it } }
         sync.syncInBackground()!!.join()
@@ -118,7 +118,7 @@ class SyncControllerTest {
     }
 
     @Test
-    fun triggersDuringASyncAreDropped() = runBlocking {
+    fun triggersDuringASyncAreDropped() = runBlocking<Unit> {
         val gate = CompletableDeferred<Unit>()
         var runs = 0
         val sync = SyncController(scope, { token }, { unauthorized += it }, listOf(1, 1), 50) {
@@ -138,7 +138,7 @@ class SyncControllerTest {
     }
 
     @Test
-    fun nothingRunsWithoutASession() = runBlocking {
+    fun nothingRunsWithoutASession() = runBlocking<Unit> {
         token = null
         val sync = controller { null }
         assertNull(sync.sync())
@@ -148,7 +148,7 @@ class SyncControllerTest {
     }
 
     @Test
-    fun stoppingEndsTheSyncAndClearsWhatShows() = runBlocking {
+    fun stoppingEndsTheSyncAndClearsWhatShows() = runBlocking<Unit> {
         val gate = CompletableDeferred<Unit>()
         val sync = SyncController(scope, { token }, { }, listOf(1, 1), 50) { gate.await() }
         val job = sync.sync()!!

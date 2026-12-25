@@ -1,6 +1,8 @@
 package com.aungheinmin.notes.data
 
 import androidx.room.withTransaction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
@@ -46,7 +48,8 @@ class ServerSync(
         dao.clearMeta()
     }
 
-    suspend fun sync(token: String) {
+    // Building and parsing a few megabytes of JSON would hold up the main thread the triggers run on.
+    suspend fun sync(token: String) = withContext(Dispatchers.Default) {
         val startedAt = clock()
         val meta = dao.meta() ?: SyncMeta()
         val run = Run(token, meta.cursor, meta.lastSyncAt, meta.settingsAt)
