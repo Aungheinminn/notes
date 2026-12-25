@@ -9,13 +9,25 @@
 </head>
 <body>
 <main>
-  <header><img src="logo.svg" alt=""><div><h1>Privacy policy</h1><div class="muted">Last updated December 24, 2026</div></div></header>
+  <header><img src="logo.svg" alt=""><div><h1>Privacy policy</h1><div class="muted">Last updated December 25, 2026</div></div></header>
 
-  <h2>Your notes stay on your phone</h2>
-  <p>Notenest stores your folders, labels and notes on your device. The developer never receives your notes. They leave your phone only when you back them up to your own Google Drive.</p>
+  <h2>Your notes</h2>
+  <p>Notenest stores your folders, labels and notes on your device. While signed out, they never leave your phone except through Android's own backup (below). While signed in, notes that aren't locked are synced through the Notenest server, and you can back up to your own Google Drive.</p>
 
   <h2>Sign in with Google (optional)</h2>
-  <p>Signing in lets Notenest back up to your Google Drive. When you sign in, Google tells the app your name, email address and profile photo address. They stay on your phone, only to show which account is signed in and which Google Drive to back up to. They are not sent to the developer or to any server. You can sign out at any time in Settings, which removes them from your phone.</p>
+  <p>Signing in turns on sync and lets Notenest back up to your Google Drive. When you sign in, Google tells the app your name, email address and profile photo address. They stay on your phone, only to show which account is signed in and which Google Drive to back up to. They are not sent to the developer or to the Notenest server. The Notenest server receives only Google's ID for your account (a number that names it, not your email), to know which synced notes are yours. You can sign out at any time in Settings, which removes your name, email and photo address from your phone.</p>
+
+  <h2>Sync through the Notenest server</h2>
+  <p>While you're signed in, Notenest syncs your notes between your phones through a server run by the developer. The server stores:</p>
+  <ul>
+    <li>Google's ID for your account, and when you first signed in.</li>
+    <li>Your notes that aren't locked, including notes in Recently Deleted: their text, formatting, folder, labels, color, pin and dates.</li>
+    <li>Your folder and label names.</li>
+    <li>The settings that follow your account: theme, language, sort order, grouping by date, ruled lines and note colors.</li>
+    <li>The IDs of notes, folders and labels you deleted for good or locked, with when, so your other phones remove them too. No text is kept for these.</li>
+  </ul>
+  <p><strong>Locked notes never reach the server</strong>, not even encrypted, and neither do their keys or your recovery key. Locking a note removes it from the server.</p>
+  <p>The server runs on <a href="https://vercel.com">Vercel</a> and stores this data in a <a href="https://neon.com">Neon</a> Postgres database in Singapore. Data travels over encrypted connections (HTTPS). These providers may keep short-lived technical logs, such as IP addresses, to run the service. Notes are not used for anything except syncing them back to you; the developer does not read, analyse, share or sell them.</p>
 
   <h2>Google Drive backups (optional)</h2>
   <p>If you back up to Google Drive, Notenest asks for two permissions. Neither lets Notenest see or change any other file in your Drive.</p>
@@ -23,7 +35,7 @@
     <li><code>drive.appdata</code> lets Notenest use its own hidden app folder, which doesn't show up in your Drive's file list. Notenest keeps its backup there (<code>notes-backup.json.gz</code>; each new backup replaces the last, with no older copies kept), the key file for locked notes (<code>vault-key.json</code>), and a list of which readable copy belongs to which note (<code>drive-mirror.json</code>).</li>
     <li><code>drive.file</code> lets Notenest see and change only files it created. Notenest uses it to keep a readable copy of your notes that aren't locked, as text files in a folder called <strong>Notes</strong> in My Drive, with one folder inside it for each folder in the app. Locked notes are never copied there. A file you delete from it comes back the next time you change that note and back up; notes you delete or lock in the app are moved to your Drive's trash.</li>
     <li>Locked notes are uploaded still encrypted. The key file holds the key to them, itself encrypted with a recovery key that Notenest shows you once and never stores or uploads.</li>
-    <li>Uploads go directly from your phone to your Google Drive. They do not pass through the developer or any other server.</li>
+    <li>Drive uploads go directly from your phone to your Google Drive. They do not pass through the Notenest server or any other server.</li>
     <li>Notenest does not share, sell or transfer Google user data to anyone, and does not use it for advertising.</li>
   </ul>
   <p>You can remove access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. To delete the hidden backup, open Google Drive on the web, go to Settings → Manage apps → Notenest → Options, and choose Delete hidden app data. The readable copy is an ordinary folder you can delete like any other.</p>
@@ -36,7 +48,8 @@
   <p>Notenest contains no ads, analytics or tracking.</p>
 
   <h2>Deleting your data</h2>
-  <p>Uninstalling Notenest, or clearing its storage, removes all of its data from your phone. Backups in Google Drive stay until you delete them as described above.</p>
+  <p>To delete everything on the Notenest server, open Settings and tap <strong>Delete account</strong> at the bottom. This removes your account and all your synced notes, folders, labels, settings and deletion records from the server straight away; they may stay in the database provider's short-term recovery history for up to a day before they're gone for good. Notes on your phone and your Google Drive backup stay. You can also ask for deletion by email (below).</p>
+  <p>Signing out stops syncing but keeps your data on the server, so it's there when you sign back in. Uninstalling Notenest, or clearing its storage, removes all of its data from your phone. Backups in Google Drive stay until you delete them as described above.</p>
 
   <h2>Contact</h2>
   <p>Questions: <a href="mailto:aungheinnmin@gmail.com">aungheinnmin@gmail.com</a></p>
