@@ -158,4 +158,16 @@ class SyncControllerTest {
         assertEquals(SyncStatus.IDLE, sync.status.value)
         assertNotNull(sync.sync())
     }
+
+    @Test
+    fun stoppingASyncThatHasNotBegunLeavesTheNextOneFree() = runBlocking<Unit> {
+        var runs = 0
+        // On runBlocking's own thread the sync can't begin until this test suspends, so stop() always gets there first.
+        val sync = SyncController(this, { token }, { }, listOf(1, 1), 50) { runs++ }
+        sync.sync()
+        sync.stop()
+        assertEquals(0, runs)
+        sync.sync()!!.join()
+        assertEquals(1, runs)
+    }
 }
