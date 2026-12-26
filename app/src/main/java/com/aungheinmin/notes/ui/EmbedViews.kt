@@ -89,6 +89,7 @@ data class CellRef(val embed: Int, val row: Int, val column: Int)
 @Composable
 fun TableBlockView(
     table: TableBlock,
+    textScale: Float,
     active: Boolean,
     focusRequest: Pair<Int, Int>?,
     onFocusRequestHandled: () -> Unit,
@@ -127,6 +128,7 @@ fun TableBlockView(
                         for (c in 0 until table.columnCount) {
                             TableCell(
                                 text = table.cell(r, c),
+                                textScale = textScale,
                                 width = columnWidth,
                                 lastRow = r == table.rowCount - 1,
                                 lastColumn = c == table.columnCount - 1,
@@ -168,6 +170,7 @@ fun TableBlockView(
 @Composable
 private fun TableCell(
     text: String,
+    textScale: Float,
     width: Dp,
     lastRow: Boolean,
     lastColumn: Boolean,
@@ -204,7 +207,7 @@ private fun TableCell(
         PlatformTextInput(
             value = text,
             onValueChange = { next -> if (next != text) onText(next.replace('\n', ' ')) },
-            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp),
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp * textScale),
             cursorColor = accent,
             wrap = true,
             imeAction = EditorInfo.IME_ACTION_NEXT,

@@ -37,7 +37,11 @@ fun textColor(color: Int, palette: List<Color>): Color? = when {
 
 class LineLook(val size: TextUnit, val lineHeight: TextUnit, val weight: FontWeight)
 
-fun lineLook(style: LineStyle): LineLook = when (style) {
+/** The look of [style] with its text size and line height multiplied by [scale]. */
+fun lineLook(style: LineStyle, scale: Float): LineLook =
+    lineLook(style).let { LineLook(it.size * scale, it.lineHeight * scale, it.weight) }
+
+private fun lineLook(style: LineStyle): LineLook = when (style) {
     LineStyle.TITLE -> LineLook(26.sp, 50.sp, FontWeight.Bold)
     LineStyle.HEADING -> LineLook(22.sp, 46.sp, FontWeight.Bold)
     LineStyle.SUBHEADING -> LineLook(19.sp, 44.sp, FontWeight.Medium)

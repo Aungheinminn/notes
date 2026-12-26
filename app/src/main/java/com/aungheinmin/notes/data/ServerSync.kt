@@ -14,7 +14,7 @@ interface SyncedSettings {
 
     fun syncedValues(): Map<String, Any>
 
-    /** Takes the values it knows, ignoring the rest, and stores [changedAt] as their version. */
+    /** Takes the values it knows, keeps the rest to send back in [syncedValues], and stores [changedAt] as their version. */
     fun applySynced(values: Map<String, Any>, changedAt: Long)
 }
 

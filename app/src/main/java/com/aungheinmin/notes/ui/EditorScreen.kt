@@ -100,6 +100,7 @@ import com.aungheinmin.notes.data.RichDoc
 import com.aungheinmin.notes.data.RichLine
 import com.aungheinmin.notes.data.RichValue
 import com.aungheinmin.notes.data.TableBlock
+import com.aungheinmin.notes.data.TextSize
 import com.aungheinmin.notes.data.appendLine
 import com.aungheinmin.notes.data.applyLineStyle
 import com.aungheinmin.notes.data.applyTextColor
@@ -167,6 +168,7 @@ fun EditorScreen(
     labelId: Long?,
     locked: Boolean,
     lineDividers: Boolean,
+    textSize: TextSize,
     onNoteCreated: (Long) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -567,7 +569,7 @@ fun EditorScreen(
     val primary = MaterialTheme.colorScheme.primary
     val colors = MaterialTheme.colorScheme
     val lookColors = textColors
-    val look = remember(colors, lookColors, lineDividers) {
+    val look = remember(colors, lookColors, lineDividers, textSize) {
         EditorLook(
             text = lookColors.map { it.toArgb() },
             muted = colors.onSurfaceVariant.toArgb(),
@@ -577,6 +579,7 @@ fun EditorScreen(
             hint = colors.onSurfaceVariant.copy(alpha = 0.6f).toArgb(),
             calc = primary.copy(alpha = 0.6f).toArgb(),
             highlight = primary.copy(alpha = 0.3f).toArgb(),
+            textScale = textSize.scale,
         )
     }
     val embedHeights = remember { mutableStateMapOf<Int, Int>() }
@@ -759,6 +762,7 @@ fun EditorScreen(
                                         when (val embed = value.doc.lines[line].embed) {
                                             is TableBlock -> TableBlockView(
                                                 table = embed,
+                                                textScale = textSize.scale,
                                                 active = activeCell?.embed == ordinal,
                                                 focusRequest = cellFocusRequest?.takeIf { it.embed == ordinal }?.let { it.row to it.column },
                                                 onFocusRequestHandled = { cellFocusRequest = null },

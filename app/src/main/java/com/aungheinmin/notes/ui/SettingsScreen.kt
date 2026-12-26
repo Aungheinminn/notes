@@ -71,6 +71,7 @@ import com.aungheinmin.notes.data.Vault
 import com.aungheinmin.notes.data.driveEmail
 import com.aungheinmin.notes.data.Settings
 import com.aungheinmin.notes.data.SyncInfo
+import com.aungheinmin.notes.data.TextSize
 import com.aungheinmin.notes.data.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -105,6 +106,7 @@ fun SettingsScreen(
     val groupByDate by settings.groupByDate.collectAsStateWithLifecycle()
     val lineDividers by settings.lineDividers.collectAsStateWithLifecycle()
     val noteColors by settings.noteColors.collectAsStateWithLifecycle()
+    val textSize by settings.textSize.collectAsStateWithLifecycle()
     val language by settings.language.collectAsStateWithLifecycle()
     val autoBackup by settings.autoBackup.collectAsStateWithLifecycle()
     val accountState by account.state.collectAsStateWithLifecycle()
@@ -232,6 +234,11 @@ fun SettingsScreen(
         NoteSort.CREATED to stringResource(R.string.sort_created),
         NoteSort.TITLE to stringResource(R.string.sort_title),
     )
+    val textSizes = listOf(
+        TextSize.SMALL to stringResource(R.string.text_size_small),
+        TextSize.MEDIUM to stringResource(R.string.text_size_medium),
+        TextSize.LARGE to stringResource(R.string.text_size_large),
+    )
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -354,6 +361,13 @@ fun SettingsScreen(
                     }
                 }
                 if (!enabled) Footnote(stringResource(R.string.group_by_date_title_hint))
+            }
+
+            item { SectionHeader(stringResource(R.string.text_size)) }
+            textSizes.forEachIndexed { i, (value, label) ->
+                item {
+                    ChoiceRow(i, textSizes.size, label, selected = textSize == value) { settings.setTextSize(value) }
+                }
             }
 
             item { SectionHeader(stringResource(R.string.editor_section)) }

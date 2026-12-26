@@ -59,6 +59,7 @@ data class EditorLook(
     val hint: Int,
     val calc: Int,
     val highlight: Int,
+    val textScale: Float,
 )
 
 /** Lets the editor screen move focus, the keyboard and scrolling around the [RichEditText]. */
@@ -181,6 +182,8 @@ class RichEditText(context: Context) : EditText(context) {
         ready = true
     }
 
+    private fun scaledLook(style: LineStyle): LineLook = lineLook(style, look?.textScale ?: 1f)
+
     private fun px(dp: Dp): Float = with(density) { dp.toPx() }
 
     /** Sizes and colors; call before [show]. Changing them restyles the whole text. */
@@ -190,7 +193,7 @@ class RichEditText(context: Context) : EditText(context) {
         this.density = density
         this.embedHeights = embedHeights
         if (restyle) {
-            val body = lineLook(LineStyle.BODY)
+            val body = scaledLook(LineStyle.BODY)
             val bodySize = with(density) { body.size.toPx() }
             val bodyHeight = with(density) { body.lineHeight.toPx() }
             textPaint.textSize = bodySize
@@ -314,7 +317,7 @@ class RichEditText(context: Context) : EditText(context) {
                 ForegroundColorSpan(0) to start..textEnd,
             )
         }
-        val lineLook = lineLook(style)
+        val lineLook = scaledLook(style)
         val size = with(density) { lineLook.size.toPx() }
         val out = ArrayList<Pair<Any, IntRange>>()
         out += HeightSpan(with(density) { lineLook.lineHeight.toPx() }.roundToInt(), size) to start..end
@@ -436,7 +439,7 @@ class RichEditText(context: Context) : EditText(context) {
             if (doc.lines[i].embed != null) continue
             canvas.drawRect(left, bottom - stroke, right, bottom, drawPaint)
         }
-        val step = with(density) { lineLook(LineStyle.BODY).lineHeight.toPx() }
+        val step = with(density) { scaledLook(LineStyle.BODY).lineHeight.toPx() }
         val end = (height - totalPaddingTop - totalPaddingBottom).toFloat()
         var y = bottom + step
         while (y <= end) {
@@ -477,7 +480,7 @@ class RichEditText(context: Context) : EditText(context) {
                 line.check != null -> drawCheckbox(canvas, line.check, px(g.markerX), (top + firstBottom) / 2, look)
                 line.list != null -> {
                     val marker = doc.marker(i, numbers) ?: return@forEachIndexed
-                    textPaint.textSize = with(density) { lineLook(doc.effectiveStyle(i)).size.toPx() }
+                    textPaint.textSize = with(density) { scaledLook(doc.effectiveStyle(i)).size.toPx() }
                     textPaint.color = look.text[0]
                     textPaint.typeface = noto
                     val x = g.markerX + if (line.list == ListKind.BULLET) 6.dp else 4.dp
@@ -518,7 +521,7 @@ class RichEditText(context: Context) : EditText(context) {
     }
 
     private fun stylePaint(style: LineStyle, color: Int) {
-        val lineLook = lineLook(style)
+        val lineLook = scaledLook(style)
         textPaint.textSize = with(density) { lineLook.size.toPx() }
         textPaint.color = color
         textPaint.typeface = when {
