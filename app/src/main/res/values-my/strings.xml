@@ -32,6 +32,7 @@
     <string name="suggested">အကြံပြုချက်များ</string>
     <string name="notes_with_labels">တံဆိပ်ပါသော မှတ်စုများ</string>
     <string name="notes_with_color">အရောင်ပါသော မှတ်စုများ</string>
+    <string name="notes_in_folders">ဖိုင်တွဲများထဲရှိ မှတ်စုများ</string>
     <string name="remove_search_filter">%1$s ကို ဖယ်ရန်</string>
     <string name="no_notes_with_labels">တံဆိပ်ပါသော မှတ်စုမရှိပါ</string>
     <string name="pinned">ပင်ထိုးထားသည်</string>
