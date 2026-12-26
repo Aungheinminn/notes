@@ -79,7 +79,7 @@ class LockedNotesTest {
         assertEquals(1, repository.noteCount().first())
         assertEquals(1, repository.folderSummaries().first().single { it.id == folder }.noteCount)
         assertEquals(0, repository.labelSummaries().first().single().noteCount)
-        assertTrue(repository.colorCounts().first().isEmpty())
+        assertTrue(repository.colorCounts().first().all { (_, count) -> count == 0 })
     }
 
     @Test

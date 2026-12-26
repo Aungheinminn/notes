@@ -38,6 +38,7 @@ import com.aungheinmin.notes.data.DEFAULT_FOLDER_ID
 import com.aungheinmin.notes.data.FolderSummary
 import com.aungheinmin.notes.data.NoteColor
 import com.aungheinmin.notes.data.NotesRepository
+import com.aungheinmin.notes.data.filterChipColors
 import com.aungheinmin.notes.ui.theme.LocalNoteColors
 import com.aungheinmin.notes.ui.theme.label
 import com.aungheinmin.notes.ui.theme.swatch
@@ -64,7 +65,7 @@ fun FoldersScreen(
     val deletedCount by remember { repository.deletedCount() }.collectAsStateWithLifecycle(0)
     val labels by remember { repository.labelSummaries() }.collectAsStateWithLifecycle(emptyList())
     var creatingLabel by rememberSaveable { mutableStateOf(false) }
-    val colorCounts by remember { repository.colorCounts() }.collectAsStateWithLifecycle(emptyList())
+    val colorCounts by remember { repository.colorCounts() }.collectAsStateWithLifecycle(filterChipColors.map { it to 0 })
     val noteColors = LocalNoteColors.current
 
     var creating by rememberSaveable { mutableStateOf(false) }
@@ -163,7 +164,7 @@ fun FoldersScreen(
                         )
                     }
                 }
-                if (noteColors && colorCounts.isNotEmpty()) {
+                if (noteColors) {
                     item(key = "colors-header") {
                         Text(
                             stringResource(R.string.colors),

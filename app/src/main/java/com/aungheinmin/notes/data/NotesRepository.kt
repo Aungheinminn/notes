@@ -59,9 +59,10 @@ class NotesRepository(
     fun noteCount(): Flow<Int> = notes.observeCount()
     fun priorityCount(): Flow<Int> = notes.observePriorityCount()
 
-    /** Live notes per color, in palette order, leaving out Default and colors no note uses. */
+    /** Live notes per color, in palette order, with 0 for colors no note uses. Default is left out. */
     fun colorCounts(): Flow<List<Pair<NoteColor, Int>>> = notes.observeColorCounts().map { rows ->
-        rows.mapNotNull { row -> NoteColor.entries.getOrNull(row.color)?.takeIf { it != NoteColor.DEFAULT }?.let { it to row.count } }
+        val counts = rows.associate { it.color to it.count }
+        filterChipColors.map { it to (counts[it.ordinal] ?: 0) }
     }
     fun deleted(): Flow<List<Note>> = notes.observeDeleted()
     fun deletedCount(): Flow<Int> = notes.observeDeletedCount()
