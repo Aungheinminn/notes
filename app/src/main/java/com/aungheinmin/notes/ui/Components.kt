@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -55,9 +56,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aungheinmin.notes.R
 import com.aungheinmin.notes.data.DEFAULT_FOLDER_ID
@@ -280,8 +283,8 @@ fun Modifier.floatingPill(): Modifier = this
     )
     .clip(CircleShape)
 
-/** A filter shown inside the search field: a tag icon, or a [dot] of a note color, then [text]. */
-class SearchToken(val text: String, val dot: Color? = null)
+/** A filter shown inside the search field: an [icon], or a [dot] of a note color, then [text]. */
+class SearchToken(val text: String, val dot: Color? = null, val icon: ImageVector = NotesIcons.Tag)
 
 @Composable
 private fun SearchTokenChip(token: SearchToken, onClear: () -> Unit) {
@@ -300,13 +303,16 @@ private fun SearchTokenChip(token: SearchToken, onClear: () -> Unit) {
         if (token.dot != null) {
             Box(Modifier.size(9.dp).clip(CircleShape).background(token.dot))
         } else {
-            Icon(NotesIcons.Tag, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+            Icon(token.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
         }
         Text(
-            token.text,
+            myanmarText(token.text),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            // A long folder name must leave room to type.
+            modifier = Modifier.widthIn(max = 120.dp),
         )
         Icon(NotesIcons.Close, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
     }

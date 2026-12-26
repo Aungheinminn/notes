@@ -114,10 +114,18 @@ fun NotesScreen(
     var creatingLabel by rememberSaveable { mutableStateOf(false) }
     var labelsFor by rememberSaveable { mutableStateOf<Long?>(null) }
     var colorFilter by rememberSaveable { mutableStateOf(initialColor) }
-    // Search suggestions: a Labels token, or a color token picked on the colors step.
+    // Search suggestions: a Labels token, or a color or folder token picked on its own step.
     var labelsToken by rememberSaveable { mutableStateOf(false) }
     var colorToken by rememberSaveable { mutableStateOf<NoteColor?>(null) }
     var pickingColor by rememberSaveable { mutableStateOf(false) }
+    var folderTokenId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var pickingFolder by rememberSaveable { mutableStateOf(false) }
+    val folders by remember { repository.folderSummaries() }.collectAsStateWithLifecycle(emptyList())
+    // Null again if a sync deletes the folder, which drops back to the folder step.
+    val folderToken = folders.find { it.id == folderTokenId }
+    // On this step the search field filters folder names instead of notes.
+    val folderStep = pickingFolder && folderToken == null
+    val listState = rememberLazyListState()
     val noteColors = LocalNoteColors.current
     LaunchedEffect(noteColors) {
         if (!noteColors) {
@@ -127,18 +135,26 @@ fun NotesScreen(
         }
     }
     var searching by remember { mutableStateOf(false) }
-    // One level up: color results -> colors -> Suggested.
+    // One level up: color or folder results -> colors or folders -> Suggested.
     val searchBack: () -> Unit = {
         when {
             colorToken != null -> { colorToken = null; pickingColor = true }
+            folderToken != null -> { folderTokenId = null; query = ""; listState.requestScrollToItem(0) }
             labelsToken -> labelsToken = false
+            pickingFolder -> { pickingFolder = false; query = "" }
             else -> pickingColor = false
         }
     }
-    BackHandler(enabled = labelsToken || colorToken != null || pickingColor, onBack = searchBack)
+    val clearSuggestion = {
+        labelsToken = false
+        colorToken = null
+        pickingColor = false
+        folderTokenId = null
+        pickingFolder = false
+    }
+    BackHandler(enabled = labelsToken || colorToken != null || pickingColor || pickingFolder, onBack = searchBack)
     val folder by remember(folderId) { folderId?.let(repository::folder) ?: flowOf(null) }
         .collectAsStateWithLifecycle(null)
-    val folders by remember { repository.folderSummaries() }.collectAsStateWithLifecycle(emptyList())
 
     var menuFor by rememberSaveable { mutableStateOf<Long?>(null) }
     var moving by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -171,7 +187,6 @@ fun NotesScreen(
         else -> folder?.let { folderName(it.id, it.name) }.orEmpty()
     }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val listState = rememberLazyListState()
     val pinnedSeen = remember { PinnedSeen() }
 
     Scaffold(
@@ -199,19 +214,24 @@ fun NotesScreen(
         bottomBar = {
             if (!locked) SearchBottomBar(
                 query = query,
-                onQueryChange = { query = it },
+                onQueryChange = {
+                    query = it
+                    if (folderStep) listState.requestScrollToItem(0)
+                },
                 onCompose = onNewNote,
                 onNewLabel = { creatingLabel = true },
                 searchController = searchInput,
                 token = when {
                     labelsToken -> SearchToken(stringResource(R.string.labels))
+                    folderToken != null -> SearchToken(folderName(folderToken.id, folderToken.name), icon = NotesIcons.Folder)
+                    folderStep -> SearchToken(stringResource(R.string.folders), icon = NotesIcons.Folder)
                     noteColors -> colorToken?.let { SearchToken(stringResource(it.label), it.swatch) }
                     else -> null
                 },
-                onClearToken = { labelsToken = false; colorToken = null; pickingColor = false },
+                onClearToken = clearSuggestion,
                 onTokenBackspace = searchBack,
                 stepActive = noteColors && pickingColor,
-                onClose = { labelsToken = false; colorToken = null; pickingColor = false },
+                onClose = clearSuggestion,
                 onSearchingChange = { searching = it },
             )
         },
@@ -234,14 +254,45 @@ fun NotesScreen(
                 val scope = all.orEmpty()
                 // With colors off, a label's list has nothing to suggest, so it keeps showing its notes.
                 val suggest = noteColors || labelId == null
-                if (suggest && searching && query.isEmpty() && !labelsToken && (!noteColors || colorToken == null)) {
-                    if (noteColors && pickingColor) {
+                val suggesting = suggest && searching && query.isEmpty() && !labelsToken && folderToken == null && (!noteColors || colorToken == null)
+                if (folderStep || suggesting) {
+                    if (folderStep || (noteColors && pickingColor)) {
                         item(key = "suggested-back") {
-                            TextButton(onClick = { pickingColor = false }, modifier = Modifier.padding(start = 4.dp)) {
+                            TextButton(onClick = searchBack, modifier = Modifier.padding(start = 4.dp)) {
                                 Icon(NotesIcons.Back, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(18.dp))
                                 Text(stringResource(R.string.suggested))
                             }
                         }
+                    }
+                    if (folderStep) {
+                        val shown = folders.filter { folderNames[it.id].orEmpty().contains(query.trim(), ignoreCase = true) }
+                        item(key = "folders-header") { SectionHeader(stringResource(R.string.notes_in_folders)) }
+                        itemsIndexed(shown, key = { _, folder -> "pick-folder-${folder.id}" }) { i, folder ->
+                            FolderRow(
+                                index = i,
+                                count = shown.size,
+                                leading = { FolderIcon(NotesIcons.Folder) },
+                                name = folderName(folder.id, folder.name),
+                                noteCount = folder.noteCount,
+                                onClick = {
+                                    folderTokenId = folder.id
+                                    query = ""
+                                    // The results would otherwise open as far down as the folder list was scrolled.
+                                    listState.requestScrollToItem(0)
+                                },
+                            )
+                        }
+                        if (shown.isEmpty()) {
+                            item(key = "no-folders") {
+                                Text(
+                                    stringResource(R.string.no_results),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+                                )
+                            }
+                        }
+                    } else if (noteColors && pickingColor) {
                         item(key = "colors-header") { SectionHeader(stringResource(R.string.notes_with_color)) }
                         val counts = colorCounts(scope)
                         itemsIndexed(counts, key = { _, (color, _) -> "pick-${color.name}" }) { i, (color, count) ->
@@ -257,6 +308,7 @@ fun NotesScreen(
                     } else {
                         item(key = "suggested") { SectionHeader(stringResource(R.string.suggested)) }
                         val rows = listOfNotNull(
+                            if (folderId == null && labelId == null) Triple(NotesIcons.Folder, R.string.notes_in_folders, folders.size) else null,
                             if (labelId == null) Triple(NotesIcons.Tag, R.string.notes_with_labels, scope.count { !noteLabels[it.id].isNullOrEmpty() }) else null,
                             if (noteColors) Triple(NotesIcons.Palette, R.string.notes_with_color, scope.count { it.noteColor != NoteColor.DEFAULT }) else null,
                         )
@@ -267,7 +319,13 @@ fun NotesScreen(
                                 leading = { FolderIcon(icon) },
                                 name = stringResource(name),
                                 noteCount = count,
-                                onClick = { if (name == R.string.notes_with_labels) labelsToken = true else pickingColor = true },
+                                onClick = {
+                                    when (name) {
+                                        R.string.notes_with_labels -> labelsToken = true
+                                        R.string.notes_in_folders -> pickingFolder = true
+                                        else -> pickingColor = true
+                                    }
+                                },
                             )
                         }
                     }
@@ -289,7 +347,9 @@ fun NotesScreen(
                     matched
                 }
                 val list = found.filter { note ->
-                    (color == null || note.noteColor == color) && (!labelsToken || !noteLabels[note.id].isNullOrEmpty())
+                    (color == null || note.noteColor == color) &&
+                        (folderToken == null || note.folderId == folderToken.id) &&
+                        (!labelsToken || !noteLabels[note.id].isNullOrEmpty())
                 }
                 if (list.isEmpty()) {
                     item(key = "empty") {

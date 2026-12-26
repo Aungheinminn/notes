@@ -32,6 +32,7 @@
     <string name="suggested">Suggested</string>
     <string name="notes_with_labels">Notes with Labels</string>
     <string name="notes_with_color">Notes with Color</string>
+    <string name="notes_in_folders">Notes in Folders</string>
     <string name="remove_search_filter">Remove %1$s</string>
     <string name="no_notes_with_labels">No notes with labels</string>
     <string name="pinned">Pinned</string>
