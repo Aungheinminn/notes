@@ -166,11 +166,12 @@ fun EditorScreen(
     folderId: Long,
     labelId: Long?,
     locked: Boolean,
+    priority: Boolean,
     lineDividers: Boolean,
     onNoteCreated: (Long) -> Unit,
     onClose: () -> Unit,
 ) {
-    val draft = remember(draftKey) { repository.draft(draftKey, noteId, folderId, labelId, locked) }
+    val draft = remember(draftKey) { repository.draft(draftKey, noteId, folderId, labelId, locked, priority) }
     val id by draft.id.collectAsStateWithLifecycle()
     val latestOnNoteCreated by rememberUpdatedState(onNoteCreated)
     // Collected outside composition, which stops after ON_STOP: a first insert that lands while the app is in the

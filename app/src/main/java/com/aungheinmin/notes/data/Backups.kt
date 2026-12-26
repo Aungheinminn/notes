@@ -50,6 +50,7 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
                     locked = n.locked,
                     deletedAt = n.deletedAt,
                     labels = labelsOf[n.id].orEmpty().filterNotNull(),
+                    priority = n.priority,
                 )
             },
         )
@@ -89,9 +90,10 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
             val folderId = folderIds[theirs.folder] ?: DEFAULT_FOLDER_ID
             val labels = theirs.labels.mapNotNull { labelIds[it] }
             val mine = local[theirs.uid]
+            val note = theirs.toNote(folderId, priority = theirs.priority ?: mine?.priority ?: false)
             if (mine == null) {
                 if (mode == RestoreMode.MERGE && theirs.deletedAt != null) continue
-                insert(theirs.toNote(folderId), labels)
+                insert(note, labels)
                 added++
                 continue
             }
@@ -105,11 +107,11 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
                 if (theirsNewer) {
                     insert(mine.copy(id = 0, uid = newUid()), localLabels[mine.id].orEmpty())
                 } else {
-                    insert(theirs.toNote(folderId).copy(uid = newUid()), labels)
+                    insert(note.copy(uid = newUid()), labels)
                 }
             }
             if (theirsNewer) {
-                dao.updateNote(theirs.toNote(folderId).copy(id = mine.id))
+                dao.updateNote(note.copy(id = mine.id))
                 dao.clearLabels(mine.id)
                 dao.insertNoteLabels(labels.map { NoteLabel(mine.id, it) })
                 updated++
@@ -195,7 +197,7 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
         return ids
     }
 
-    private fun BackupNote.toNote(folderId: Long) = Note(
+    private fun BackupNote.toNote(folderId: Long, priority: Boolean) = Note(
         folderId = folderId,
         body = body,
         doc = doc,
@@ -207,5 +209,6 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
         locked = locked,
         uid = uid,
         changedAt = changedAt,
+        priority = priority,
     )
 }

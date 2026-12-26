@@ -49,6 +49,12 @@
 
     <string name="pin">Pin</string>
     <string name="unpin">Unpin</string>
+    <string name="priority_sync">Priority sync</string>
+    <string name="add_to_priority">Add to Priority sync</string>
+    <string name="remove_from_priority">Remove from Priority sync</string>
+    <string name="priority_added">Added to Priority sync</string>
+    <string name="priority_removed">Removed from Priority sync</string>
+    <string name="no_priority_notes">Notes here sync before your other notes. Long-press a note and choose Add to Priority sync.</string>
     <string name="move">Move</string>
     <string name="move_to">Move to</string>
     <string name="delete">Delete</string>

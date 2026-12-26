@@ -108,6 +108,30 @@ class MigrationTest {
     }
 
     @Test
+    fun version6NotesAreNotPriorityAndSyncReadsFromTheStart() = runBlocking {
+        createVersion(6) {
+            execSQL("INSERT INTO folders (id, name, uid) VALUES (1, 'Notes', 'default')")
+            execSQL(
+                """
+                INSERT INTO notes (id, folderId, body, createdAt, updatedAt, pinned, deletedAt, color, doc, locked, uid, changedAt)
+                VALUES (1, 1, 'Plan', 100, 200, 0, NULL, 0, NULL, 0, 'n', 200)
+                """,
+            )
+            execSQL("INSERT INTO synced (kind, uid, changedAt) VALUES ('note', 'n', 200)")
+            execSQL("INSERT INTO sync_meta (id, cursor, lastSyncAt, settingsAt, userId) VALUES (0, 42, 900, 5, 'u1')")
+        }
+
+        val database = NotesDatabase.create(context, name)
+        try {
+            assertEquals(false, database.backupDao().notes().single().priority)
+            assertEquals(SyncMeta(cursor = 0, lastSyncAt = 900, settingsAt = 5, userId = "u1"), database.syncDao().meta())
+            assertEquals(listOf(SyncedItem("note", "n", 200)), database.syncDao().synced())
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun aNewDatabaseNamesItsDefaultFolder() = runBlocking {
         context.deleteDatabase(name)
         val database = NotesDatabase.create(context, name)

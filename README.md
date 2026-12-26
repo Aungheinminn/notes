@@ -29,7 +29,7 @@ While signed in with a backend session (the build has `notesApiBaseUrl` and the 
 
 - **What goes:** normal notes (including Recently Deleted), folders, labels, and the settings that follow the account: theme, language, sort, group by date, ruled lines and note colors. The automatic backup interval and the collapsed Pinned section stay on the phone.
 - **What never goes:** locked notes, their keys, or anything about the vault. Locking a note the server has deletes it there; unlocking sends it again as a normal note.
-- **How:** each sync first pulls what changed since the last one and merges it the same way a Drive restore merges (the latest change wins, and when both phones edited a note's text both texts are kept), then sends this phone's changes in batches of about 2 MB. Notes, folders and labels deleted for good send a deletion so other phones drop them too.
+- **How:** each sync first pulls what changed since the last one and merges it the same way a Drive restore merges (the latest change wins, and when both phones edited a note's text both texts are kept), then sends this phone's changes in batches of about 2 MB: settings, folders, labels and deletions first, then priority notes, then every other note. The groups never share a batch, and the server saves each batch on its own, so if it runs out of space part way the priority notes are already in. Notes, folders and labels deleted for good send a deletion so other phones drop them too.
 - **When:** on opening the app (a small "Syncing…" line at the top of the folders and notes lists, which stay usable; "✓ Synced" for a moment after, or "Couldn't sync" with Retry), on pulling a list down, and silently on leaving the app. There is no periodic sync. A failed sync is retried at most twice (after about 2 and 5 seconds), and only for network errors, timeouts and server errors; Retry makes one more attempt, and the sync on leaving the app makes only one. One sync runs at a time.
 - Settings → Account shows when the phone last synced, or that changes are waiting to sync.
 - What the phone knows the server has is kept through signing out, under that server account, so signing back into the same account sends what was deleted meanwhile; signing into a different account starts sync afresh.
@@ -40,6 +40,7 @@ While signed in with a backend session (the build has `notesApiBaseUrl` and the 
 - Folders, with an All Notes view. Long-press a folder to rename or delete it; deleting moves its notes to Recently Deleted.
 - The first line of a note is its title. Notes save as you type, and a note left empty is discarded.
 - Pin, move and delete from a long-press on a note, or from the editor toolbar.
+- Priority sync: while signed in, long-press a note to add it to the Priority sync list, or remove it. Notes in it reach the server before the others, and the list is the same on every phone on the account. A locked note leaves the list until it is unlocked.
 - Search within a folder or across all notes.
 - Recently Deleted keeps notes for 30 days.
 - Web addresses in a note become links as you type or paste them. Tap one while not editing to open it.

@@ -521,6 +521,69 @@ class ServerSyncTest {
         assertTrue(dao.synced().none { it.uid == "gone" })
     }
 
+    @Test
+    fun priorityNotesAreSavedEvenWhenTheOthersDoNotFit() = runBlocking {
+        val a = phone("a")
+        val old = a.repository.createNote(DEFAULT_FOLDER_ID, "Old")
+        a.sync()
+
+        a.phone.now = 2_000
+        a.repository.createNote(DEFAULT_FOLDER_ID, "Plain")
+        a.repository.setPriority(a.repository.createNote(DEFAULT_FOLDER_ID, "Wanted"), true)
+        a.repository.delete(listOf(old))
+        a.repository.deleteForever(listOf(old))
+        server.refuses = { request -> request.notes.any { it.priority != true } }
+        assertTrue(runCatching { a.sync() }.exceptionOrNull() is AuthApiException)
+        assertEquals(listOf("Wanted"), server.notes.map { it.body })
+        assertEquals(1, server.tombstones.size)
+        assertTrue(a.info().hasChanges)
+
+        server.refuses = { false }
+        val before = server.requests.size
+        a.sync()
+        assertEquals(setOf("Wanted", "Plain"), server.notes.map { it.body }.toSet())
+        assertEquals(listOf("Plain"), server.requests.drop(before).flatMap { it.notes }.map { it.body })
+        assertFalse(a.info().hasChanges)
+    }
+
+    @Test
+    fun thePriorityListIsTheSameOnEveryPhone() = runBlocking {
+        val a = phone("a")
+        val id = a.repository.createNote(DEFAULT_FOLDER_ID, "Wanted")
+        a.repository.setPriority(id, true)
+        a.sync()
+        val b = phone("b")
+        b.phone.now = 2_000
+        b.sync()
+        assertEquals(1, b.repository.priorityCount().first())
+
+        b.phone.now = 3_000
+        b.repository.setPriority(b.phone.notes().single().id, false)
+        b.sync()
+        a.phone.now = 4_000
+        a.sync()
+        assertEquals(0, a.repository.priorityCount().first())
+        assertEquals(setOf("Wanted"), a.bodies())
+    }
+
+    @Test
+    fun aMarkMissedByAnOlderAppVersionIsPickedUpFromTheStart() = runBlocking {
+        val a = phone("a")
+        val id = a.repository.createNote(DEFAULT_FOLDER_ID, "Wanted")
+        a.repository.setPriority(id, true)
+        a.sync()
+
+        // What the upgrade leaves: the same version of the note without its mark, and the cursor back at 0.
+        val dao = a.phone.database.syncDao()
+        dao.takePriority(id, false)
+        dao.putMeta(dao.meta()!!.copy(cursor = 0))
+        a.phone.now = 2_000
+        a.sync()
+
+        assertTrue(a.repository.get(id)!!.priority)
+        assertEquals(1, a.phone.notes().size)
+    }
+
     private fun note(uid: String, body: String) = SyncNote(
         uid = uid,
         folderUid = DEFAULT_FOLDER_UID,

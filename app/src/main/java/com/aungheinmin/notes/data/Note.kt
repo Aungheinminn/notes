@@ -35,10 +35,12 @@ data class Note(
     /** Names the note across phones, since [id] is only unique on one phone. */
     @ColumnInfo(defaultValue = "") val uid: String = newUid(),
     /**
-     * When anything about the note last changed: text, pin, color, labels, folder, lock or trash. [updatedAt] only
+     * When anything about the note last changed: text, pin, priority, color, labels, folder, lock or trash. [updatedAt] only
      * moves for text, because lists sort by it; merging a backup needs to know about the rest too.
      */
     @ColumnInfo(defaultValue = "0") val changedAt: Long = updatedAt,
+    /** Goes to the server before other notes. Locking hides the note from the Priority sync list but keeps this. */
+    @ColumnInfo(defaultValue = "0") val priority: Boolean = false,
 )
 
 fun newUid(): String = UUID.randomUUID().toString().replace("-", "")

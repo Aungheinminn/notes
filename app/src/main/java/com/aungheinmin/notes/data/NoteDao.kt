@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface NoteDao {
     /**
-     * [folderId] null means every folder; [labelId] null means any labels. [locked] picks the Locked notes list or
+     * [folderId] null means every folder; [labelId] null means any labels, and [priority] keeps only priority notes. [locked] picks the Locked notes list or
      * every other list, never both. [pattern] is already escaped for LIKE with a backslash.
      */
     @Query(
@@ -18,14 +18,18 @@ interface NoteDao {
           AND locked = :locked
           AND (:folderId IS NULL OR folderId = :folderId)
           AND (:labelId IS NULL OR id IN (SELECT noteId FROM note_labels WHERE labelId = :labelId))
+          AND (:priority = 0 OR priority = 1)
           AND body LIKE '%' || :pattern || '%' ESCAPE '\'
         ORDER BY pinned DESC, updatedAt DESC, id DESC
         """
     )
-    fun observeNotes(folderId: Long?, labelId: Long?, pattern: String, locked: Boolean): Flow<List<Note>>
+    fun observeNotes(folderId: Long?, labelId: Long?, pattern: String, locked: Boolean, priority: Boolean): Flow<List<Note>>
 
     @Query("SELECT COUNT(*) FROM notes WHERE deletedAt IS NULL AND locked = 0")
     fun observeCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM notes WHERE deletedAt IS NULL AND locked = 0 AND priority = 1")
+    fun observePriorityCount(): Flow<Int>
 
     @Query(
         """
@@ -56,6 +60,9 @@ interface NoteDao {
 
     @Query("UPDATE notes SET pinned = :pinned, changedAt = :at WHERE id = :id")
     suspend fun setPinned(id: Long, pinned: Boolean, at: Long)
+
+    @Query("UPDATE notes SET priority = :priority, changedAt = :at WHERE id = :id")
+    suspend fun setPriority(id: Long, priority: Boolean, at: Long)
 
     @Query("UPDATE notes SET color = :color, changedAt = :at WHERE id IN (:ids)")
     suspend fun setColor(ids: List<Long>, color: Int, at: Long)

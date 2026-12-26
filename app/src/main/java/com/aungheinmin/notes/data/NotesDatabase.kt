@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [Folder::class, Note::class, Label::class, NoteLabel::class, SyncedItem::class, SyncMeta::class],
-    version = 6,
+    version = 7,
     exportSchema = true,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
@@ -71,9 +71,20 @@ abstract class NotesDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * The cursor starts over because the server may already hold priority marks that this phone was sent, and
+         * dropped, while it ran a version that didn't know them. See [ServerSync.applyItems].
+         */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `notes` ADD COLUMN `priority` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE `sync_meta` SET `cursor` = 0")
+            }
+        }
+
         fun create(context: Context, name: String = NAME): NotesDatabase =
             Room.databaseBuilder(context, NotesDatabase::class.java, name)
-                .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .addCallback(seedOnCreate)
                 .build()
     }

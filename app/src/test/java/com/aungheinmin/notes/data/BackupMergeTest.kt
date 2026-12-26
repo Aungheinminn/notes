@@ -48,6 +48,23 @@ class BackupMergeTest {
     }
 
     @Test
+    fun priorityComesBackFromABackupAndSurvivesOneWithoutIt() = runBlocking {
+        val a = phone("a.db")
+        val id = a.repository.createNote(DEFAULT_FOLDER_ID, "Wanted")
+        a.repository.setPriority(id, true)
+        val backup = Backup.decode(a.backups.snapshot(null).encode())
+
+        a.repository.setPriority(id, false)
+        a.backups.restore(backup, RestoreMode.REPLACE, lastSyncAt = 0)
+        assertTrue(a.notes().single().priority)
+
+        val older = backup.copy(notes = backup.notes.map { it.copy(body = "Edited", changedAt = 9_000, priority = null) })
+        a.backups.restore(older, RestoreMode.MERGE, lastSyncAt = 5_000)
+        assertEquals("Edited", a.notes().single().body)
+        assertTrue(a.notes().single().priority)
+    }
+
+    @Test
     fun anEmptyPhoneGetsEverythingButTheBackupsDeletedNotes() = runBlocking {
         val a = phone("a.db")
         val work = a.repository.createFolder("Work")

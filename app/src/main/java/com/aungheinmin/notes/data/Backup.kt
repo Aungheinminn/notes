@@ -30,6 +30,8 @@ data class BackupNote(
     val locked: Boolean,
     val deletedAt: Long?,
     val labels: List<String>,
+    /** Null when it came from an app version that didn't know priority notes; a merge then keeps this phone's mark. */
+    val priority: Boolean? = null,
 )
 
 /**
@@ -90,7 +92,7 @@ data class Backup(
         exportedAt = 0,
         folders = folders.sortedBy { it.uid },
         labels = labels.sortedBy { it.uid },
-        notes = notes.sortedBy { it.uid }.map { it.copy(labels = it.labels.sorted()) },
+        notes = notes.sortedBy { it.uid }.map { it.copy(labels = it.labels.sorted(), priority = it.priority.takeIf { p -> p == true }) },
     )
 
     fun toJson(): String = JSONObject()
@@ -153,6 +155,7 @@ data class Backup(
             .put("locked", locked)
             .put("deletedAt", deletedAt ?: JSONObject.NULL)
             .put("labels", JSONArray(labels))
+            .apply { priority?.let { put("priority", it) } }
 
         private fun noteFromJson(o: JSONObject) = BackupNote(
             uid = o.getString("uid"),
@@ -167,6 +170,7 @@ data class Backup(
             locked = o.getBoolean("locked"),
             deletedAt = if (o.isNull("deletedAt")) null else o.getLong("deletedAt"),
             labels = o.getJSONArray("labels").let { a -> (0 until a.length()).map { a.getString(it) } },
+            priority = if (o.has("priority")) o.getBoolean("priority") else null,
         )
 
         private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
