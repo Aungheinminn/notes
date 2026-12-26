@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicBoolean
 
 enum class SyncStatus { IDLE, SYNCING, SYNCED, FAILED }
 
@@ -31,7 +30,7 @@ class SyncController(
     private val _status = MutableStateFlow(SyncStatus.IDLE)
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
 
-    private val running = AtomicBoolean(false)
+    @Volatile
     private var job: Job? = null
     private var flash: Job? = null
 
@@ -53,18 +52,16 @@ class SyncController(
         _status.value = SyncStatus.IDLE
     }
 
+    @Synchronized
     private fun start(retries: Boolean, visible: Boolean): Job? {
         val t = token() ?: return null
-        if (!running.compareAndSet(false, true)) return null
+        // Asks the job itself: one cancelled before it began never runs its body, so it couldn't clear a flag.
+        if (job?.isCompleted == false) return null
         flash?.cancel()
         if (visible) _status.value = SyncStatus.SYNCING
         val launched = scope.launch {
-            try {
-                val outcome = attempt(t, if (retries) retryDelays else emptyList())
-                if (visible) show(outcome)
-            } finally {
-                running.set(false)
-            }
+            val outcome = attempt(t, if (retries) retryDelays else emptyList())
+            if (visible) show(outcome)
         }
         job = launched
         return launched
