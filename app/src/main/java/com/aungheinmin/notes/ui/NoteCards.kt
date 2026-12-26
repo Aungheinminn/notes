@@ -194,7 +194,7 @@ private fun ColorChip(label: String, dot: Color?, selected: Boolean, onClick: ()
 
 /**
  * The long-press sheet for a note. A swatch recolors the note at once and leaves the sheet open; the other
- * actions close it first.
+ * actions close it first. [onTogglePriority] null hides that action.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -207,6 +207,7 @@ fun NoteActionsSheet(
     onDelete: () -> Unit,
     onLabels: () -> Unit,
     onToggleLock: () -> Unit,
+    onTogglePriority: (() -> Unit)? = null,
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -237,6 +238,12 @@ fun NoteActionsSheet(
             icon = if (note.pinned) NotesIcons.PushPin else NotesIcons.PushPinOutline,
             label = stringResource(if (note.pinned) R.string.unpin else R.string.pin),
         ) { closeThen(onTogglePin) }
+        if (onTogglePriority != null) {
+            SheetItem(
+                icon = if (note.priority) NotesIcons.StarFilled else NotesIcons.Star,
+                label = stringResource(if (note.priority) R.string.remove_from_priority else R.string.add_to_priority),
+            ) { closeThen(onTogglePriority) }
+        }
         SheetItem(NotesIcons.MoveToFolder, stringResource(R.string.move)) { closeThen(onMove) }
         SheetItem(NotesIcons.Tag, stringResource(R.string.labels)) { closeThen(onLabels) }
         SheetItem(

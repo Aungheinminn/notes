@@ -51,6 +51,7 @@ fun FoldersScreen(
     onOpenLocked: () -> Unit,
     onOpenColor: (NoteColor) -> Unit,
     onOpenRecentlyDeleted: () -> Unit,
+    onOpenPriority: () -> Unit,
     onOpenLabels: () -> Unit,
     onNewNote: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -59,6 +60,7 @@ fun FoldersScreen(
 ) {
     val folders by remember { repository.folderSummaries() }.collectAsStateWithLifecycle(emptyList())
     val total by remember { repository.noteCount() }.collectAsStateWithLifecycle(0)
+    val priorityCount by remember { repository.priorityCount() }.collectAsStateWithLifecycle(0)
     val deletedCount by remember { repository.deletedCount() }.collectAsStateWithLifecycle(0)
     val labels by remember { repository.labelSummaries() }.collectAsStateWithLifecycle(emptyList())
     var creatingLabel by rememberSaveable { mutableStateOf(false) }
@@ -133,6 +135,21 @@ fun FoldersScreen(
                         onClick = { onOpenFolder(folder.id) },
                         onLongClick = { menuFor = folder.id },
                     )
+                }
+                // Without sync there is nothing for priority to mean.
+                if (sync != null) {
+                    item(key = "priority") {
+                        Box(Modifier.padding(top = 20.dp)) {
+                            FolderRow(
+                                index = 0,
+                                count = 1,
+                                leading = { FolderIcon(NotesIcons.Star) },
+                                name = stringResource(R.string.priority_sync),
+                                noteCount = priorityCount,
+                                onClick = onOpenPriority,
+                            )
+                        }
+                    }
                 }
                 item(key = "labels") {
                     Box(Modifier.padding(top = 20.dp)) {

@@ -49,6 +49,12 @@
 
     <string name="pin">ပင်ထိုးမည်</string>
     <string name="unpin">ပင်ဖြုတ်မည်</string>
+    <string name="priority_sync">ဦးစားပေး စင့်ခ်</string>
+    <string name="add_to_priority">ဦးစားပေး စင့်ခ်ထဲ ထည့်မည်</string>
+    <string name="remove_from_priority">ဦးစားပေး စင့်ခ်မှ ဖယ်ရှားမည်</string>
+    <string name="priority_added">ဦးစားပေး စင့်ခ်ထဲ ထည့်ပြီးပါပြီ</string>
+    <string name="priority_removed">ဦးစားပေး စင့်ခ်မှ ဖယ်ရှားပြီးပါပြီ</string>
+    <string name="no_priority_notes">ဤနေရာရှိ မှတ်စုများကို အခြားမှတ်စုများထက် အရင် စင့်ခ်လုပ်ပါမည်။ မှတ်စုကို ဖိထားပြီး “ဦးစားပေး စင့်ခ်ထဲ ထည့်မည်” ကို ရွေးပါ။</string>
     <string name="move">ရွှေ့မည်</string>
     <string name="move_to">ရွှေ့ရန်နေရာ</string>
     <string name="delete">ဖျက်မည်</string>

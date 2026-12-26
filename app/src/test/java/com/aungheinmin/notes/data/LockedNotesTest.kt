@@ -48,6 +48,20 @@ class LockedNotesTest {
         repository.notes(folderId, query, labelId, locked).first().map { it.body }
 
     @Test
+    fun aPriorityNoteLeavesTheListWhileLocked() = runBlocking {
+        val id = repository.createNote(DEFAULT_FOLDER_ID, "Wanted")
+        repository.setPriority(id, true)
+
+        repository.setLocked(listOf(id), true)
+        assertEquals(0, repository.priorityCount().first())
+        assertEquals(emptyList<Note>(), repository.notes(null, "", priority = true).first())
+
+        vault.unlockWithPin("1234")
+        repository.setLocked(listOf(id), false)
+        assertEquals(listOf("Wanted"), repository.notes(null, "", priority = true).first().map { it.body })
+    }
+
+    @Test
     fun aLockedNoteIsHiddenFromEveryListCountAndSearch() = runBlocking {
         val folder = repository.createFolder("Personal")
         val label = repository.createLabel("Home")!!

@@ -211,6 +211,19 @@ class NotesRepositoryTest {
     }
 
     @Test
+    fun aNoteStartedInThePriorityListStaysInIt() = runBlocking {
+        repository.createNote(DEFAULT_FOLDER_ID, "Plain")
+        val draft = repository.draft("s", null, DEFAULT_FOLDER_ID, priority = true)
+        draft.save("Wanted", null)
+
+        assertEquals(listOf("Wanted"), repository.notes(null, "", priority = true).first().map { it.body })
+        assertEquals(1, repository.priorityCount().first())
+        repository.setPriority(draft.id.value!!, false)
+        assertEquals(0, repository.priorityCount().first())
+        assertEquals(2, repository.noteCount().first())
+    }
+
+    @Test
     fun closingAnEmptiedDraftDiscardsItWithoutRecentlyDeleted() = runBlocking {
         val draft = repository.draft("b", null, DEFAULT_FOLDER_ID)
         draft.save("Temporary", null)

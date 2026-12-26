@@ -68,7 +68,8 @@ import kotlinx.coroutines.launch
 import java.time.ZoneId
 
 /**
- * [folderId] null shows every folder's notes; [labelId] narrows them to one label. [initialColor] starts the list
+ * [folderId] null shows every folder's notes; [labelId] narrows them to one label and
+ * [priority] to priority notes. [initialColor] starts the list
  * filtered to that color. [locked] makes this the Locked notes list, which shows only locked notes; every other
  * list leaves them out, and has no search or new note. Lock note before any PIN was ever set calls [onLockNeedsPin]
  * so one can be set up first. [pinnedCollapsed] hides the Pinned section's notes everywhere but in search.
@@ -91,6 +92,7 @@ fun NotesScreen(
     locked: Boolean = false,
     canLock: Boolean = false,
     onLockNeedsPin: (Long) -> Unit = {},
+    priority: Boolean = false,
     message: Int? = null,
     onMessageShown: () -> Unit = {},
     sync: SyncUi? = null,
@@ -106,8 +108,8 @@ fun NotesScreen(
             searchFocused = true
         }
     }
-    val all by remember(folderId, labelId, locked) { repository.notes(folderId, "", labelId, locked) }.collectAsStateWithLifecycle(null)
-    val notes by remember(folderId, labelId, locked, query) { repository.notes(folderId, query, labelId, locked) }.collectAsStateWithLifecycle(null)
+    val all by remember(folderId, labelId, locked, priority) { repository.notes(folderId, "", labelId, locked, priority) }.collectAsStateWithLifecycle(null)
+    val notes by remember(folderId, labelId, locked, priority, query) { repository.notes(folderId, query, labelId, locked, priority) }.collectAsStateWithLifecycle(null)
     val label by remember(labelId) { labelId?.let(repository::label) ?: flowOf(null) }.collectAsStateWithLifecycle(null)
     val labels by remember { repository.labelSummaries() }.collectAsStateWithLifecycle(emptyList())
     val noteLabels by remember { repository.noteLabels() }.collectAsStateWithLifecycle(emptyMap())
@@ -178,10 +180,13 @@ fun NotesScreen(
     }
     val folderNames = folders.associate { it.id to folderName(it.id, it.name) }
     val lockedMessage = stringResource(R.string.note_locked_hidden)
+    val priorityAdded = stringResource(R.string.priority_added)
+    val priorityRemoved = stringResource(R.string.priority_removed)
     val unlockedMessage = { folder: Long -> context.getString(R.string.note_unlocked, folderNames[folder].orEmpty()) }
 
     val title = when {
         locked -> stringResource(R.string.locked_notes)
+        priority -> stringResource(R.string.priority_sync)
         labelId != null -> label?.name.orEmpty()
         folderId == null -> stringResource(R.string.all_notes)
         else -> folder?.let { folderName(it.id, it.name) }.orEmpty()
@@ -359,6 +364,8 @@ fun NotesScreen(
                                     stringResource(R.string.no_notes_with_labels)
                                 } else if (locked && query.isBlank() && color == null) {
                                     stringResource(R.string.no_locked_notes)
+                                } else if (priority && query.isBlank() && color == null) {
+                                    stringResource(R.string.no_priority_notes)
                                 } else {
                                     emptyMessage(query.trim(), color)
                                 },
@@ -428,6 +435,12 @@ fun NotesScreen(
                     else -> onLockNeedsPin(id)
                 }
             },
+            onTogglePriority = if (sync == null || note.locked) null else ({
+                val set = { on: Boolean -> repository.scope.launch { repository.setPriority(note.id, on) } }
+                val on = !note.priority
+                set(on)
+                announce(if (on) priorityAdded else priorityRemoved) { set(!on) }
+            }),
         )
     }
 

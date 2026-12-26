@@ -56,6 +56,7 @@ private sealed interface Screen : Serializable {
         val focusSearch: Boolean = false,
         val color: NoteColor? = null,
         val labelId: Long? = null,
+        val priority: Boolean = false,
     ) : Screen
     data class Editor(
         val draftKey: String,
@@ -63,6 +64,7 @@ private sealed interface Screen : Serializable {
         val folderId: Long,
         val labelId: Long? = null,
         val locked: Boolean = false,
+        val priority: Boolean = false,
     ) : Screen
     data object LockedNotes : Screen
 
@@ -230,6 +232,7 @@ class MainActivity : ComponentActivity() {
                         },
                         onOpenColor = { push(Screen.Notes(null, color = it)) },
                         onOpenRecentlyDeleted = { push(Screen.RecentlyDeleted) },
+                        onOpenPriority = { push(Screen.Notes(null, priority = true)) },
                         onOpenLabels = { push(Screen.Labels) },
                         onNewNote = { newNote(DEFAULT_FOLDER_ID, null, false) },
                         onOpenSettings = { push(Screen.Settings) },
@@ -240,6 +243,7 @@ class MainActivity : ComponentActivity() {
                         repository = repository,
                         folderId = screen.folderId,
                         labelId = screen.labelId,
+                        priority = screen.priority,
                         sort = sort,
                         groupByDate = groupByDate,
                         pinnedCollapsed = pinnedCollapsed,
@@ -248,7 +252,10 @@ class MainActivity : ComponentActivity() {
                         initialColor = screen.color,
                         onBack = pop,
                         onOpenNote = { push(Screen.Editor(UUID.randomUUID().toString(), it.id, it.folderId)) },
-                        onNewNote = { newNote(screen.folderId ?: DEFAULT_FOLDER_ID, screen.labelId, false) },
+                        onNewNote = {
+                            val folder = screen.folderId ?: DEFAULT_FOLDER_ID
+                            push(Screen.Editor(UUID.randomUUID().toString(), null, folder, screen.labelId, priority = screen.priority))
+                        },
                         canLock = hasPin || vault.exists,
                         onLockNeedsPin = { push(Screen.Pin(PinMode.CREATE, lockNoteId = it)) },
                         message = message,
@@ -332,6 +339,7 @@ class MainActivity : ComponentActivity() {
                             folderId = screen.folderId,
                             labelId = screen.labelId,
                             locked = screen.locked,
+                            priority = screen.priority,
                             lineDividers = lineDividers,
                             textSize = textSize,
                             onNoteCreated = { id ->

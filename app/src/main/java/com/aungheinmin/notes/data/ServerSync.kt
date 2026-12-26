@@ -23,7 +23,8 @@ data class SyncInfo(val lastSyncAt: Long?, val hasChanges: Boolean)
 /**
  * Syncs the normal notes, folders, labels and [settings] with the Notes server through `POST /api/sync`. Each sync
  * first pulls what changed since the stored cursor, merging it the way a Drive restore merges ([Backups.restore]),
- * then pushes what changed here in batches of about [maxBatchBytes], and only then stores the new cursor.
+ * then pushes what changed here in batches of about [maxBatchBytes], and only then stores the new cursor. Priority
+ * notes go before the other notes, so they are the ones saved when the server runs out of space part way.
  * Locked notes never go to the server: locking a note the server has sends its tombstone instead.
  */
 class ServerSync(
@@ -74,7 +75,7 @@ class ServerSync(
         run.apply(pulled)
 
         var more = false
-        for (batch in batches(pending(run.settingsAt), maxBatchBytes)) {
+        for (batch in inPushOrder(pending(run.settingsAt)).flatMap { batches(it, maxBatchBytes) }) {
             val response = run.exchange(batch.copy(since = run.cursor))
             recordSent(batch, run)
             run.apply(response)
@@ -147,6 +148,7 @@ class ServerSync(
                     changedAt = n.changedAt,
                     deletedAt = n.deletedAt,
                     labelUids = labelsOf[n.id].orEmpty().filterNotNull().sorted(),
+                    priority = n.priority,
                 )
             },
             deleted = deleted,
@@ -214,6 +216,7 @@ class ServerSync(
                     locked = false,
                     deletedAt = n.deletedAt,
                     labels = n.labelUids,
+                    priority = n.priority,
                 )
             },
         )
@@ -225,6 +228,13 @@ class ServerSync(
             labelTimes = labels.associate { it.uid to it.changedAt },
             keepUids = synced[SyncKind.FOLDER].orEmpty().keys + synced[SyncKind.LABEL].orEmpty().keys + DEFAULT_FOLDER_UID,
         )
+
+        // An app version from before priority notes stores a note without its mark, which the server still has. The
+        // merge skips the note, since nothing else about it differs.
+        notes.forEach { n ->
+            val mine = localNotes[n.uid] ?: return@forEach
+            if (n.priority != null && n.priority != mine.priority && n.changedAt == mine.changedAt) dao.takePriority(mine.id, n.priority)
+        }
 
         // Only what is on this phone now counts as had: a deleted note a merge skipped must not read as deleted here.
         val foldersNow = backupDao.folders().map { it.uid }.toSet()
@@ -267,6 +277,15 @@ class ServerSync(
 
         /** Bigger than the server accepts in one request, even alone, so it is left on this phone. */
         const val MAX_ITEM_BYTES = 3_900_000
+
+        /**
+         * [all] as up to three requests, the most wanted first. The server saves a request whole or not at all, so
+         * priority notes can't share one with others that might not fit. Deletions go first to free space.
+         */
+        fun inPushOrder(all: SyncRequest): List<SyncRequest> {
+            val (priority, others) = all.notes.partition { it.priority == true && it.deletedAt == null }
+            return listOf(all.copy(notes = emptyList()), SyncRequest(all.since, notes = priority), SyncRequest(all.since, notes = others))
+        }
 
         /**
          * Splits [all] into requests of at most [maxBytes] of JSON and [MAX_BATCH_ITEMS] items. The settings go with

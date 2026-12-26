@@ -46,17 +46,18 @@ class NotesRepository(
     fun folderSummaries(): Flow<List<FolderSummary>> = folders.observeSummaries()
     fun folder(id: Long): Flow<Folder?> = folders.observe(id)
     /** The Locked notes list matches [query] after opening each note, since the stored text is sealed. */
-    fun notes(folderId: Long?, query: String, labelId: Long? = null, locked: Boolean = false): Flow<List<Note>> =
+    fun notes(folderId: Long?, query: String, labelId: Long? = null, locked: Boolean = false, priority: Boolean = false): Flow<List<Note>> =
         if (!locked) {
-            notes.observeNotes(folderId, labelId, likePattern(query), false)
+            notes.observeNotes(folderId, labelId, likePattern(query), false, priority)
         } else {
             val q = query.trim()
-            notes.observeNotes(folderId, labelId, "", true)
+            notes.observeNotes(folderId, labelId, "", true, priority)
                 .map { rows -> rows.mapNotNull(::reveal).filter { q.isEmpty() || it.body.contains(q, ignoreCase = true) } }
                 .flowOn(Dispatchers.Default)
         }
     fun note(id: Long): Flow<Note?> = notes.observe(id).map { it?.let(::reveal) }
     fun noteCount(): Flow<Int> = notes.observeCount()
+    fun priorityCount(): Flow<Int> = notes.observePriorityCount()
 
     /** Live notes per color, in palette order, leaving out Default and colors no note uses. */
     fun colorCounts(): Flow<List<Pair<NoteColor, Int>>> = notes.observeColorCounts().map { rows ->
@@ -124,6 +125,7 @@ class NotesRepository(
         notes.discard(id)
     }
     suspend fun setPinned(id: Long, pinned: Boolean) = notes.setPinned(id, pinned, clock())
+    suspend fun setPriority(id: Long, priority: Boolean) = notes.setPriority(id, priority, clock())
     suspend fun setColor(ids: List<Long>, color: NoteColor) = notes.setColor(ids, color.ordinal, clock())
     /**
      * Seals and hides the notes. Needs no PIN: sealing only takes the vault's public key. Returns the notes as they
@@ -171,8 +173,14 @@ class NotesRepository(
      * Kept here rather than in the editor so the same draft carries on across a rotation; otherwise a note
      * still being inserted when the activity is recreated would be inserted twice.
      */
-    fun draft(key: String, noteId: Long?, folderId: Long, labelId: Long? = null, locked: Boolean = false): NoteDraft =
-        drafts.getOrPut(key) { NoteDraft(this, noteId, folderId, labelId, locked) }
+    fun draft(
+        key: String,
+        noteId: Long?,
+        folderId: Long,
+        labelId: Long? = null,
+        locked: Boolean = false,
+        priority: Boolean = false,
+    ): NoteDraft = drafts.getOrPut(key) { NoteDraft(this, noteId, folderId, labelId, locked, priority) }
 
     fun releaseDraft(key: String) {
         drafts.remove(key)
@@ -187,6 +195,8 @@ class NoteDraft internal constructor(
     labelId: Long? = null,
     /** A note started in the Locked notes list is locked from its first save. */
     private val locked: Boolean = false,
+    /** A note started in the Priority sync list is a priority note from its first save. */
+    private val priority: Boolean = false,
 ) {
     private val mutex = Mutex()
     private val _id = MutableStateFlow(noteId)
@@ -246,6 +256,7 @@ class NoteDraft internal constructor(
         } else if (body.isNotBlank()) {
             val created = repository.createNote(folderId, body, doc, locked)
             val unsaved = _unsaved.value
+            if (priority) repository.setPriority(created, true)
             if (unsaved.pinned) repository.setPinned(created, true)
             if (unsaved.color != NoteColor.DEFAULT) repository.setColor(listOf(created), unsaved.color)
             unsaved.labels.forEach { repository.setLabel(created, it, true) }

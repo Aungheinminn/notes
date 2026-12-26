@@ -13,6 +13,9 @@ class FakeSyncServer(var pageSize: Int = 500) : SyncTransport {
     val bodies = mutableListOf<String>()
     val failures = ArrayDeque<Exception>()
 
+    /** Requests it answers with an error, storing nothing from them. */
+    var refuses: (SyncRequest) -> Boolean = { false }
+
     val notes: List<SyncNote> get() = rows.values.mapNotNull { it.item as? SyncNote }
     val folders: List<SyncFolder> get() = rows.values.mapNotNull { it.item as? SyncFolder }
     val labels: List<SyncLabel> get() = rows.values.mapNotNull { it.item as? SyncLabel }
@@ -26,11 +29,15 @@ class FakeSyncServer(var pageSize: Int = 500) : SyncTransport {
         val request = SyncRequest.parse(body)
         check(request.itemCount <= 1000) { "bad_request" }
         check('\u0000' !in body) { "bad_request" }
+        if (refuses(request)) throw AuthApiException(500, "internal_error")
         requests += request
         bodies += body
         request.folders.forEach { upsert(SyncKind.FOLDER, it.uid, it.changedAt, it) }
         request.labels.forEach { upsert(SyncKind.LABEL, it.uid, it.changedAt, it) }
-        request.notes.forEach { upsert(SyncKind.NOTE, it.uid, it.changedAt, it) }
+        request.notes.forEach { note ->
+            val stored = rows["${SyncKind.NOTE}:${note.uid}"]?.item as? SyncNote
+            upsert(SyncKind.NOTE, note.uid, note.changedAt, note.copy(priority = note.priority ?: stored?.priority ?: false))
+        }
         request.deleted.forEach { delete(it) }
         request.settings?.let { s ->
             if (s.changedAt > (storedSettings?.changedAt ?: -1)) settings = Stored("settings", s.changedAt, ++seq, s)

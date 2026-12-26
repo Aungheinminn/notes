@@ -86,6 +86,9 @@ interface SyncDao {
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun deleteNote(id: Long)
 
+    @Query("UPDATE notes SET priority = :priority WHERE id = :id")
+    suspend fun takePriority(id: Long, priority: Boolean)
+
     @Query("UPDATE notes SET folderId = $DEFAULT_FOLDER_ID WHERE folderId = :folderId")
     suspend fun moveNotesToDefault(folderId: Long)
 
