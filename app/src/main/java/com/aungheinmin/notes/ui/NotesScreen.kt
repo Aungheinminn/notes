@@ -308,8 +308,8 @@ fun NotesScreen(
                     } else {
                         item(key = "suggested") { SectionHeader(stringResource(R.string.suggested)) }
                         val rows = listOfNotNull(
-                            if (labelId == null) Triple(NotesIcons.Tag, R.string.notes_with_labels, scope.count { !noteLabels[it.id].isNullOrEmpty() }) else null,
                             if (folderId == null && labelId == null) Triple(NotesIcons.Folder, R.string.notes_in_folders, folders.size) else null,
+                            if (labelId == null) Triple(NotesIcons.Tag, R.string.notes_with_labels, scope.count { !noteLabels[it.id].isNullOrEmpty() }) else null,
                             if (noteColors) Triple(NotesIcons.Palette, R.string.notes_with_color, scope.count { it.noteColor != NoteColor.DEFAULT }) else null,
                         )
                         itemsIndexed(rows, key = { _, row -> "suggestion-${row.second}" }) { i, (icon, name, count) ->
