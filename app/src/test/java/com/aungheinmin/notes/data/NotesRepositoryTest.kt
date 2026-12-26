@@ -243,16 +243,19 @@ class NotesRepositoryTest {
     }
 
     @Test
-    fun colorCountsSkipDefaultAndDeletedNotes() = runBlocking {
+    fun colorCountsListEveryColorAndSkipDefaultAndDeletedNotes() = runBlocking {
+        assertEquals(filterChipColors.map { it to 0 }, repository.colorCounts().first())
+
         val a = repository.createNote(DEFAULT_FOLDER_ID, "A")
         val b = repository.createNote(DEFAULT_FOLDER_ID, "B")
         val c = repository.createNote(DEFAULT_FOLDER_ID, "C")
         repository.createNote(DEFAULT_FOLDER_ID, "D")
         repository.setColor(listOf(a, b), NoteColor.PINK)
         repository.setColor(listOf(c), NoteColor.RED)
-        assertEquals(listOf(NoteColor.RED to 1, NoteColor.PINK to 2), repository.colorCounts().first())
+        val used = mapOf(NoteColor.RED to 1, NoteColor.PINK to 2)
+        assertEquals(filterChipColors.map { it to (used[it] ?: 0) }, repository.colorCounts().first())
 
         repository.delete(listOf(c))
-        assertEquals(listOf(NoteColor.PINK to 2), repository.colorCounts().first())
+        assertEquals(filterChipColors.map { it to if (it == NoteColor.PINK) 2 else 0 }, repository.colorCounts().first())
     }
 }
