@@ -202,71 +202,72 @@ fun PinScreen(
                 Spacer(Modifier.width(48.dp))
             }
 
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp)
-                    .onSizeChanged { contentHeight = with(density) { it.height.toDp() } },
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                val stepLabels = when (mode) {
-                    PinMode.CHANGE -> listOf(R.string.step_current, R.string.step_new, R.string.step_confirm)
-                    PinMode.CREATE -> listOf(R.string.step_create, R.string.step_confirm)
-                    else -> emptyList()
-                }
-                if (stepLabels.isNotEmpty()) StepBar(stepLabels, flow.step)
-
-                Spacer(Modifier.height(if (compact) 12.dp else if (stepLabels.isEmpty()) 24.dp else 20.dp))
-                PinBadge(if (mode == PinMode.UNLOCK) NotesIcons.Lock else NotesIcons.Key, square = mode == PinMode.UNLOCK, size = if (compact) 56.dp else 72.dp)
-
-                val (heading, sub) = when (step) {
-                    PinStep.CURRENT -> when (mode) {
-                        PinMode.UNLOCK -> R.string.locked_notes to R.string.enter_pin_to_see
-                        PinMode.REMOVE -> R.string.current_pin to R.string.current_pin_remove_sub
-                        else -> R.string.current_pin to R.string.current_pin_change_sub
+            // The weight stretches whatever it is on to the whole slot, so the content is measured in a column inside it.
+            Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .onSizeChanged { contentHeight = with(density) { it.height.toDp() } },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val stepLabels = when (mode) {
+                        PinMode.CHANGE -> listOf(R.string.step_current, R.string.step_new, R.string.step_confirm)
+                        PinMode.CREATE -> listOf(R.string.step_create, R.string.step_confirm)
+                        else -> emptyList()
                     }
-                    PinStep.NEW -> if (mode == PinMode.CREATE) R.string.set_up_pin_title to null else R.string.new_pin to R.string.new_pin_sub
-                    PinStep.CONFIRM -> R.string.confirm_pin to R.string.confirm_pin_sub
-                }
-                Text(
-                    myanmarText(stringResource(heading)),
-                    color = PinText,
-                    fontSize = if (compact) 20.sp else 22.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = if (compact) 12.dp else 20.dp),
-                )
-                if (sub != null) {
+                    if (stepLabels.isNotEmpty()) StepBar(stepLabels, flow.step)
+
+                    Spacer(Modifier.height(if (compact) 12.dp else if (stepLabels.isEmpty()) 24.dp else 20.dp))
+                    PinBadge(if (mode == PinMode.UNLOCK) NotesIcons.Lock else NotesIcons.Key, square = mode == PinMode.UNLOCK, size = if (compact) 56.dp else 72.dp)
+
+                    val (heading, sub) = when (step) {
+                        PinStep.CURRENT -> when (mode) {
+                            PinMode.UNLOCK -> R.string.locked_notes to R.string.enter_pin_to_see
+                            PinMode.REMOVE -> R.string.current_pin to R.string.current_pin_remove_sub
+                            else -> R.string.current_pin to R.string.current_pin_change_sub
+                        }
+                        PinStep.NEW -> if (mode == PinMode.CREATE) R.string.set_up_pin_title to null else R.string.new_pin to R.string.new_pin_sub
+                        PinStep.CONFIRM -> R.string.confirm_pin to R.string.confirm_pin_sub
+                    }
                     Text(
-                        myanmarText(stringResource(sub)),
-                        color = PinMuted,
-                        fontSize = 15.sp,
+                        myanmarText(stringResource(heading)),
+                        color = PinText,
+                        fontSize = if (compact) 20.sp else 22.sp,
+                        fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.padding(top = if (compact) 12.dp else 20.dp),
                     )
-                }
-
-                PinBoxes(digits.length, bad = error != null && digits.isEmpty(), locked = blocked, compact = compact, modifier = Modifier.padding(top = if (compact) 18.dp else 28.dp).offset { IntOffset(shake.value.dp.roundToPx(), 0) })
-
-                Box(Modifier.heightIn(min = 40.dp).padding(top = if (compact) 10.dp else 14.dp), contentAlignment = Alignment.TopCenter) {
-                    when {
-                        blocked -> PinNote(NotesIcons.Lock, stringResource(R.string.out_of_tries), PinError)
-                        error != null -> Text(myanmarText(error.orEmpty()), color = PinError, fontSize = 14.sp, textAlign = TextAlign.Center)
-                        showChangedNotice && step == PinStep.CURRENT ->
-                            PinNote(NotesIcons.CheckBold, stringResource(R.string.pin_changed_enter), PinGood)
-                        mode == PinMode.RESET && step == PinStep.NEW ->
-                            PinNote(NotesIcons.CheckBold, stringResource(R.string.verified_with_phone_lock), PinGood)
+                    if (sub != null) {
+                        Text(
+                            myanmarText(stringResource(sub)),
+                            color = PinMuted,
+                            fontSize = 15.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
                     }
-                }
 
-                if (step == PinStep.CURRENT && vault.hasPin.value) {
-                    TextButton(
-                        onClick = verify,
-                        colors = if (blocked) ButtonDefaults.textButtonColors(containerColor = PinAccent.copy(alpha = 0.18f)) else ButtonDefaults.textButtonColors(),
-                    ) {
-                        Text(stringResource(R.string.forgot_pin), color = PinLink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    PinBoxes(digits.length, bad = error != null && digits.isEmpty(), locked = blocked, compact = compact, modifier = Modifier.padding(top = if (compact) 18.dp else 28.dp).offset { IntOffset(shake.value.dp.roundToPx(), 0) })
+
+                    Box(Modifier.heightIn(min = 40.dp).padding(top = if (compact) 10.dp else 14.dp), contentAlignment = Alignment.TopCenter) {
+                        when {
+                            blocked -> PinNote(NotesIcons.Lock, stringResource(R.string.out_of_tries), PinError)
+                            error != null -> Text(myanmarText(error.orEmpty()), color = PinError, fontSize = 14.sp, textAlign = TextAlign.Center)
+                            showChangedNotice && step == PinStep.CURRENT ->
+                                PinNote(NotesIcons.CheckBold, stringResource(R.string.pin_changed_enter), PinGood)
+                            mode == PinMode.RESET && step == PinStep.NEW ->
+                                PinNote(NotesIcons.CheckBold, stringResource(R.string.verified_with_phone_lock), PinGood)
+                        }
+                    }
+
+                    if (step == PinStep.CURRENT && vault.hasPin.value) {
+                        TextButton(
+                            onClick = verify,
+                            colors = if (blocked) ButtonDefaults.textButtonColors(containerColor = PinAccent.copy(alpha = 0.18f)) else ButtonDefaults.textButtonColors(),
+                        ) {
+                            Text(stringResource(R.string.forgot_pin), color = PinLink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        }
                     }
                 }
             }
