@@ -141,6 +141,7 @@ class MainActivity : ComponentActivity() {
             val pinnedCollapsed by settings.pinnedCollapsed.collectAsStateWithLifecycle()
             val lineDividers by settings.lineDividers.collectAsStateWithLifecycle()
             val noteColors by settings.noteColors.collectAsStateWithLifecycle()
+            val textSize by settings.textSize.collectAsStateWithLifecycle()
             val language by settings.language.collectAsStateWithLifecycle()
             val hasPin by vault.hasPin.collectAsStateWithLifecycle()
             val accountState by account.state.collectAsStateWithLifecycle()
@@ -332,6 +333,7 @@ class MainActivity : ComponentActivity() {
                             labelId = screen.labelId,
                             locked = screen.locked,
                             lineDividers = lineDividers,
+                            textSize = textSize,
                             onNoteCreated = { id ->
                                 // Recorded in the saved back stack so a restored process reopens this note
                                 // instead of starting another one.

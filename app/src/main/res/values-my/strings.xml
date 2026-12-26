@@ -122,6 +122,10 @@
     <string name="sort_title">ခေါင်းစဉ်</string>
     <string name="group_by_date">ရက်စွဲအလိုက် အုပ်စုဖွဲ့ရန်</string>
     <string name="group_by_date_title_hint">ခေါင်းစဉ်အလိုက် စီထားသော မှတ်စုများကို ရက်စွဲအလိုက် အုပ်စုမဖွဲ့ပါ။</string>
+    <string name="text_size">မှတ်စု စာလုံးအရွယ်အစား</string>
+    <string name="text_size_small">အသေး</string>
+    <string name="text_size_medium">အလတ်</string>
+    <string name="text_size_large">အကြီး</string>
     <string name="editor_section">စာရေးနေရာ</string>
     <string name="line_dividers">စာကြောင်းအောက် မျဉ်းများ</string>
     <string name="line_dividers_hint">မှတ်စုအားလုံးတွင် စာကြောင်းတိုင်းအောက်၌ မျဉ်းဆွဲပေးပါသည်။</string>

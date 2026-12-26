@@ -27,7 +27,7 @@ The other network use is the optional Google sign-in in Settings, which talks to
 
 While signed in with a backend session (the build has `notesApiBaseUrl` and the session is live), the phone syncs with `POST /api/sync` on the backend:
 
-- **What goes:** normal notes (including Recently Deleted), folders, labels, and the settings that follow the account: theme, language, sort, group by date, ruled lines and note colors. The automatic backup interval and the collapsed Pinned section stay on the phone.
+- **What goes:** normal notes (including Recently Deleted), folders, labels, and the settings that follow the account: theme, language, sort, group by date, ruled lines, note colors and note text size. The automatic backup interval and the collapsed Pinned section stay on the phone.
 - **What never goes:** locked notes, their keys, or anything about the vault. Locking a note the server has deletes it there; unlocking sends it again as a normal note.
 - **How:** each sync first pulls what changed since the last one and merges it the same way a Drive restore merges (the latest change wins, and when both phones edited a note's text both texts are kept), then sends this phone's changes in batches of about 2 MB. Notes, folders and labels deleted for good send a deletion so other phones drop them too.
 - **When:** on opening the app (a small "Syncing…" line at the top of the folders and notes lists, which stay usable; "✓ Synced" for a moment after, or "Couldn't sync" with Retry), on pulling a list down, and silently on leaving the app. There is no periodic sync. A failed sync is retried at most twice (after about 2 and 5 seconds), and only for network errors, timeouts and server errors; Retry makes one more attempt, and the sync on leaving the app makes only one. One sync runs at a time.
@@ -45,6 +45,7 @@ While signed in with a backend session (the build has `notesApiBaseUrl` and the 
 - Web addresses in a note become links as you type or paste them. Tap one while not editing to open it.
 - Type a sum such as `3+4=` and the answer shows after the caret; press space to add it. The sum has to start the line or follow a space.
 - Settings has an app-wide option to draw ruled lines under the text in every note.
+- Text in the note editor can be small, medium or large, picked in Settings for all notes.
 - English and Burmese. Language follows the phone unless picked in Settings. Noto Sans Myanmar is bundled so Burmese shows correctly on phones whose system Myanmar font is broken.
 - Optional Sign in with Google in Settings.
 - Back up to and restore from Google Drive in Settings while signed in, including locked notes, which stay encrypted.
