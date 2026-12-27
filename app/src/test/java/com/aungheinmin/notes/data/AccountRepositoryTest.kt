@@ -138,10 +138,97 @@ class AccountRepositoryTest {
     }
 
     @Test
-    fun aLocalSignInNeedsSigningInAgainOnceAServerIsAdded() = runBlocking {
+    fun aLocalSignInStaysOnceAServerIsAdded() = runBlocking {
         AccountRepository(context, null, enabled = true) { now }.signIn("google-token", profile)
 
-        assertEquals(AccountState.SignedOut, repository().state.value)
+        assertTrue(repository().state.value is AccountState.SignedIn)
+        assertEquals(SyncAccess.NONE, repository().syncAccess.value)
+    }
+
+    @Test
+    fun anAccountTheServerDoesNotHaveSignsInOnThePhoneOnly() = runBlocking {
+        api.access = null
+        val repository = repository()
+
+        assertTrue(repository.signIn("google-token", profile))
+
+        assertEquals(SyncAccess.NONE, repository.syncAccess.value)
+        assertNull(repository.sessionToken())
+        api.failure = AuthApiException(401, "unauthorized")
+        repository.refresh()
+        now += 365L * 24 * 60 * 60 * 1000
+        assertEquals(AccountState.SignedIn("Ada Lovelace", "ada@example.com", "https://example.com/ada.png"), repository.state.value)
+        assertEquals(repository.state.value, repository().state.value)
+    }
+
+    @Test
+    fun askingForSyncWaitsUntilItIsApproved() = runBlocking {
+        api.access = null
+        val repository = repository()
+        repository.signIn("google-token", profile)
+        val signedIn = repository.state.value
+
+        assertEquals(SyncRequestResult.SENT, repository.requestSync("fresh-token", profile))
+
+        assertEquals("fresh-token", api.lastIdToken)
+        assertEquals(SyncAccess.REQUESTED, repository.syncAccess.value)
+        assertEquals("jwt", repository.sessionToken())
+        assertEquals(signedIn, repository.state.value)
+        assertEquals(SyncAccess.REQUESTED, repository().syncAccess.value)
+
+        api.access = SyncAccess.APPROVED
+        repository.refresh()
+        assertEquals(SyncAccess.APPROVED, repository.syncAccess.value)
+        assertEquals(SyncAccess.APPROVED, repository().syncAccess.value)
+
+        api.access = SyncAccess.BLOCKED
+        repository.refresh()
+        assertEquals(SyncAccess.BLOCKED, repository.syncAccess.value)
+        assertTrue(repository.state.value is AccountState.SignedIn)
+
+        repository.signOut()
+        assertEquals(SyncAccess.NONE, repository.syncAccess.value)
+    }
+
+    @Test
+    fun askingForSyncNeedsTheAccountSignedInHere() = runBlocking {
+        api.access = null
+        val repository = repository()
+        repository.signIn("google-token", profile)
+
+        assertEquals(SyncRequestResult.OTHER_ACCOUNT, repository.requestSync("other-token", profile.copy(email = "bob@example.com")))
+
+        assertEquals("google-token", api.lastIdToken)
+        assertEquals(SyncAccess.NONE, repository.syncAccess.value)
+    }
+
+    @Test
+    fun aRequestThatFailsKeepsTheSignIn() = runBlocking {
+        api.access = null
+        val repository = repository()
+        repository.signIn("google-token", profile)
+        api.failure = IOException("offline")
+
+        assertEquals(SyncRequestResult.FAILED, repository.requestSync("fresh-token", profile))
+
+        assertEquals(SyncAccess.NONE, repository.syncAccess.value)
+        assertTrue(repository.state.value is AccountState.SignedIn)
+    }
+
+    @Test
+    fun aSessionFromBeforeApprovalKeepsSyncing() = runBlocking {
+        repository().signIn("google-token", profile)
+        prefs.edit().remove("sync_access").commit()
+
+        assertEquals(SyncAccess.APPROVED, repository().syncAccess.value)
+    }
+
+    @Test
+    fun parsesWhetherTheAccountMaySync() {
+        assertEquals(SyncAccess.REQUESTED, parseSyncAccess("""{"id":"u","syncStatus":"requested"}"""))
+        assertEquals(SyncAccess.BLOCKED, parseSyncAccess("""{"id":"u","syncStatus":"blocked"}"""))
+        assertEquals(SyncAccess.NONE, parseSyncAccess("""{"id":"u","syncStatus":"something new"}"""))
+        assertEquals(SyncAccess.APPROVED, parseSyncAccess("""{"id":"u"}"""))
     }
 
     @Test
@@ -154,9 +241,9 @@ class AccountRepositoryTest {
     @Test
     fun parsesTheSignInResponse() {
         val session = parseAuthSession(
-            """{"token":"jwt","expiresAt":"2026-01-02T03:04:05.000Z","user":{"id":"7c0e"}}""",
+            """{"token":"jwt","expiresAt":"2026-01-02T03:04:05.000Z","user":{"id":"7c0e","syncStatus":"requested"}}""",
         )
-        assertEquals(AuthSession("jwt", 1_767_323_045_000L, "7c0e"), session)
+        assertEquals(AuthSession("jwt", 1_767_323_045_000L, "7c0e", SyncAccess.REQUESTED), session)
     }
 
     @Test
@@ -185,16 +272,26 @@ class AccountRepositoryTest {
     private class FakeAuthApi : AuthApi {
         var failure: IOException? = null
         var lastIdToken: String? = null
+        /** Null for an account the server doesn't have. */
+        var access: SyncAccess? = SyncAccess.APPROVED
         val expiresAt = 1_000_000L
 
-        override suspend fun signInWithGoogle(idToken: String): AuthSession {
+        override suspend fun signInWithGoogle(idToken: String): AuthSession? {
             failure?.let { throw it }
             lastIdToken = idToken
-            return AuthSession("jwt", expiresAt, "user-1")
+            return access?.let { AuthSession("jwt", expiresAt, "user-1", it) }
         }
 
-        override suspend fun me(token: String) {
+        override suspend fun requestSync(idToken: String): AuthSession {
             failure?.let { throw it }
+            lastIdToken = idToken
+            access = access ?: SyncAccess.REQUESTED
+            return AuthSession("jwt", expiresAt, "user-1", access!!)
+        }
+
+        override suspend fun me(token: String): SyncAccess {
+            failure?.let { throw it }
+            return access!!
         }
 
         override suspend fun deleteMe(token: String) {

@@ -70,7 +70,9 @@ import com.aungheinmin.notes.data.PinMode
 import com.aungheinmin.notes.data.Vault
 import com.aungheinmin.notes.data.driveEmail
 import com.aungheinmin.notes.data.Settings
+import com.aungheinmin.notes.data.SyncAccess
 import com.aungheinmin.notes.data.SyncInfo
+import com.aungheinmin.notes.data.SyncRequestResult
 import com.aungheinmin.notes.data.TextSize
 import com.aungheinmin.notes.data.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -110,14 +112,19 @@ fun SettingsScreen(
     val language by settings.language.collectAsStateWithLifecycle()
     val autoBackup by settings.autoBackup.collectAsStateWithLifecycle()
     val accountState by account.state.collectAsStateWithLifecycle()
+    val syncAccess by account.syncAccess.collectAsStateWithLifecycle()
+    val syncOn by settings.syncOn.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val credentialManager = remember(context) { CredentialManager.create(context) }
     var picking by remember { mutableStateOf(false) }
+    var requestingSync by remember { mutableStateOf(false) }
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     var confirmDeleteAccount by rememberSaveable { mutableStateOf(false) }
+    // Read with the access, which changes whenever the session comes or goes.
+    val hasServerAccount = remember(accountState, syncAccess) { account.sessionToken() != null }
     val deletingAccount = accountDeletion?.running?.collectAsStateWithLifecycle()?.value == true
 
     LaunchedEffect(Unit) { account.refresh() }
@@ -186,6 +193,28 @@ fun SettingsScreen(
                 GoogleSignInResult.Cancelled -> Unit
                 GoogleSignInResult.NoAccount -> showMessage(R.string.sign_in_no_account)
                 GoogleSignInResult.Failed -> showMessage(R.string.sign_in_google_failed) { startSignIn() }
+            }
+        }
+    }
+
+    fun requestSync() {
+        if (picking || requestingSync) return
+        requestingSync = true
+        scope.launch {
+            try {
+                // The server only believes a fresh Google token, and the one from signing in is long gone.
+                when (val result = requestGoogleSignIn(context, credentialManager)) {
+                    is GoogleSignInResult.Success -> when (account.requestSync(result.idToken, result.profile)) {
+                        SyncRequestResult.SENT -> Unit
+                        SyncRequestResult.OTHER_ACCOUNT -> showMessage(R.string.sync_request_other_account)
+                        SyncRequestResult.FAILED -> showMessage(R.string.sync_request_failed) { requestSync() }
+                    }
+                    GoogleSignInResult.Cancelled -> Unit
+                    GoogleSignInResult.NoAccount -> showMessage(R.string.sign_in_no_account)
+                    GoogleSignInResult.Failed -> showMessage(R.string.sync_request_failed) { requestSync() }
+                }
+            } finally {
+                requestingSync = false
             }
         }
     }
@@ -284,7 +313,6 @@ fun SettingsScreen(
                                 modifier = Modifier.weight(1f).alpha(if (deletingAccount) 0.38f else 1f),
                             )
                         }
-                        if (account.syncsNotes && syncInfo != null) syncLine(syncInfo)?.let { Footnote(it) }
                     }
                 }
                 AccountState.SignedOut, AccountState.SigningIn -> item {
@@ -304,6 +332,42 @@ fun SettingsScreen(
                         }
                     }
                     Footnote(stringResource(if (account.syncsNotes) R.string.sign_in_footnote_sync else R.string.sign_in_footnote))
+                }
+            }
+
+            if (accountState is AccountState.SignedIn && account.syncsNotes) {
+                item { SectionHeader(stringResource(R.string.sync_section)) }
+                item {
+                    when (syncAccess) {
+                        SyncAccess.NONE -> {
+                            GroupedRow(index = 0, count = 1, onClick = { requestSync() }, enabled = !requestingSync && !deletingAccount) {
+                                Text(
+                                    stringResource(R.string.sync_request),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (requestingSync) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            }
+                            Footnote(stringResource(R.string.sync_request_footnote))
+                        }
+                        SyncAccess.REQUESTED -> {
+                            SyncStatusRow(R.string.sync_requested)
+                            Footnote(stringResource(R.string.sync_requested_footnote))
+                        }
+                        SyncAccess.APPROVED -> {
+                            GroupedRow(index = 0, count = 1, onClick = { settings.setSyncOn(!syncOn) }, enabled = !deletingAccount) {
+                                Text(stringResource(R.string.sync_switch), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                                Switch(checked = syncOn, onCheckedChange = { settings.setSyncOn(it) }, enabled = !deletingAccount)
+                            }
+                            val line = if (syncOn) syncInfo?.let { syncLine(it) } else stringResource(R.string.sync_off_footnote)
+                            line?.let { Footnote(it) }
+                        }
+                        SyncAccess.BLOCKED -> {
+                            SyncStatusRow(R.string.sync_blocked)
+                            Footnote(stringResource(R.string.sync_blocked_footnote))
+                        }
+                    }
                 }
             }
 
@@ -414,7 +478,7 @@ fun SettingsScreen(
                 }
             }
 
-            if (accountState is AccountState.SignedIn && accountDeletion != null && account.syncsNotes) {
+            if (accountState is AccountState.SignedIn && accountDeletion != null && hasServerAccount) {
                 item {
                     Box(Modifier.padding(top = 24.dp)) {
                         GroupedRow(index = 0, count = 1, onClick = { confirmDeleteAccount = true }, enabled = !deletingAccount) {
@@ -455,7 +519,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
             title = { Text(stringResource(R.string.sign_out_title)) },
-            text = { Text(stringResource(if (account.syncsNotes) R.string.sign_out_message_sync else R.string.sign_out_message)) },
+            text = { Text(stringResource(if (syncAccess == SyncAccess.APPROVED) R.string.sign_out_message_sync else R.string.sign_out_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmSignOut = false
@@ -487,6 +551,18 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { confirmDeleteAccount = false }) { Text(stringResource(R.string.cancel)) }
             },
+        )
+    }
+}
+
+@Composable
+private fun SyncStatusRow(@StringRes text: Int) {
+    GroupedRow(index = 0, count = 1, onClick = {}, enabled = false) {
+        Text(
+            stringResource(text),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
         )
     }
 }

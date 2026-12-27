@@ -25,7 +25,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.aungheinmin.notes.data.AccountState
 import com.aungheinmin.notes.data.AppLanguage
 import com.aungheinmin.notes.data.DEFAULT_FOLDER_ID
 import com.aungheinmin.notes.data.NoteColor
@@ -114,7 +113,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         val app = application as NotesApp
-        if (!app.recreating) app.sync.sync()
+        if (!app.recreating) app.onOpened()
         app.recreating = false
     }
 
@@ -146,10 +145,10 @@ class MainActivity : ComponentActivity() {
             val textSize by settings.textSize.collectAsStateWithLifecycle()
             val language by settings.language.collectAsStateWithLifecycle()
             val hasPin by vault.hasPin.collectAsStateWithLifecycle()
-            val accountState by account.state.collectAsStateWithLifecycle()
+            val canSync by app.canSync.collectAsStateWithLifecycle(false)
             val syncStatus by app.sync.status.collectAsStateWithLifecycle()
             val syncInfo by remember { app.syncInfo }.collectAsStateWithLifecycle(null)
-            val syncUi = if (accountState is AccountState.SignedIn && account.syncsNotes) {
+            val syncUi = if (canSync) {
                 SyncUi(syncStatus, onRefresh = { app.sync.sync() }, onRetry = { app.sync.retry() })
             } else {
                 null

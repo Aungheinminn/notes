@@ -293,13 +293,24 @@
     <string name="reset_key_message">Notenest makes new keys for your locked notes and a new recovery key, then backs up. Your old recovery key stops opening anything in Google Drive. Your other phones will ask for the new recovery key. Use this if someone else may know your recovery key. Copies they already downloaded can’t be taken back.</string>
     <string name="reset_key_confirm">Reset</string>
 
-    <string name="sign_in_footnote_sync">Optional. Signed out, your notes stay on this phone. Sign in to sync your normal notes through the Notenest server and back them up to Google Drive below. Locked notes never go to the server, only to your Drive backup, encrypted.</string>
+    <string name="sign_in_footnote_sync">Optional. Your notes stay on this phone. Sign in to back them up to Google Drive below, and to ask for sync between your phones.</string>
     <string name="sign_out_message_sync">Your notes stay on this phone and stop syncing. To sync again or back up to Google Drive, you’ll need to sign in again.</string>
     <string name="delete_account">Delete account</string>
     <string name="delete_account_title">Delete your Notenest account?</string>
     <string name="delete_account_message">This removes your synced notes, folders, labels and settings from the Notenest server. Notes on this phone and your Google Drive backup stay.</string>
     <string name="account_deleted">Account deleted</string>
     <string name="delete_account_failed">Couldn’t delete your account</string>
+    <string name="sync_section">Sync between phones</string>
+    <string name="sync_request">Request access</string>
+    <string name="sync_request_footnote">Keep the same notes on all your phones through the Notenest server. Asking sends your Google account ID and email address to the server, so your request can be approved. Your notes start to sync only once it is. Locked notes never go to the server.</string>
+    <string name="sync_requested">Request sent</string>
+    <string name="sync_requested_footnote">Waiting for approval. Sync turns on when you open the app after it’s approved.</string>
+    <string name="sync_switch">Sync notes</string>
+    <string name="sync_off_footnote">This phone isn’t syncing. Notes already on the server stay there.</string>
+    <string name="sync_blocked">Sync isn’t available for your account</string>
+    <string name="sync_blocked_footnote">Your notes stay on this phone, and Google Drive backup still works.</string>
+    <string name="sync_request_failed">Couldn’t send the request. Check your connection.</string>
+    <string name="sync_request_other_account">Choose the Google account you’re signed in with.</string>
     <string name="syncing">Syncing…</string>
     <string name="synced">✓ Synced</string>
     <string name="sync_failed">Couldn’t sync</string>

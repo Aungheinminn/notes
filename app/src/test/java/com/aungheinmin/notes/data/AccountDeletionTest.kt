@@ -173,9 +173,11 @@ class AccountDeletionTest {
         var deleteFailure: IOException? = null
         var gate: CompletableDeferred<Unit>? = null
 
-        override suspend fun signInWithGoogle(idToken: String) = AuthSession("jwt", 1_000_000L, "user-1")
+        override suspend fun signInWithGoogle(idToken: String) = AuthSession("jwt", 1_000_000L, "user-1", SyncAccess.APPROVED)
 
-        override suspend fun me(token: String) {}
+        override suspend fun requestSync(idToken: String) = signInWithGoogle(idToken)
+
+        override suspend fun me(token: String) = SyncAccess.APPROVED
 
         override suspend fun deleteMe(token: String) {
             events += "delete $token"
