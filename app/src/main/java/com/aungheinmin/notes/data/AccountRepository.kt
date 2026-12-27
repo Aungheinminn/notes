@@ -16,7 +16,7 @@ sealed interface AccountState {
 /** The Google account Drive backup belongs to; null means Drive is off. */
 val AccountState.driveEmail: String? get() = (this as? AccountState.SignedIn)?.email
 
-/** What Google told the phone about the account. It is shown in Settings and never sent to the server. */
+/** What Google told the phone about the account. Only shown in Settings: the server reads the email from the ID token. */
 data class GoogleProfile(val name: String?, val email: String?, val photoUrl: String?)
 
 /**
