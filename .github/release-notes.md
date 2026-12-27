@@ -1,14 +1,6 @@
 ## What's new
 
-**Sync is now something you ask for:** sign in, then tap **Request access** under **Sync between phones** in Settings. Once your request is approved, sync starts the next time you open the app. Until then, none of your notes go to the Notenest server. Google Drive backup works as soon as you sign in, with no approval.
-
-**Already syncing?** You keep it, with nothing to do.
-
-**Turn sync on or off:** a new **Sync notes** switch in Settings pauses sync on that phone. Nothing is deleted from the phone or the server.
-
-**Fixed:** signing out just as a sync started could stop syncing until the app was restarted.
-
-**On 0.10.1 or earlier and new to sync?** Update to this version to ask for access.
+**Delete account asks you to wait:** the Delete button in the Delete account dialog stays greyed out for 5 seconds, counting down, so a quick tap can't delete your account by mistake.
 
 ## Install
 
