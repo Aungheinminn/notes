@@ -32,6 +32,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -76,6 +77,7 @@ import com.aungheinmin.notes.data.SyncRequestResult
 import com.aungheinmin.notes.data.TextSize
 import com.aungheinmin.notes.data.ThemeMode
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -541,11 +543,25 @@ fun SettingsScreen(
             title = { Text(stringResource(R.string.delete_account_title)) },
             text = { Text(stringResource(R.string.delete_account_message)) },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmDeleteAccount = false
-                    deleteAccount()
-                }) {
-                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                var secondsLeft by remember { mutableIntStateOf(DELETE_ACCOUNT_WAIT_SECONDS) }
+                LaunchedEffect(Unit) {
+                    while (secondsLeft > 0) {
+                        delay(1000)
+                        secondsLeft--
+                    }
+                }
+                TextButton(
+                    onClick = {
+                        confirmDeleteAccount = false
+                        deleteAccount()
+                    },
+                    enabled = secondsLeft == 0,
+                ) {
+                    if (secondsLeft > 0) {
+                        Text(stringResource(R.string.delete_countdown, secondsLeft))
+                    } else {
+                        Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                    }
                 }
             },
             dismissButton = {
@@ -554,6 +570,8 @@ fun SettingsScreen(
         )
     }
 }
+
+private const val DELETE_ACCOUNT_WAIT_SECONDS = 5
 
 @Composable
 private fun SyncStatusRow(@StringRes text: Int) {

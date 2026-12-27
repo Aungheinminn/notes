@@ -299,6 +299,7 @@
     <string name="delete_account_title">Delete your Notenest account?</string>
     <string name="delete_account_message">This removes your synced notes, folders, labels and settings from the Notenest server. Notes on this phone and your Google Drive backup stay.</string>
     <string name="account_deleted">Account deleted</string>
+    <string name="delete_countdown">Delete (%1$d)</string>
     <string name="delete_account_failed">Couldn’t delete your account</string>
     <string name="sync_section">Sync between phones</string>
     <string name="sync_request">Request access</string>
