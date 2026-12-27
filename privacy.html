@@ -9,18 +9,18 @@
 </head>
 <body>
 <main>
-  <header><img src="logo.svg" alt=""><div><h1>Privacy policy</h1><div class="muted">Last updated December 25, 2026</div></div></header>
+  <header><img src="logo.svg" alt=""><div><h1>Privacy policy</h1><div class="muted">Last updated December 27, 2026</div></div></header>
 
   <h2>Your notes</h2>
   <p>Notenest stores your folders, labels and notes on your device. While signed out, they never leave your phone except through Android's own backup (below). While signed in, notes that aren't locked are synced through the Notenest server, and you can back up to your own Google Drive.</p>
 
   <h2>Sign in with Google (optional)</h2>
-  <p>Signing in turns on sync and lets Notenest back up to your Google Drive. When you sign in, Google tells the app your name, email address and profile photo address. They stay on your phone, only to show which account is signed in and which Google Drive to back up to. They are not sent to the developer or to the Notenest server. The Notenest server receives only Google's ID for your account (a number that names it, not your email), to know which synced notes are yours. You can sign out at any time in Settings, which removes your name, email and photo address from your phone.</p>
+  <p>Signing in turns on sync and lets Notenest back up to your Google Drive. When you sign in, Google tells the app your name, email address and profile photo address. The app keeps them on your phone to show which account is signed in and which Google Drive to back up to. To sign you in, the app sends the Notenest server a sign-in token from Google, which can contain these details. From it the server keeps only two: Google's ID for your account (a number that names it), to know which synced notes are yours, and your email address, so the developer can tell which account is yours, for example when you ask for help or deletion, and manage who can use sync. Your name and photo are not stored on the server. You can sign out at any time in Settings, which removes your name, email and photo address from your phone.</p>
 
   <h2>Sync through the Notenest server</h2>
   <p>While you're signed in, Notenest syncs your notes between your phones through a server run by the developer. The server stores:</p>
   <ul>
-    <li>Google's ID for your account, and when you first signed in.</li>
+    <li>Google's ID for your account, your email address, and when you first signed in.</li>
     <li>Your notes that aren't locked, including notes in Recently Deleted: their text, formatting, folder, labels, color, pin and dates.</li>
     <li>Your folder and label names.</li>
     <li>The settings that follow your account: theme, language, sort order, grouping by date, ruled lines and note colors.</li>
@@ -48,7 +48,7 @@
   <p>Notenest contains no ads, analytics or tracking.</p>
 
   <h2>Deleting your data</h2>
-  <p>To delete everything on the Notenest server, open Settings and tap <strong>Delete account</strong> at the bottom. This removes your account and all your synced notes, folders, labels, settings and deletion records from the server straight away; they may stay in the database provider's short-term recovery history for up to a day before they're gone for good. Notes on your phone and your Google Drive backup stay. You can also ask for deletion by email (below).</p>
+  <p>To delete everything on the Notenest server, open Settings and tap <strong>Delete account</strong> at the bottom. This removes your account, including your email address, and all your synced notes, folders, labels, settings and deletion records from the server straight away; they may stay in the database provider's short-term recovery history for up to a day before they're gone for good. Notes on your phone and your Google Drive backup stay. You can also ask for deletion by email (below).</p>
   <p>Signing out stops syncing but keeps your data on the server, so it's there when you sign back in. Uninstalling Notenest, or clearing its storage, removes all of its data from your phone. Backups in Google Drive stay until you delete them as described above.</p>
 
   <h2>Contact</h2>
