@@ -19,11 +19,14 @@ val AccountState.driveEmail: String? get() = (this as? AccountState.SignedIn)?.e
 /** What Google told the phone about the account. Only shown in Settings: the server reads the email from the ID token. */
 data class GoogleProfile(val name: String?, val email: String?, val photoUrl: String?)
 
+enum class SyncRequestResult { SENT, OTHER_ACCOUNT, FAILED }
+
 /**
- * The optional account session. With a server [api], signing in trades a Google ID token for the server's session
- * token, and an expired session reads as signed out. Without one but [enabled], signing in only remembers the
- * Google account on the phone, which is all Drive backup needs. Only a server session syncs notes, through
- * [ServerSync]; locked notes never go to the server.
+ * The optional account session. Signing in remembers the Google account on the phone, which is all Drive backup
+ * needs. With a server [api] it also trades the Google ID token for a session token, if the server has the account
+ * already, and an expired session reads as signed out. The server gets an account only when the person asks for
+ * sync with [requestSync], and notes sync, through [ServerSync], only once [syncAccess] is approved. Locked notes
+ * never go to the server.
  */
 class AccountRepository(
     context: Context,
@@ -36,9 +39,12 @@ class AccountRepository(
     private val _state = MutableStateFlow(storedState())
     val state: StateFlow<AccountState> = _state.asStateFlow()
 
+    private val _syncAccess = MutableStateFlow(storedAccess())
+    val syncAccess: StateFlow<SyncAccess> = _syncAccess.asStateFlow()
+
     val isConfigured: Boolean get() = enabled
 
-    /** Whether signing in makes a server session, which is what syncs normal notes. */
+    /** Whether there is a server to ask for sync. */
     val syncsNotes: Boolean get() = api != null
 
     /** The server session token, or null when there is no live session. */
@@ -56,7 +62,7 @@ class AccountRepository(
     suspend fun signIn(idToken: String, profile: GoogleProfile): Boolean {
         if (!enabled) return false
         if (api == null) {
-            prefs.edit().putBoolean(KEY_LOCAL, true).putProfile(profile).apply()
+            storeLocal(profile)
             _state.value = storedState()
             return _state.value is AccountState.SignedIn
         }
@@ -64,36 +70,57 @@ class AccountRepository(
         var signedIn = false
         try {
             val session = api.signInWithGoogle(idToken)
-            prefs.edit()
-                .putString(KEY_TOKEN, session.token)
-                .putLong(KEY_EXPIRES_AT, session.expiresAt)
-                .putString(KEY_USER_ID, session.userId)
-                .putProfile(profile)
-                .apply()
+            if (session == null) storeLocal(profile) else storeSession(session, profile)
             signedIn = true
         } catch (e: IOException) {
         } finally {
             // Also runs if the caller is cancelled mid-request, so the row never stays stuck on "Signing in…".
+            _syncAccess.value = storedAccess()
             _state.value = if (signedIn) storedState() else AccountState.SignedOut
         }
         return _state.value is AccountState.SignedIn
     }
 
+    /** Asks the server for sync, with a fresh [idToken] that must be for the account signed in here. */
+    suspend fun requestSync(idToken: String, profile: GoogleProfile): SyncRequestResult {
+        val api = api ?: return SyncRequestResult.FAILED
+        val before = _state.value as? AccountState.SignedIn ?: return SyncRequestResult.FAILED
+        if (before.email != null && !before.email.equals(profile.email, ignoreCase = true)) return SyncRequestResult.OTHER_ACCOUNT
+        val session = try {
+            api.requestSync(idToken)
+        } catch (e: IOException) {
+            return SyncRequestResult.FAILED
+        }
+        // Signed out, or into another account, while the request was out.
+        if (_state.value != before) return SyncRequestResult.FAILED
+        storeSession(session, profile)
+        _syncAccess.value = storedAccess()
+        _state.value = storedState()
+        return SyncRequestResult.SENT
+    }
+
     fun signOut() {
         prefs.edit().clear().apply()
+        _syncAccess.value = SyncAccess.NONE
         _state.value = AccountState.SignedOut
     }
 
-    /** Asks the server whether the session is still good. Only a definite no signs out; being offline doesn't. */
+    /**
+     * Asks the server whether the session is still good, and whether it may sync. Only a definite no signs out;
+     * being offline doesn't.
+     */
     suspend fun refresh() {
         if (api == null) return
         val token = validToken()
         if (token == null) {
-            if (_state.value is AccountState.SignedIn) signOut()
+            if (prefs.contains(KEY_TOKEN)) signOut()
             return
         }
         try {
-            api?.me(token)
+            val access = api.me(token)
+            if (prefs.getString(KEY_TOKEN, null) != token) return
+            prefs.edit().putString(KEY_SYNC_ACCESS, access.name).apply()
+            _syncAccess.value = access
         } catch (e: AuthApiException) {
             if (e.status == 401 && prefs.getString(KEY_TOKEN, null) == token) signOut()
         } catch (e: IOException) {
@@ -124,12 +151,12 @@ class AccountRepository(
     }
 
     private fun storedState(): AccountState {
-        if (api == null) {
+        if (api == null || !prefs.contains(KEY_TOKEN)) {
             if (!enabled || !prefs.getBoolean(KEY_LOCAL, false) || prefs.getString(KEY_EMAIL, null) == null) {
                 return AccountState.SignedOut
             }
         } else if (validToken() == null) {
-            if (prefs.contains(KEY_TOKEN) || prefs.contains(KEY_LOCAL)) prefs.edit().clear().apply()
+            prefs.edit().clear().apply()
             return AccountState.SignedOut
         }
         return AccountState.SignedIn(
@@ -138,6 +165,25 @@ class AccountRepository(
             photoUrl = prefs.getString(KEY_PHOTO_URL, null),
         )
     }
+
+    // A session stored before sync needed approval has no access with it, and could sync.
+    private fun storedAccess(): SyncAccess {
+        if (sessionToken() == null) return SyncAccess.NONE
+        val stored = prefs.getString(KEY_SYNC_ACCESS, null) ?: return SyncAccess.APPROVED
+        return SyncAccess.entries.firstOrNull { it.name == stored } ?: SyncAccess.NONE
+    }
+
+    private fun storeLocal(profile: GoogleProfile) =
+        prefs.edit().clear().putBoolean(KEY_LOCAL, true).putProfile(profile).apply()
+
+    private fun storeSession(session: AuthSession, profile: GoogleProfile) = prefs.edit()
+        .remove(KEY_LOCAL)
+        .putString(KEY_TOKEN, session.token)
+        .putLong(KEY_EXPIRES_AT, session.expiresAt)
+        .putString(KEY_USER_ID, session.userId)
+        .putString(KEY_SYNC_ACCESS, session.syncAccess.name)
+        .putProfile(profile)
+        .apply()
 
     private fun SharedPreferences.Editor.putProfile(profile: GoogleProfile) = this
         .putString(KEY_NAME, profile.name)
@@ -150,6 +196,7 @@ class AccountRepository(
         private const val KEY_TOKEN = "token"
         private const val KEY_EXPIRES_AT = "expires_at"
         private const val KEY_USER_ID = "user_id"
+        private const val KEY_SYNC_ACCESS = "sync_access"
         private const val KEY_NAME = "name"
         private const val KEY_EMAIL = "email"
         private const val KEY_PHOTO_URL = "photo_url"

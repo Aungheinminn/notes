@@ -26,6 +26,8 @@ class SettingsSyncTest {
         val settings = Settings(context) { now }
         settings.setPinnedCollapsed(true)
         settings.setAutoBackup(AutoBackupInterval.WEEKLY)
+        settings.setSyncOn(false)
+        assertEquals(false, Settings(context) { now }.syncOn.value)
         assertEquals(0L, settings.syncedChangedAt)
 
         now = 2_000

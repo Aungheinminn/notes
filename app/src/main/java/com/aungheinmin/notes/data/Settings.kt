@@ -19,7 +19,7 @@ enum class AppLanguage(val tag: String?) { SYSTEM(null), ENGLISH("en"), BURMESE(
 
 /**
  * Theme, language, sort, grouping, ruled lines, note colors and text size follow the account through server sync;
- * the automatic backup interval and the collapsed Pinned section stay with this phone.
+ * whether this phone syncs, the automatic backup interval and the collapsed Pinned section stay with this phone.
  */
 class Settings(context: Context, private val clock: () -> Long = System::currentTimeMillis) : SyncedSettings {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -47,6 +47,10 @@ class Settings(context: Context, private val clock: () -> Long = System::current
 
     private val _autoBackup = MutableStateFlow(enumPref(KEY_AUTO_BACKUP, AutoBackupInterval.DAILY))
     val autoBackup: StateFlow<AutoBackupInterval> = _autoBackup.asStateFlow()
+
+    /** The person's own switch, on top of the server allowing the account to sync. */
+    private val _syncOn = MutableStateFlow(prefs.getBoolean(KEY_SYNC_ON, true))
+    val syncOn: StateFlow<Boolean> = _syncOn.asStateFlow()
 
     private val _language = MutableStateFlow(readLanguage(prefs))
     val language: StateFlow<AppLanguage> = _language.asStateFlow()
@@ -111,6 +115,11 @@ class Settings(context: Context, private val clock: () -> Long = System::current
     fun setAutoBackup(interval: AutoBackupInterval) {
         prefs.edit().putString(KEY_AUTO_BACKUP, interval.name).apply()
         _autoBackup.value = interval
+    }
+
+    fun setSyncOn(on: Boolean) {
+        prefs.edit().putBoolean(KEY_SYNC_ON, on).apply()
+        _syncOn.value = on
     }
 
     private fun SharedPreferences.Editor.changed(): SharedPreferences.Editor {
@@ -178,6 +187,7 @@ class Settings(context: Context, private val clock: () -> Long = System::current
         private const val KEY_NOTE_COLORS = "note_colors"
         private const val KEY_TEXT_SIZE = "text_size"
         private const val KEY_AUTO_BACKUP = "auto_backup"
+        private const val KEY_SYNC_ON = "sync_on"
         private const val KEY_PINNED_COLLAPSED = "pinned_collapsed"
         private const val KEY_SYNCED_CHANGED_AT = "synced_changed_at"
         private const val KEY_UNKNOWN_SYNCED = "unknown_synced"

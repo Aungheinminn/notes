@@ -9,17 +9,35 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.OffsetDateTime
 
-data class AuthSession(val token: String, val expiresAt: Long, val userId: String)
+/** Whether the server lets the account sync. It is decided there, by hand; the app can only ask. */
+enum class SyncAccess {
+    NONE, REQUESTED, APPROVED, BLOCKED;
+
+    companion object {
+        /** A server from before sync needed approval says nothing, and lets everyone sync. */
+        fun parse(user: JSONObject): SyncAccess {
+            if (!user.has("syncStatus")) return APPROVED
+            val status = user.optString("syncStatus")
+            return entries.firstOrNull { it.name.equals(status, ignoreCase = true) } ?: NONE
+        }
+    }
+}
+
+data class AuthSession(val token: String, val expiresAt: Long, val userId: String, val syncAccess: SyncAccess)
 
 /** The server answered with an error status. [code] is the `error` field of its JSON body, if it had one. */
 class AuthApiException(val status: Int, val code: String?) : IOException("HTTP $status${code?.let { " ($it)" } ?: ""}")
 
 /** The account endpoints of the Notes backend. Network failures throw [IOException]. */
 interface AuthApi {
-    suspend fun signInWithGoogle(idToken: String): AuthSession
+    /** Null when the server doesn't have this account, which it then stores nothing about. */
+    suspend fun signInWithGoogle(idToken: String): AuthSession?
+
+    /** Makes the server account if there is none and asks for sync; an earlier decision stands. */
+    suspend fun requestSync(idToken: String): AuthSession
 
     /** Throws [AuthApiException] with status 401 when the server no longer accepts [token]. */
-    suspend fun me(token: String)
+    suspend fun me(token: String): SyncAccess
 
     suspend fun deleteMe(token: String)
 }
@@ -27,14 +45,21 @@ interface AuthApi {
 class HttpAuthApi(baseUrl: String) : AuthApi {
     private val baseUrl = baseUrl.trimEnd('/')
 
-    override suspend fun signInWithGoogle(idToken: String): AuthSession {
-        val body = JSONObject().put("idToken", idToken).toString()
+    override suspend fun signInWithGoogle(idToken: String): AuthSession? = try {
+        authenticate(idToken, "signIn")
+    } catch (e: AuthApiException) {
+        if (e.code != "unknown_user") throw e
+        null
+    }
+
+    override suspend fun requestSync(idToken: String): AuthSession = authenticate(idToken, "requestSync")
+
+    private suspend fun authenticate(idToken: String, mode: String): AuthSession {
+        val body = JSONObject().put("idToken", idToken).put("mode", mode).toString()
         return parseAuthSession(request("POST", "/api/auth/google", body = body))
     }
 
-    override suspend fun me(token: String) {
-        request("GET", "/api/me", token = token)
-    }
+    override suspend fun me(token: String): SyncAccess = parseSyncAccess(request("GET", "/api/me", token = token))
 
     override suspend fun deleteMe(token: String) {
         request("DELETE", "/api/me", token = token)
@@ -76,11 +101,19 @@ fun parseAuthSession(json: String): AuthSession = try {
         token = root.getString("token"),
         expiresAt = OffsetDateTime.parse(root.getString("expiresAt")).toInstant().toEpochMilli(),
         userId = root.getJSONObject("user").getString("id"),
+        syncAccess = SyncAccess.parse(root.getJSONObject("user")),
     )
 } catch (e: JSONException) {
     throw IOException("Unexpected sign-in response", e)
 } catch (e: java.time.format.DateTimeParseException) {
     throw IOException("Unexpected sign-in response", e)
+}
+
+/** Parses the body of `GET /api/me`. Throws [IOException] if it isn't JSON. */
+fun parseSyncAccess(json: String): SyncAccess = try {
+    SyncAccess.parse(JSONObject(json))
+} catch (e: JSONException) {
+    throw IOException("Unexpected account response", e)
 }
 
 fun parseErrorCode(json: String): String? =
