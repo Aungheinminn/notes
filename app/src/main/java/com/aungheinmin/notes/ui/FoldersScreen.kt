@@ -2,6 +2,8 @@ package com.aungheinmin.notes.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -39,7 +42,9 @@ import com.aungheinmin.notes.data.FolderSummary
 import com.aungheinmin.notes.data.NoteColor
 import com.aungheinmin.notes.data.NotesRepository
 import com.aungheinmin.notes.data.filterChipColors
+import com.aungheinmin.notes.ui.theme.ButtonBlue
 import com.aungheinmin.notes.ui.theme.LocalNoteColors
+import com.aungheinmin.notes.ui.theme.OnButtonBlue
 import com.aungheinmin.notes.ui.theme.label
 import com.aungheinmin.notes.ui.theme.swatch
 import kotlinx.coroutines.launch
@@ -84,19 +89,30 @@ fun FoldersScreen(
             LargeTopAppBar(
                 title = { Text(stringResource(R.string.folders)) },
                 actions = {
-                    IconButton(onClick = { creating = true }) {
-                        Icon(
-                            NotesIcons.NewFolder,
-                            contentDescription = stringResource(R.string.new_folder),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(
-                            NotesIcons.Settings,
-                            contentDescription = stringResource(R.string.settings),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
+                    Row(
+                        Modifier
+                            .padding(end = 12.dp)
+                            .height(40.dp)
+                            .clip(CircleShape)
+                            .background(ButtonBlue)
+                            // The gear is drawn narrower than the folder, so equal boxes look off center.
+                            .padding(start = 1.5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = { creating = true }) {
+                            Icon(
+                                NotesIcons.NewFolder,
+                                contentDescription = stringResource(R.string.new_folder),
+                                tint = OnButtonBlue,
+                            )
+                        }
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(
+                                NotesIcons.Settings,
+                                contentDescription = stringResource(R.string.settings),
+                                tint = OnButtonBlue,
+                            )
+                        }
                     }
                 },
                 scrollBehavior = scrollBehavior,
