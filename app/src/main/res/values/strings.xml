@@ -325,4 +325,19 @@
         <item quantity="one">%d min ago</item>
         <item quantity="other">%d min ago</item>
     </plurals>
+    <string name="about">About</string>
+    <string name="version">Version %1$s</string>
+    <string name="check_updates">Check for updates</string>
+    <string name="checking_updates">Checking…</string>
+    <string name="up_to_date">You have the latest version.</string>
+    <string name="update_check_failed">Couldn’t check for updates. Check your connection.</string>
+    <string name="update_to">Update to %1$s</string>
+    <string name="update_title">Notenest %1$s is ready</string>
+    <string name="update_message">Notenest closes to update. Open it again when it’s done. Your notes stay as they are.</string>
+    <string name="update_permission">First, Android asks you to let Notenest install apps.</string>
+    <string name="update_now">Update now</string>
+    <string name="update_later">Later</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_installing">Installing…</string>
+    <string name="update_failed">Couldn’t update. Try again later.</string>
 </resources>

@@ -86,6 +86,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # What installed apps read to find out about this version. The version code is the one the APK was built with.
+          file="Notenest-${{ needs.version.outputs.name }}-android.apk"
+          jq -n --arg version "${{ needs.version.outputs.name }}" --argjson versionCode "$GITHUB_RUN_NUMBER" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$file" \
+            --arg sha256 "$(sha256sum "dist/$file" | cut -d' ' -f1)" \
+            '{version: $version, versionCode: $versionCode, url: $url, sha256: $sha256}' > dist/latest.json
           # Tags like v0.4.0-beta.1 publish as pre-releases so they don't replace the latest stable release.
           prerelease=()
           [[ "$GITHUB_REF_NAME" == *-* ]] && prerelease=(--prerelease)

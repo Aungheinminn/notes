@@ -58,6 +58,9 @@ fun FoldersScreen(
     onOpenSettings: () -> Unit,
     onSearch: () -> Unit,
     sync: SyncUi? = null,
+    /** The newer version there is to update to, if any. */
+    updateVersion: String? = null,
+    onUpdate: () -> Unit = {},
 ) {
     val folders by remember { repository.folderSummaries() }.collectAsStateWithLifecycle(emptyList())
     val total by remember { repository.noteCount() }.collectAsStateWithLifecycle(0)
@@ -113,6 +116,21 @@ fun FoldersScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 16.dp),
             ) {
+                if (updateVersion != null) {
+                    item(key = "update") {
+                        Box(Modifier.padding(bottom = 20.dp)) {
+                            GroupedRow(index = 0, count = 1, onClick = onUpdate) {
+                                FolderIcon(NotesIcons.Restore)
+                                Text(
+                                    stringResource(R.string.update_to, updateVersion),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
                 val rows = 1 + folders.size
                 item(key = "all") {
                     FolderRow(

@@ -316,4 +316,19 @@
     <plurals name="sync_minutes_ago">
         <item quantity="other">%d မိနစ်က</item>
     </plurals>
+    <string name="about">အကြောင်း</string>
+    <string name="version">ဗားရှင်း %1$s</string>
+    <string name="check_updates">အပ်ဒိတ် စစ်ဆေးမည်</string>
+    <string name="checking_updates">စစ်ဆေးနေပါသည်…</string>
+    <string name="up_to_date">နောက်ဆုံးဗားရှင်းကို သုံးနေပါသည်။</string>
+    <string name="update_check_failed">အပ်ဒိတ်ကို စစ်ဆေး၍မရပါ။ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပါ။</string>
+    <string name="update_to">%1$s သို့ အပ်ဒိတ်လုပ်မည်</string>
+    <string name="update_title">Notenest %1$s ရရှိနိုင်ပါပြီ</string>
+    <string name="update_message">Notenest ကို ပိတ်၍ အပ်ဒိတ်လုပ်ပါမည်။ ပြီးသွားလျှင် ပြန်ဖွင့်ပါ။ သင့်မှတ်စုများ မပြောင်းလဲပါ။</string>
+    <string name="update_permission">ဦးစွာ Notenest အား အက်ပ်များ ထည့်သွင်းခွင့်ပေးရန် Android က မေးပါမည်။</string>
+    <string name="update_now">ယခု အပ်ဒိတ်လုပ်မည်</string>
+    <string name="update_later">နောက်မှ</string>
+    <string name="update_downloading">ဒေါင်းလုဒ်လုပ်နေပါသည်… %1$d%%</string>
+    <string name="update_installing">ထည့်သွင်းနေပါသည်…</string>
+    <string name="update_failed">အပ်ဒိတ်လုပ်၍မရပါ။ နောက်မှ ထပ်စမ်းပါ။</string>
 </resources>
