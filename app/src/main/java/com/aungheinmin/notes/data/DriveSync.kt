@@ -102,6 +102,8 @@ class DriveSync(
     /** Drops the backup and sync times, which only mean something for the Google account they came from. */
     fun forgetAccount() = synchronized(timesLock) {
         timesOwner++
+        val seen = readSeen().notes
+        if (seen.isNotEmpty()) prefs.edit().putString(KEY_KNOWN, JSONObject(readKnown() + seen).toString()).apply()
         // A reset key file still waiting to upload is kept: it belongs to this phone's keys, not to the account.
         prefs.edit().remove(KEY_LAST_BACKUP).remove(KEY_LAST_SYNC).remove(KEY_LAST_LOCKED).remove(KEY_LOCKED_PRINT)
             .remove(KEY_SEEN).remove(KEY_AUTO_PAUSED).apply()
@@ -247,9 +249,25 @@ class DriveSync(
         val newFolders = fresh.folders.any { it.uid !in folders }
         val newLabels = fresh.labels.any { it.uid !in labels }
         if (fresh.notes.isEmpty() && !newFolders && !newLabels) return null
-        val summary = backups.restore(fresh, RestoreMode.MERGE, lastSyncAt)
+        val summary = backups.restore(fresh, RestoreMode.MERGE, lastSyncAt, oneSided = knownIn(fresh))
         val changed = summary.added + summary.updated + summary.conflicts > 0
         return summary.takeIf { changed || newFolders || newLabels }
+    }
+
+    /**
+     * The versions of notes this phone shared with Drive before signing out. Unlike [Seen], it says nothing about
+     * what the account's Drive has, only that such a version isn't another phone's edit.
+     */
+    private fun readKnown(): Map<String, Long> = try {
+        val o = JSONObject(prefs.getString(KEY_KNOWN, null) ?: "{}")
+        o.keys().asSequence().associateWith { o.getLong(it) }
+    } catch (e: JSONException) {
+        emptyMap()
+    }
+
+    private fun knownIn(remote: Backup): Set<String> {
+        val known = readKnown()
+        return remote.notes.filter { known[it.uid] == it.changedAt }.map { it.uid }.toSet()
     }
 
     private class Seen(val notes: Map<String, Long>, val folders: Set<String>, val labels: Set<String>)
@@ -356,7 +374,7 @@ class DriveSync(
                 return DriveOutcome.NeedsKeyFromDrive(remote)
             }
             // With only locked notes backed up, replacing would delete every other note on the phone.
-            val summary = backups.restore(backup, if (main == null) RestoreMode.MERGE else mode, lastSyncAt)
+            val summary = backups.restore(backup, if (main == null) RestoreMode.MERGE else mode, lastSyncAt, oneSided = knownIn(backup))
             val now = backups.snapshot(vault?.keyId)
             val here = now.onlyLocked()
             val nowAt = now.notes.associate { it.uid to it.changedAt }
@@ -458,6 +476,7 @@ class DriveSync(
         private const val KEY_LOCKED_PRINT = "locked_fingerprint"
         private const val KEY_PENDING_KEY_FILE = "pending_key_file"
         private const val KEY_SEEN = "seen"
+        private const val KEY_KNOWN = "known"
         private const val KEY_AUTO_PAUSED = "auto_paused"
     }
 }

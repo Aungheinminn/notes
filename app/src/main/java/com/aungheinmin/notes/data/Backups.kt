@@ -57,14 +57,15 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
     }
 
     /**
-     * Notes are matched by uid. When both copies exist, the one changed last wins whole. If both were changed
-     * since this phone last synced ([lastSyncAt]) and their text differs, the losing text is kept as a separate
-     * note so neither edit is lost. Notes in the backup's Recently deleted that this phone never had are skipped
+     * Notes are matched by uid. When both copies exist, the one changed last wins. If the text was edited in both
+     * since this phone last synced ([lastSyncAt]), the losing text is kept as a separate note so neither edit is
+     * lost. If one has the later text and the other a later pin, color, folder or the like, the note gets both.
+     * Notes in the backup's Recently deleted that this phone never had are skipped
      * when merging. Folders and labels are matched by uid, then by name; a merge keeps this phone's names.
      *
      * Server sync passes when each folder and label was last changed ([folderTimes], [labelTimes]), so a newer name
      * wins there too, and the uids the server already knows ([keepUids]), which must never be renamed to another uid
-     * by a name match.
+     * by a name match. It also passes the notes only one side changed ([oneSided]), where the later copy just wins.
      */
     suspend fun restore(
         backup: Backup,
@@ -73,6 +74,7 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
         folderTimes: Map<String, Long> = emptyMap(),
         labelTimes: Map<String, Long> = emptyMap(),
         keepUids: Set<String> = emptySet(),
+        oneSided: Set<String> = emptySet(),
     ): RestoreSummary = database.withTransaction {
         if (mode == RestoreMode.REPLACE) {
             dao.deleteAllNotes()
@@ -99,9 +101,26 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
             }
             if (theirs.changedAt == mine.changedAt) continue
             val theirsNewer = theirs.changedAt > mine.changedAt
-            val bothEdited = mine.changedAt > lastSyncAt && theirs.changedAt > lastSyncAt &&
-                mine.deletedAt == null && theirs.deletedAt == null &&
-                (mine.body != theirs.body || mine.doc != theirs.doc)
+            val textsDiffer = theirs.uid !in oneSided && mine.deletedAt == null && theirs.deletedAt == null &&
+                !sameText(mine, note)
+            // Sealed text changes when the note is locked or gets a new key, which updatedAt doesn't show.
+            val sealed = mine.locked || theirs.locked
+            val bothEdited = textsDiffer &&
+                (if (sealed) mine.changedAt else mine.updatedAt) > lastSyncAt &&
+                (if (sealed) theirs.changedAt else theirs.updatedAt) > lastSyncAt
+            val laterText = if (theirs.updatedAt > mine.updatedAt) note else mine
+            if (textsDiffer && !sealed && !bothEdited && theirs.updatedAt != mine.updatedAt && (laterText === note) != theirsNewer) {
+                val rest = if (theirsNewer) note else mine
+                // Newer than both, so every phone takes the joined note over the copy it has.
+                val changedAt = maxOf(mine.changedAt, theirs.changedAt) + 1
+                dao.updateNote(rest.copy(id = mine.id, body = laterText.body, doc = laterText.doc, updatedAt = laterText.updatedAt, changedAt = changedAt))
+                if (theirsNewer) {
+                    dao.clearLabels(mine.id)
+                    dao.insertNoteLabels(labels.map { NoteLabel(mine.id, it) })
+                }
+                updated++
+                continue
+            }
             if (bothEdited) {
                 conflicts++
                 if (theirsNewer) {
@@ -119,6 +138,17 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
         }
         RestoreSummary(added, updated, conflicts)
     }
+
+    /** Whether two versions read the same. Blank ends and how the formatting is written down don't show, so they don't count. */
+    private fun sameText(a: Note, b: Note): Boolean =
+        (a.body == b.body && a.doc == b.doc) || (!a.locked && !b.locked && shownLines(a) == shownLines(b))
+
+    private fun shownLines(note: Note): List<RichLine> = loadRichDoc(note.body, note.doc).lines
+        .map { line ->
+            val text = line.text.trimEnd()
+            if (line.embed != null || text.length == line.text.length) line else line.copy(text = text, marks = line.marks.take(text.length))
+        }
+        .dropLastWhile { it.embed == null && it.text.isEmpty() && it.list == null && it.check == null }
 
     /** Runs every locked note's sealed text through [transform], for when the vault's key pair changes. */
     suspend fun reseal(transform: (String) -> String) = database.withTransaction {

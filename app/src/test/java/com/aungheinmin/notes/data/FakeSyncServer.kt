@@ -23,6 +23,12 @@ class FakeSyncServer(var pageSize: Int = 500) : SyncTransport {
     val storedSettings: SyncSettings? get() = settings?.item as SyncSettings?
     val lastSeq: Long get() = seq
 
+    /** Runs before a request is stored, for another phone to get in first. */
+    var beforeStoring: suspend (SyncRequest) -> Unit = {}
+
+    /** Runs once a request is stored, before its answer goes out; throwing here loses the answer. */
+    var afterStoring: suspend (SyncRequest) -> Unit = {}
+
     override suspend fun post(token: String, body: String): String {
         failures.removeFirstOrNull()?.let { throw it }
         check(body.toByteArray().size <= 4_000_000) { "payload_too_large" }
@@ -30,6 +36,7 @@ class FakeSyncServer(var pageSize: Int = 500) : SyncTransport {
         check(request.itemCount <= 1000) { "bad_request" }
         check('\u0000' !in body) { "bad_request" }
         if (refuses(request)) throw AuthApiException(500, "internal_error")
+        beforeStoring(request)
         requests += request
         bodies += body
         request.folders.forEach { upsert(SyncKind.FOLDER, it.uid, it.changedAt, it) }
@@ -44,6 +51,7 @@ class FakeSyncServer(var pageSize: Int = 500) : SyncTransport {
         }
         val newer = (rows.values + tombs.values + listOfNotNull(settings)).filter { it.seq > request.since }.sortedBy { it.seq }
         val page = newer.take(pageSize)
+        afterStoring(request)
         return SyncResponse(
             cursor = page.lastOrNull()?.seq ?: request.since,
             more = newer.size > page.size,

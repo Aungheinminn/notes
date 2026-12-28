@@ -76,6 +76,7 @@ class ServerSync(
 
         var more = false
         for (batch in inPushOrder(pending(run.settingsAt)).flatMap { batches(it, maxBatchBytes) }) {
+            dao.putSynced(batch.notes.map { SyncedItem(SyncKind.NOTE_SENDING, it.uid, it.changedAt) })
             val response = run.exchange(batch.copy(since = run.cursor))
             recordSent(batch, run)
             run.apply(response)
@@ -86,10 +87,14 @@ class ServerSync(
             run.apply(response)
             more = response.more
         }
+        dao.dropSyncedKind(SyncKind.NOTE_SENDING)
         dao.putMeta(SyncMeta(cursor = run.cursor, lastSyncAt = startedAt, settingsAt = run.settingsAt, userId = userId))
     }
 
     private inner class Run(val token: String, var cursor: Long, val lastSyncAt: Long, var settingsAt: Long) {
+        /** Notes sent in this run, which the server may have turned down for a later change from another phone. */
+        val sentNotes = mutableSetOf<String>()
+
         suspend fun exchange(request: SyncRequest): SyncResponse {
             val response = SyncResponse.parse(transport.post(token, request.toJson()))
             if (response.more && response.cursor <= request.since) throw SyncFormatException("Sync cursor didn't move")
@@ -98,7 +103,7 @@ class ServerSync(
         }
 
         suspend fun apply(response: SyncResponse) {
-            applyItems(response, lastSyncAt)
+            applyItems(response, lastSyncAt, sentNotes)
             val remote = response.settings ?: return
             if (remote.changedAt > settings.syncedChangedAt) settings.applySynced(remote.values, remote.changedAt)
             settingsAt = maxOf(settingsAt, remote.changedAt)
@@ -162,6 +167,7 @@ class ServerSync(
                 batch.labels.map { SyncedItem(SyncKind.LABEL, it.uid, it.changedAt) } +
                 batch.notes.map { SyncedItem(SyncKind.NOTE, it.uid, it.changedAt) },
         )
+        run.sentNotes += batch.notes.map { it.uid }
         batch.deleted.forEach { dao.dropSynced(it.kind, it.uid) }
         batch.settings?.let { run.settingsAt = maxOf(run.settingsAt, it.changedAt) }
     }
@@ -169,9 +175,10 @@ class ServerSync(
     /**
      * Merges what the server sent. Tombstones remove what this phone hasn't changed since; a locked note is never
      * removed. Items this phone deleted for good since the server last had them are left out, unless another phone
-     * changed them after, the same way a Drive merge keeps deleted things deleted.
+     * changed them after, the same way a Drive merge keeps deleted things deleted. [sentNotes] are the uids sent in
+     * this run.
      */
-    internal suspend fun applyItems(response: SyncResponse, lastSyncAt: Long) = database.withTransaction {
+    internal suspend fun applyItems(response: SyncResponse, lastSyncAt: Long, sentNotes: Set<String> = emptySet()) = database.withTransaction {
         response.deleted.forEach { applyDeleted(it) }
         val synced = syncedByKind()
         val localFolders = backupDao.folders()
@@ -220,6 +227,13 @@ class ServerSync(
                 )
             },
         )
+        val had = synced[SyncKind.NOTE].orEmpty()
+        val sending = synced[SyncKind.NOTE_SENDING].orEmpty()
+        // One phone's copy is the version the other started from, so only one of them changed the note.
+        val oneSided = notes.filter { n ->
+            val mine = localNotes[n.uid] ?: return@filter false
+            n.changedAt == had[n.uid] || n.changedAt == sending[n.uid] || (mine.changedAt == had[n.uid] && n.uid !in sentNotes)
+        }.map { it.uid }.toSet()
         backups.restore(
             backup,
             RestoreMode.MERGE,
@@ -227,6 +241,7 @@ class ServerSync(
             folderTimes = folders.associate { it.uid to it.changedAt },
             labelTimes = labels.associate { it.uid to it.changedAt },
             keepUids = synced[SyncKind.FOLDER].orEmpty().keys + synced[SyncKind.LABEL].orEmpty().keys + DEFAULT_FOLDER_UID,
+            oneSided = oneSided,
         )
 
         // An app version from before priority notes stores a note without its mark, which the server still has. The

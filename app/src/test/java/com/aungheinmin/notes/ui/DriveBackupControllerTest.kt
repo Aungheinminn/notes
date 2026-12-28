@@ -119,7 +119,9 @@ class DriveBackupControllerTest {
         account.value = AccountState.SignedOut
 
         assertEquals(DriveUiState(), controller.state.value)
-        assertTrue(prefs.all.isEmpty())
+        // Only which versions of its notes this phone had shared, so it knows its own old text again after signing in.
+        val note = phone.database.backupDao().notes().single()
+        assertEquals(mapOf("known" to """{"${note.uid}":${note.changedAt}}"""), prefs.all)
         assertNotNull(keyId)
         assertEquals(keyId, vault.keyId)
         assertEquals(1, phone.notes().size)

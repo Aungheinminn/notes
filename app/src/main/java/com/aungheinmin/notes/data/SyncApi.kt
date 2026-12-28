@@ -15,6 +15,9 @@ object SyncKind {
     const val FOLDER = "folder"
     const val LABEL = "label"
     const val NOTE = "note"
+
+    /** Only kept on this phone: the version of a note being sent, in case the server stores it but its answer is lost. */
+    const val NOTE_SENDING = "note-sending"
 }
 
 data class SyncFolder(val uid: String, val name: String, val changedAt: Long)
