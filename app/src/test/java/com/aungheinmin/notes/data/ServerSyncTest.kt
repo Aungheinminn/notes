@@ -347,8 +347,9 @@ class ServerSyncTest {
             }
         }
         a.sync()
-        b.sync()
+        // The kept copy goes up with A's next sync, and B gets it on the one after.
         a.sync()
+        b.sync()
 
         assertEquals(setOf("Note from A", "Note from B"), a.bodies())
         assertEquals(setOf("Note from A", "Note from B"), b.bodies())
