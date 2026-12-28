@@ -1,6 +1,10 @@
 ## What's new
 
-**Delete account asks you to wait:** the Delete button in the Delete account dialog stays greyed out for 5 seconds, counting down, so a quick tap can't delete your account by mistake.
+**Update from inside the app:** when you open Notenest and there is a newer version, **Update to …** appears at the top of Folders and in Settings → About. Tap it and choose **Update now** to download and install it. The first time, Android asks you to let Notenest install apps. Notenest closes to update, so open it again when it's done. Your notes stay as they are.
+
+This version still has to be installed by hand. The ones after it can come through the app.
+
+**About in Settings:** shows which version you have, and lets you check for updates yourself.
 
 ## Install
 

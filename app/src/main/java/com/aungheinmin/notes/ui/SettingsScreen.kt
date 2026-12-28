@@ -59,6 +59,7 @@ import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.exceptions.ClearCredentialException
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aungheinmin.notes.BuildConfig
 import com.aungheinmin.notes.R
 import com.aungheinmin.notes.data.AccountDeletion
 import com.aungheinmin.notes.data.AccountRepository
@@ -76,6 +77,7 @@ import com.aungheinmin.notes.data.SyncInfo
 import com.aungheinmin.notes.data.SyncRequestResult
 import com.aungheinmin.notes.data.TextSize
 import com.aungheinmin.notes.data.ThemeMode
+import com.aungheinmin.notes.data.Updater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -102,6 +104,9 @@ fun SettingsScreen(
     syncInfo: SyncInfo? = null,
     /** Null when there is no server account to delete. */
     accountDeletion: AccountDeletion? = null,
+    /** Null in a build that can't update itself. */
+    updater: Updater? = null,
+    onUpdate: () -> Unit = {},
 ) {
     val hasPin by vault.hasPin.collectAsStateWithLifecycle()
     var confirmRemovePin by rememberSaveable { mutableStateOf(false) }
@@ -116,6 +121,8 @@ fun SettingsScreen(
     val accountState by account.state.collectAsStateWithLifecycle()
     val syncAccess by account.syncAccess.collectAsStateWithLifecycle()
     val syncOn by settings.syncOn.collectAsStateWithLifecycle()
+    val update = updater?.available?.collectAsStateWithLifecycle()?.value
+    var checkingUpdate by remember { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -240,6 +247,19 @@ fun SettingsScreen(
                 }
                 false -> showMessage(R.string.delete_account_failed) { deleteAccount() }
                 null -> Unit
+            }
+        }
+    }
+
+    fun checkForUpdate(updater: Updater) {
+        checkingUpdate = true
+        scope.launch {
+            try {
+                if (!updater.check()) showMessage(R.string.up_to_date)
+            } catch (e: IOException) {
+                showMessage(R.string.update_check_failed)
+            } finally {
+                checkingUpdate = false
             }
         }
     }
@@ -476,6 +496,38 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.weight(1f),
                         )
+                    }
+                }
+            }
+
+            item { SectionHeader(stringResource(R.string.about)) }
+            item {
+                val rows = if (updater != null) 2 else 1
+                GroupedRow(index = 0, count = rows, onClick = {}, enabled = false) {
+                    Text(
+                        stringResource(R.string.version, BuildConfig.VERSION_NAME),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (updater != null) {
+                    GroupedRow(
+                        index = 1,
+                        count = rows,
+                        onClick = { if (update != null) onUpdate() else checkForUpdate(updater) },
+                        enabled = !checkingUpdate,
+                    ) {
+                        Text(
+                            when {
+                                checkingUpdate -> stringResource(R.string.checking_updates)
+                                update != null -> stringResource(R.string.update_to, update.version)
+                                else -> stringResource(R.string.check_updates)
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (checkingUpdate) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     }
                 }
             }

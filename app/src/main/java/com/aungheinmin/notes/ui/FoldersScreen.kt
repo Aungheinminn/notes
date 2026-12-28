@@ -58,6 +58,9 @@ fun FoldersScreen(
     onOpenSettings: () -> Unit,
     onSearch: () -> Unit,
     sync: SyncUi? = null,
+    /** The newer version there is to update to, if any. */
+    updateVersion: String? = null,
+    onUpdate: () -> Unit = {},
 ) {
     val folders by remember { repository.folderSummaries() }.collectAsStateWithLifecycle(emptyList())
     val total by remember { repository.noteCount() }.collectAsStateWithLifecycle(0)
@@ -115,6 +118,9 @@ fun FoldersScreen(
             ) {
                 val rows = 1 + folders.size
                 item(key = "all") {
+                    // Part of this item, since the list keeps its place when an item is added above the first one,
+                    // which would leave the row out of sight.
+                    if (updateVersion != null) UpdateRow(updateVersion, onUpdate)
                     FolderRow(
                         index = 0,
                         count = rows,
@@ -242,6 +248,21 @@ fun FoldersScreen(
         NewLabelDialog(labels, onDismiss = { creatingLabel = false }) { name ->
             creatingLabel = false
             repository.scope.launch { repository.createLabel(name) }
+        }
+    }
+}
+
+@Composable
+private fun UpdateRow(version: String, onClick: () -> Unit) {
+    Box(Modifier.padding(bottom = 20.dp)) {
+        GroupedRow(index = 0, count = 1, onClick = onClick) {
+            FolderIcon(NotesIcons.Restore)
+            Text(
+                stringResource(R.string.update_to, version),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }

@@ -39,6 +39,7 @@ import com.aungheinmin.notes.ui.rememberDeviceCredentialCheck
 import com.aungheinmin.notes.ui.RecentlyDeletedScreen
 import com.aungheinmin.notes.ui.SettingsScreen
 import com.aungheinmin.notes.ui.SyncUi
+import com.aungheinmin.notes.ui.UpdateDialog
 import com.aungheinmin.notes.ui.theme.LocalNoteColors
 import com.aungheinmin.notes.ui.theme.isDarkTheme
 import com.aungheinmin.notes.ui.theme.NotesTheme
@@ -148,6 +149,8 @@ class MainActivity : ComponentActivity() {
             val canSync by app.canSync.collectAsStateWithLifecycle(false)
             val syncStatus by app.sync.status.collectAsStateWithLifecycle()
             val syncInfo by remember { app.syncInfo }.collectAsStateWithLifecycle(null)
+            val update = app.updater?.available?.collectAsStateWithLifecycle()?.value
+            var askingUpdate by rememberSaveable { mutableStateOf(false) }
             val syncUi = if (canSync) {
                 SyncUi(syncStatus, onRefresh = { app.sync.sync() }, onRetry = { app.sync.retry() })
             } else {
@@ -237,6 +240,8 @@ class MainActivity : ComponentActivity() {
                         onOpenSettings = { push(Screen.Settings) },
                         onSearch = { push(Screen.Notes(null, focusSearch = true)) },
                         sync = syncUi,
+                        updateVersion = update?.version,
+                        onUpdate = { askingUpdate = true },
                     )
                     is Screen.Notes -> NotesScreen(
                         repository = repository,
@@ -386,8 +391,11 @@ class MainActivity : ComponentActivity() {
                         onMessageShown = { message = null },
                         syncInfo = syncInfo,
                         accountDeletion = app.accountDeletion,
+                        updater = app.updater,
+                        onUpdate = { askingUpdate = true },
                     )
                 }
+                app.updater?.let { UpdateDialog(it, askingUpdate, onClose = { askingUpdate = false }) }
             } }
         }
     }

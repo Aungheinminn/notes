@@ -17,6 +17,7 @@ import com.aungheinmin.notes.data.ServerSync
 import com.aungheinmin.notes.data.SyncAccess
 import com.aungheinmin.notes.data.SyncController
 import com.aungheinmin.notes.data.SyncInfo
+import com.aungheinmin.notes.data.Updater
 import com.aungheinmin.notes.data.Vault
 import com.aungheinmin.notes.data.Settings
 import com.aungheinmin.notes.data.driveEmail
@@ -72,8 +73,14 @@ class NotesApp : Application() {
     }
     val syncInfo: Flow<SyncInfo?> get() = serverSync?.info() ?: flowOf(null)
 
-    /** Syncs, or finds out whether an account that can't yet has been approved; if so, [canSync] starts a sync. */
+    /** Null in debug builds: they have their own key, so Android would refuse to put a release over one. */
+    val updater: Updater? by lazy {
+        if (BuildConfig.DEBUG) null else Updater(this, repository.scope, BuildConfig.VERSION_CODE)
+    }
+
+    /** Looks for an update, then syncs, or finds out whether an account that can't yet has been approved; if so, [canSync] starts a sync. */
     fun onOpened() {
+        updater?.checkQuietly()
         if (account.syncAccess.value == SyncAccess.APPROVED) sync.sync() else repository.scope.launch { account.refresh() }
     }
 

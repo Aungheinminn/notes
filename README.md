@@ -21,7 +21,9 @@ Each backup also copies every note that isn't locked or deleted to **My Drive �
 
 Restore reads both files and can **merge** (matched by note, the latest change wins, and when both phones edited a note since they last synced both texts are kept) or **replace** this phone's notes with the backup.
 
-The other network use is the optional Google sign-in in Settings, which talks to the backend in [notes-backend](https://github.com/Aungheinminn/notes-backend). Signing in turns on Google Drive backup, and creates a server session only if the server has the account already; otherwise the server stores nothing. It gets the account when the person taps **Request access** under Sync between phones, and notes sync once that is approved (below). Of the account, the server keeps only the Google account's ID (`sub`) and email, which it reads from Google's signed ID token, next to the synced normal notes; the phone keeps the session token plus the name, email and photo address to show in Settings, in a preferences file that is left out of backups and device transfer. Signing out stops any running backup or sync and clears the last backup times; notes and locked-notes keys stay on the phone. Signed out, everything except Google Drive backup and sync works.
+Another network use is the optional Google sign-in in Settings, which talks to the backend in [notes-backend](https://github.com/Aungheinminn/notes-backend). Signing in turns on Google Drive backup, and creates a server session only if the server has the account already; otherwise the server stores nothing. It gets the account when the person taps **Request access** under Sync between phones, and notes sync once that is approved (below). Of the account, the server keeps only the Google account's ID (`sub`) and email, which it reads from Google's signed ID token, next to the synced normal notes; the phone keeps the session token plus the name, email and photo address to show in Settings, in a preferences file that is left out of backups and device transfer. Signing out stops any running backup or sync and clears the last backup times; notes and locked-notes keys stay on the phone. Signed out, everything except Google Drive backup and sync works.
+
+Release builds also check this repository's GitHub releases for a newer version; see [Updates](#updates).
 
 ### Server sync
 
@@ -36,6 +38,14 @@ While approved and switched on, with a live session (the build has `notesApiBase
 - Settings → Account shows when the phone last synced, or that changes are waiting to sync.
 - What the phone knows the server has is kept through signing out, under that server account, so signing back into the same account sends what was deleted meanwhile; signing into a different account starts sync afresh.
 - **Delete account**, at the bottom of Settings, calls `DELETE /api/me`, which removes the account and everything synced under it from the server; the phone then signs out and drops its sync state, while its notes and the Google Drive backup stay.
+
+### Updates
+
+Each release carries a `latest.json` with its version, version code, APK address and SHA-256, written by the release workflow. The app reads the newest one from `releases/latest/download/latest.json` whenever it is opened, or from **Settings → About → Check for updates**. When its version code is higher than the app's own, **Update to …** appears at the top of the folders list and in Settings → About. Nothing downloads until **Update now**.
+
+The APK then goes straight into an Android install session, which installs it only if it matches the SHA-256 and is signed with the same key as the installed app. The first time, Android asks the person to let Notenest install apps; it may also ask to confirm the update, though Android 12 and newer can often skip that. The app closes while it is replaced and has to be opened again by hand. Notes stay.
+
+Releases before this feature have to be updated by hand once, and pre-releases are never offered. Debug builds don't check, since they are signed with another key. A Google Play version would have to leave this out, including the `REQUEST_INSTALL_PACKAGES` permission.
 
 ## Features
 
@@ -58,7 +68,7 @@ While approved and switched on, with a live session (the build has `notesApiBase
 No local Android toolchain is required.
 
 - **CI** (`.github/workflows/ci.yml`) runs the unit tests and builds a debug APK on every push to `main` and on every pull request. The APK is uploaded as the `notes-debug-apk` artifact on the run.
-- **Release** (`.github/workflows/release.yml`) runs when a tag like `v0.2.0` is pushed. It builds `Notenest-0.2.0-android.apk` and publishes a GitHub Release with it. Running it by hand from the Actions tab builds the APK without publishing.
+- **Release** (`.github/workflows/release.yml`) runs when a tag like `v0.2.0` is pushed. It builds `Notenest-0.2.0-android.apk` and publishes a GitHub Release with it and the `latest.json` that installed apps read. Running it by hand from the Actions tab builds the APK without publishing.
 
 ```sh
 git tag v0.1.0
