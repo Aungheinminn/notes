@@ -1,6 +1,7 @@
 package com.aungheinmin.notes
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
@@ -27,6 +28,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aungheinmin.notes.data.AppLanguage
 import com.aungheinmin.notes.data.DEFAULT_FOLDER_ID
+import com.aungheinmin.notes.data.DEFAULT_FOLDER_NAME
 import com.aungheinmin.notes.data.NoteColor
 import com.aungheinmin.notes.data.PinMode
 import com.aungheinmin.notes.data.Settings
@@ -43,7 +45,11 @@ import com.aungheinmin.notes.ui.UpdateDialog
 import com.aungheinmin.notes.ui.theme.LocalNoteColors
 import com.aungheinmin.notes.ui.theme.isDarkTheme
 import com.aungheinmin.notes.ui.theme.NotesTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.Serializable
 import java.util.Locale
 import java.util.UUID
@@ -97,6 +103,43 @@ private fun List<Screen>.relocked(): List<Screen> {
 class MainActivity : ComponentActivity() {
     private lateinit var startLanguage: AppLanguage
 
+    /** A note to open from outside the app; [noteId] null starts a new one. */
+    private class NoteRequest(val noteId: Long?)
+
+    private val requested = MutableStateFlow<NoteRequest?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    private fun handle(intent: Intent) {
+        // Reopened from Recents, a finished window is started with its first intent again, which has been dealt with.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        when (intent.action) {
+            EntryActivity.ACTION_NEW_NOTE -> requested.value = NoteRequest(null)
+            EntryActivity.ACTION_SAVE_SHARED -> saveShared(intent.getStringExtra(EntryActivity.EXTRA_BODY))
+        }
+    }
+
+    private fun saveShared(body: String?) {
+        if (body.isNullOrBlank()) {
+            Toast.makeText(this, R.string.nothing_to_save, Toast.LENGTH_LONG).show()
+            return
+        }
+        val repository = (application as NotesApp).repository
+        // In the app's scope: closing the window must not lose what was shared.
+        repository.scope.launch {
+            val id = repository.createNote(DEFAULT_FOLDER_ID, body)
+            requested.value = NoteRequest(id)
+            val folder = repository.folderSummaries().first().firstOrNull { it.id == DEFAULT_FOLDER_ID }?.name ?: DEFAULT_FOLDER_NAME
+            withContext(Dispatchers.Main) {
+                val name = if (folder == DEFAULT_FOLDER_NAME) getString(R.string.notes) else folder
+                Toast.makeText(this@MainActivity, getString(R.string.saved_in_folder, name), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     override fun attachBaseContext(newBase: Context) {
         startLanguage = Settings.language(newBase)
         val tag = startLanguage.tag
@@ -129,6 +172,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) handle(intent)
         enableEdgeToEdge()
         val app = application as NotesApp
         val repository = app.repository
@@ -165,6 +209,13 @@ class MainActivity : ComponentActivity() {
                     restore = { it.relocked() },
                 ),
             ) { mutableStateOf<List<Screen>>(listOf(Screen.Folders)) }
+            val request by requested.collectAsStateWithLifecycle()
+            LaunchedEffect(request) {
+                val r = request ?: return@LaunchedEffect
+                requested.value = null
+                // From the home screen up, so nothing locked stays open underneath. A note that was open saves as it closes.
+                stack = listOf(Screen.Folders, Screen.Editor(UUID.randomUUID().toString(), r.noteId, DEFAULT_FOLDER_ID))
+            }
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
                 if (!isChangingConfigurations) stack = stack.relocked()
             }

@@ -340,4 +340,11 @@
     <string name="update_downloading">Downloading… %1$d%%</string>
     <string name="update_installing">Installing…</string>
     <string name="update_failed">Couldn’t update. Try again later.</string>
+    <string name="find_in_note">Find in note</string>
+    <string name="find_previous">Previous match</string>
+    <string name="find_next">Next match</string>
+    <string name="find_count">%1$d of %2$d</string>
+    <string name="find_none">No matches</string>
+    <string name="saved_in_folder">Saved in your %1$s folder</string>
+    <string name="nothing_to_save">There was no text to save</string>
 </resources>

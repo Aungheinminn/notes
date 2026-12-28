@@ -54,6 +54,9 @@ Releases before this feature have to be updated by hand once, and pre-releases a
 - Pin, move and delete from a long-press on a note, or from the editor toolbar.
 - Priority sync: while sync is on, long-press a note to add it to the Priority sync list, or remove it. Notes in it reach the server before the others, and the list is the same on every phone on the account. A locked note leaves the list until it is unlocked.
 - Search within a folder or across all notes.
+- Find in note: the magnifier at the bottom right of an open note lights up every match and steps through them. The keyboard's search key, or touching the note, puts the keyboard away and keeps the search; editing hides the bar until it's done; only the ✕ or leaving the note ends it.
+- Share text or a link from another app to Notenest and it becomes a note in the Notes folder, open for editing.
+- Long-press the app icon for New Note, or add the New Note button to Quick Settings.
 - Recently Deleted keeps notes for 30 days.
 - Web addresses in a note become links as you type or paste them. Tap one while not editing to open it.
 - Type a sum such as `3+4=` and the answer shows after the caret; press space to add it. The sum has to start the line or follow a space.

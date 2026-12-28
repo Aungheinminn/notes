@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 object NotesIcons {
     val Back by lazy { outline("Back", "M20 12H4", "m10 6-6 6 6 6") }
     val Chevron by lazy { outline("Chevron", "m9 18 6-6-6-6") }
+    val Up by lazy { outline("Up", "m18 15-6-6-6 6") }
+    val Down by lazy { outline("Down", "m6 9 6 6 6-6") }
     val Check by lazy { outline("Check", "M20 6 9 17l-5-5") }
     val CheckBold by lazy { outline("CheckBold", "M20 6 9 17l-5-5", width = 3f) }
     val Close by lazy { outline("Close", "M18 6 6 18", "m6 6 12 12") }

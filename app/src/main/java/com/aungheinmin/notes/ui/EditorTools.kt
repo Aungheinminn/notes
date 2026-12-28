@@ -1,5 +1,6 @@
 package com.aungheinmin.notes.ui
 
+import android.view.inputmethod.EditorInfo
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -25,6 +26,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,6 +109,104 @@ fun EditorToolbar(
         }
         ToolbarButton(onClick = onDrawing) {
             Icon(NotesIcons.Nib, contentDescription = stringResource(R.string.drawing), tint = accent)
+        }
+    }
+}
+
+/** Opens [FindBar]; it sits across from the toolbar while the note is only being read. */
+@Composable
+fun FindButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .padding(end = 12.dp, top = 6.dp, bottom = 8.dp)
+            .size(44.dp)
+            .floatingPill()
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(NotesIcons.Search, contentDescription = stringResource(R.string.find_in_note), tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/**
+ * Find in note, in the toolbar's place. [current] counts from 0. The keyboard's search key only puts the keyboard
+ * away; [onClose] is what ends the search. [focus] brings the keyboard up once, and is reported back through
+ * [onFocused].
+ */
+@Composable
+fun FindBar(
+    query: String,
+    onQuery: (String) -> Unit,
+    current: Int,
+    count: Int,
+    onStep: (Int) -> Unit,
+    onClose: () -> Unit,
+    controller: PlatformTextInputController,
+    focus: Boolean,
+    onFocused: () -> Unit,
+    onFocusChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    LaunchedEffect(focus) {
+        if (!focus) return@LaunchedEffect
+        withFrameNanos {}
+        controller.focus()
+        onFocused()
+    }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
+            .height(44.dp)
+            .floatingPill()
+            .border(1.5.dp, accent.copy(alpha = 0.55f), CircleShape)
+            .padding(start = 14.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(NotesIcons.Search, contentDescription = null, tint = accent, modifier = Modifier.padding(end = 8.dp).size(20.dp))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (query.isEmpty()) {
+                Text(stringResource(R.string.find_in_note), style = MaterialTheme.typography.bodyLarge, color = muted, maxLines = 1)
+            }
+            PlatformTextInput(
+                value = query,
+                onValueChange = { if (it != query) onQuery(it) },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorColor = accent,
+                imeAction = EditorInfo.IME_ACTION_SEARCH,
+                onImeAction = controller::clearFocus,
+                onFocusChange = onFocusChange,
+                controller = controller,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (query.isNotBlank()) {
+            Text(
+                if (count == 0) stringResource(R.string.find_none) else stringResource(R.string.find_count, current + 1, count),
+                style = MaterialTheme.typography.labelMedium,
+                color = muted,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 6.dp),
+            )
+        }
+        if (query.isBlank() || count > 0) {
+            val tint = if (count > 0) accent else muted.copy(alpha = 0.45f)
+            IconButton(onClick = { onStep(-1) }, enabled = count > 0, modifier = Modifier.size(36.dp)) {
+                Icon(NotesIcons.Up, contentDescription = stringResource(R.string.find_previous), tint = tint, modifier = Modifier.size(22.dp))
+            }
+            IconButton(onClick = { onStep(1) }, enabled = count > 0, modifier = Modifier.size(36.dp)) {
+                Icon(NotesIcons.Down, contentDescription = stringResource(R.string.find_next), tint = tint, modifier = Modifier.size(22.dp))
+            }
+        }
+        IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+            Icon(
+                NotesIcons.Close,
+                contentDescription = stringResource(R.string.close_search),
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }

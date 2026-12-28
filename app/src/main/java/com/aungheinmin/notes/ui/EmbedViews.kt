@@ -101,6 +101,8 @@ fun TableBlockView(
     onAddColumn: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Cells that match what is being looked for, and whether each is the match being shown. */
+    found: Map<Pair<Int, Int>, Boolean> = emptyMap(),
 ) {
     val lineColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
     val shape = RoundedCornerShape(8.dp)
@@ -134,6 +136,7 @@ fun TableBlockView(
                                 lastColumn = c == table.columnCount - 1,
                                 active = active,
                                 lineColor = lineColor,
+                                found = found[r to c],
                                 requester = requesters.getOrPut(r to c) { FocusRequester() },
                                 onFocus = { onCellFocus(r, c, it) },
                                 onText = { onCellText(r, c, it) },
@@ -176,6 +179,7 @@ private fun TableCell(
     lastColumn: Boolean,
     active: Boolean,
     lineColor: Color,
+    found: Boolean?,
     requester: FocusRequester,
     onFocus: (Boolean) -> Unit,
     onText: (String) -> Unit,
@@ -196,6 +200,7 @@ private fun TableCell(
             .drawBehind {
                 val line = 1.dp.toPx()
                 if (wash) drawRect(accent.copy(alpha = 0.07f))
+                if (found != null) drawRect(FindMark.copy(alpha = if (found) FIND_CURRENT_ALPHA else FIND_ALPHA))
                 if (!lastColumn) drawRect(lineColor, Offset(size.width - line, 0f), Size(line, size.height))
                 if (!lastRow) drawRect(lineColor, Offset(0f, size.height - line), Size(size.width, line))
                 if (focused) {

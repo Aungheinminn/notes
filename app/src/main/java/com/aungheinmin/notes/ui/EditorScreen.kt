@@ -90,6 +90,7 @@ import com.aungheinmin.notes.data.DrawingBlock
 import com.aungheinmin.notes.data.EditHistory
 import com.aungheinmin.notes.data.EditKind
 import com.aungheinmin.notes.data.Embed
+import com.aungheinmin.notes.data.FindHit
 import com.aungheinmin.notes.data.InkColor
 import com.aungheinmin.notes.data.LineStyle
 import com.aungheinmin.notes.data.ListKind
@@ -109,6 +110,7 @@ import com.aungheinmin.notes.data.calcResult
 import com.aungheinmin.notes.data.linkUrl
 import com.aungheinmin.notes.data.changeIndent
 import com.aungheinmin.notes.data.docJsonOrNull
+import com.aungheinmin.notes.data.find
 import com.aungheinmin.notes.data.formatState
 import com.aungheinmin.notes.data.insertEmbed
 import com.aungheinmin.notes.data.lineAfterEmbed
@@ -288,6 +290,26 @@ fun EditorScreen(
     var keyboardHeight by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(imeHeight) { if (imeHeight > keyboardHeight) keyboardHeight = imeHeight }
 
+    // Editing hides the bar but not the matches: it is only off once closed, so a word can be fixed and the next found.
+    var finding by rememberSaveable { mutableStateOf(false) }
+    var findQuery by rememberSaveable { mutableStateOf("") }
+    var findIndex by rememberSaveable { mutableIntStateOf(0) }
+    var findSteps by remember { mutableIntStateOf(0) }
+    var findFocus by remember { mutableStateOf(false) }
+    var findFocused by remember { mutableStateOf(false) }
+    val findInput = remember { PlatformTextInputController() }
+    val hits = remember(value.doc, findQuery, finding) { if (finding) value.doc.find(findQuery) else emptyList() }
+    val hitIndex = findIndex.coerceIn(0, maxOf(0, hits.lastIndex))
+    val hit = hits.getOrNull(hitIndex)
+    val findBarShown = finding && loaded && !editing
+    val stopFinding = {
+        findInput.clearFocus()
+        finding = false
+        findQuery = ""
+        findIndex = 0
+    }
+    BackHandler(enabled = findBarShown, onBack = stopFinding)
+
     BackHandler(enabled = panelOpen) {
         panelOpen = false
         endEditing()
@@ -350,6 +372,30 @@ fun EditorScreen(
             bringIntoView.bringIntoView(Rect(rect.left, rect.top - margin, rect.right, rect.bottom + margin))
         }
     }
+
+    suspend fun scrollToHit() {
+        // As for the caret, the new layout has to be there first.
+        withFrameNanos {}
+        withFrameNanos {}
+        val rect = when (hit) {
+            is FindHit.Text -> editor.rangeRect(hit.range)
+            is FindHit.Cell -> {
+                val table = embedAt(hit.embed) as? TableBlock
+                val block = embedLines.getOrNull(hit.embed)?.let(editor::lineRect)
+                if (table == null || block == null) null else {
+                    val row = block.height / table.rowCount
+                    Rect(block.left, block.top + row * hit.row, block.right, block.top + row * (hit.row + 1))
+                }
+            }
+            null -> null
+        } ?: return
+        val margin = with(density) { CaretMargin.toPx() }
+        bringIntoView.bringIntoView(Rect(rect.left, rect.top - margin, rect.right, rect.bottom + margin + with(density) { ToolbarRoom.toPx() }))
+    }
+
+    LaunchedEffect(findQuery, findSteps, finding) { if (findBarShown) scrollToHit() }
+    // The keyboard coming up can cover the match. Its going away must not scroll: that is someone starting to read.
+    LaunchedEffect(imeHeight) { if (findBarShown && findFocused) scrollToHit() }
 
     fun undo() {
         history.undo()?.let {
@@ -730,6 +776,10 @@ fun EditorScreen(
                                     view.linksOpen = linksOpen
                                     view.flashLines = flashLines
                                     view.flashAlpha = flashAlpha.value
+                                    view.found = hits.mapNotNull { (it as? FindHit.Text)?.range }
+                                    view.foundCurrent = (hit as? FindHit.Text)?.range
+                                    view.holdTouches = findBarShown && findFocused
+                                    view.onHeldTouch = findInput::clearFocus
                                     view.onTextInput = { text, start, end -> onTextInput(text, start, end) }
                                     view.onSelection = { start, end ->
                                         if (start != value.selectionStart || end != value.selectionEnd) value = value.withSelection(start, end)
@@ -785,6 +835,8 @@ fun EditorScreen(
                                                 onAddRow = { addRow(ordinal) },
                                                 onAddColumn = { addColumn(ordinal) },
                                                 onDelete = { deleteEmbed(ordinal, context.getString(R.string.table_deleted)) },
+                                                found = hits.filterIsInstance<FindHit.Cell>().filter { it.embed == ordinal }
+                                                    .associate { (it.row to it.column) to (it == hit) },
                                             )
                                             is DrawingBlock -> DrawingBlockView(
                                                 drawing = embed,
@@ -826,7 +878,27 @@ fun EditorScreen(
                         Spacer(Modifier.height(toolbarRoom))
                     }
                 }
-                if (toolbarShown) {
+                if (findBarShown) {
+                    FindBar(
+                        query = findQuery,
+                        onQuery = {
+                            findQuery = it
+                            findIndex = 0
+                        },
+                        current = hitIndex,
+                        count = hits.size,
+                        onStep = { by ->
+                            findIndex = (hitIndex + by).mod(hits.size)
+                            findSteps++
+                        },
+                        onClose = stopFinding,
+                        controller = findInput,
+                        focus = findFocus,
+                        onFocused = { findFocus = false },
+                        onFocusChange = { findFocused = it },
+                        modifier = Modifier.align(Alignment.BottomStart),
+                    )
+                } else if (toolbarShown) {
                     EditorToolbar(
                         onFormat = onFormat,
                         onChecklist = onChecklist,
@@ -836,6 +908,15 @@ fun EditorScreen(
                         compact = !imeVisible,
                         modifier = Modifier.align(Alignment.BottomStart),
                     )
+                    if (!editing && !finding && value.doc.text.isNotBlank()) {
+                        FindButton(
+                            onClick = {
+                                finding = true
+                                findFocus = true
+                            },
+                            modifier = Modifier.align(Alignment.BottomEnd),
+                        )
+                    }
                 }
             }
             if (panelOpen) {
