@@ -155,6 +155,26 @@ class BackupMergeTest {
     }
 
     @Test
+    fun pinningOnOnePhoneAndEditingOnTheOtherAddsNoCopy() = runBlocking {
+        val a = phone("a.db")
+        val id = a.repository.createNote(DEFAULT_FOLDER_ID, "Plan")
+        val b = phone("b.db")
+        b.backups.restore(a.backups.snapshot(null), RestoreMode.MERGE, 0)
+
+        a.now = 3_000
+        a.repository.setPinned(id, true)
+        b.now = 2_000
+        b.repository.saveContent(b.notes().single().id, "Plan from B", null)
+        val summary = a.backups.restore(b.backups.snapshot(null), RestoreMode.MERGE, lastSyncAt = 1_000)
+
+        assertEquals(RestoreSummary(added = 0, updated = 1, conflicts = 0), summary)
+        val note = a.notes().single()
+        assertEquals("Plan from B", note.body)
+        assertTrue(note.pinned)
+        assertEquals(2_000L, note.updatedAt)
+    }
+
+    @Test
     fun aDeleteOnOnePhoneReachesTheOther() = runBlocking {
         val a = phone("a.db")
         val id = a.repository.createNote(DEFAULT_FOLDER_ID, "Plan")

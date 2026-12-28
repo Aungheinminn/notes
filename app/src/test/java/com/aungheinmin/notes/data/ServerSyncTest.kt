@@ -12,10 +12,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
 
 class FakeSettings : SyncedSettings {
     val values = mutableMapOf<String, Any>(Settings.SYNC_THEME to "SYSTEM", Settings.SYNC_GROUP_BY_DATE to true)
@@ -224,6 +226,132 @@ class ServerSyncTest {
 
         assertEquals(setOf("Note from A", "Note from B"), b.bodies())
         assertEquals(setOf("Note from A", "Note from B"), a.bodies())
+    }
+
+    /** Two phones that both have the one note "Note", last synced at 2000. */
+    private suspend fun phonesWithOneNote(): Pair<Phone, Phone> {
+        val a = phone("a")
+        a.repository.createNote(DEFAULT_FOLDER_ID, "Note")
+        a.sync()
+        val b = phone("b")
+        a.phone.now = 2_000
+        b.phone.now = 2_000
+        b.sync()
+        a.sync()
+        return a to b
+    }
+
+    private suspend fun Phone.only(): Note = phone.notes().single()
+
+    @Test
+    fun pinningHereAfterAnEditThereIsOneNoteWithBoth() = runBlocking {
+        val (a, b) = phonesWithOneNote()
+        b.phone.now = 5_000
+        b.repository.saveContent(b.only().id, "Note from B", null)
+        b.sync()
+        a.phone.now = 6_000
+        a.repository.setPinned(a.only().id, true)
+        a.sync()
+        b.phone.now = 7_000
+        b.sync()
+
+        for (p in listOf(a, b)) {
+            assertEquals(listOf("Note from B" to true), p.phone.notes().map { it.body to it.pinned })
+            assertFalse(p.info().hasChanges)
+        }
+    }
+
+    @Test
+    fun pinningHereBeforeAnEditThereAddsNoCopy() = runBlocking {
+        val (a, b) = phonesWithOneNote()
+        a.phone.now = 4_000
+        a.repository.setPinned(a.only().id, true)
+        b.phone.now = 5_000
+        b.repository.saveContent(b.only().id, "Note from B", null)
+        b.sync()
+        a.phone.now = 6_000
+        a.sync()
+
+        assertEquals(listOf("Note from B"), a.phone.notes().map { it.body })
+    }
+
+    @Test
+    fun anUploadWhoseAnswerWasLostIsNotAConflictWithLaterEdits() = runBlocking {
+        val (a, _) = phonesWithOneNote()
+        a.phone.now = 5_000
+        a.repository.setPinned(a.only().id, true)
+        a.repository.saveContent(a.only().id, "First edit", null)
+        server.afterStoring = { if (it.notes.isNotEmpty()) throw IOException("connection lost") }
+        try {
+            a.sync()
+            fail("The sync should have failed")
+        } catch (e: IOException) {
+            server.afterStoring = {}
+        }
+        a.phone.now = 6_000
+        a.repository.saveContent(a.only().id, "Second edit", null)
+        a.sync()
+
+        assertEquals(listOf("Second edit"), a.phone.notes().map { it.body })
+        assertEquals(listOf("Second edit"), server.notes.map { it.body })
+    }
+
+    @Test
+    fun typingWhileASyncRunsKeepsOneNote() = runBlocking {
+        val (a, _) = phonesWithOneNote()
+        a.phone.now = 5_000
+        a.repository.saveContent(a.only().id, "First edit", null)
+        server.afterStoring = {
+            if (it.notes.isNotEmpty()) {
+                server.afterStoring = {}
+                a.phone.now = 5_500
+                a.repository.saveContent(a.only().id, "Second edit", null)
+            }
+        }
+        a.sync()
+
+        assertEquals(listOf("Second edit"), a.phone.notes().map { it.body })
+        assertTrue(a.info().hasChanges)
+        a.sync()
+        assertEquals(listOf("Second edit"), server.notes.map { it.body })
+    }
+
+    @Test
+    fun aPhoneWhoseClockIsAheadDoesNotMakeCopiesOnTheOther() = runBlocking {
+        val (a, b) = phonesWithOneNote()
+        b.phone.now = 9_000
+        b.repository.saveContent(b.only().id, "First edit", null)
+        b.sync()
+        a.phone.now = 3_000
+        a.sync()
+        b.phone.now = 9_500
+        b.repository.saveContent(b.only().id, "Second edit", null)
+        b.sync()
+        a.phone.now = 3_500
+        a.sync()
+
+        assertEquals(listOf("Second edit"), a.phone.notes().map { it.body })
+    }
+
+    @Test
+    fun anEditThatReachesTheServerJustBeforeThisPhonesIsStillKept() = runBlocking {
+        val (a, b) = phonesWithOneNote()
+        a.phone.now = 5_000
+        a.repository.saveContent(a.only().id, "Note from A", null)
+        b.phone.now = 6_000
+        b.repository.saveContent(b.only().id, "Note from B", null)
+        server.beforeStoring = {
+            if (it.notes.isNotEmpty()) {
+                server.beforeStoring = {}
+                b.sync()
+            }
+        }
+        a.sync()
+        b.sync()
+        a.sync()
+
+        assertEquals(setOf("Note from A", "Note from B"), a.bodies())
+        assertEquals(setOf("Note from A", "Note from B"), b.bodies())
     }
 
     @Test
