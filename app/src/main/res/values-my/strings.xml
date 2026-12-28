@@ -331,4 +331,11 @@
     <string name="update_downloading">ဒေါင်းလုဒ်လုပ်နေပါသည်… %1$d%%</string>
     <string name="update_installing">ထည့်သွင်းနေပါသည်…</string>
     <string name="update_failed">အပ်ဒိတ်လုပ်၍မရပါ။ နောက်မှ ထပ်စမ်းပါ။</string>
+    <string name="find_in_note">မှတ်စုထဲတွင် ရှာရန်</string>
+    <string name="find_previous">ရှေ့တစ်ခု</string>
+    <string name="find_next">နောက်တစ်ခု</string>
+    <string name="find_count">%1$d / %2$d</string>
+    <string name="find_none">မတွေ့ပါ</string>
+    <string name="saved_in_folder">%1$s ဖိုင်တွဲတွင် သိမ်းပြီးပါပြီ</string>
+    <string name="nothing_to_save">သိမ်းရန် စာသားမရှိပါ</string>
 </resources>

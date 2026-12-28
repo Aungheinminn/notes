@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_note"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_new_note"
+        android:shortcutShortLabel="@string/new_note_row">
+        <intent
+            android:action="com.aungheinmin.notes.NEW_NOTE"
+            android:targetPackage="com.aungheinmin.notes"
+            android:targetClass="com.aungheinmin.notes.EntryActivity" />
+    </shortcut>
+</shortcuts>

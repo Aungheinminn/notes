@@ -29,12 +29,15 @@ import android.text.style.UnderlineSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.ViewTreeObserver
 import android.view.ViewConfiguration
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -74,6 +77,17 @@ class RichEditorController {
 
     fun showKeyboard() {
         val v = view ?: return
+        if (!v.hasWindowFocus()) {
+            // Opened from a shortcut or a tile, the window gets focus late, and asking before then shows nothing.
+            v.viewTreeObserver.addOnWindowFocusChangeListener(object : ViewTreeObserver.OnWindowFocusChangeListener {
+                override fun onWindowFocusChanged(hasFocus: Boolean) {
+                    if (!hasFocus) return
+                    v.viewTreeObserver.removeOnWindowFocusChangeListener(this)
+                    if (v.hasFocus()) showKeyboard()
+                }
+            })
+            return
+        }
         v.post { v.context.getSystemService(InputMethodManager::class.java)?.showSoftInput(v, 0) }
     }
 
@@ -88,6 +102,13 @@ class RichEditorController {
 
     /** The caret at [offset], in the view's own coordinates. */
     fun caretRect(offset: Int): Rect? = view?.caretRect(offset)
+
+    /** Around the text from the first to the last character of [range]. */
+    fun rangeRect(range: IntRange): Rect? {
+        val from = caretRect(range.first) ?: return null
+        val to = caretRect(range.last) ?: return null
+        return Rect(minOf(from.left, to.left), from.top, maxOf(from.right, to.right), to.bottom)
+    }
 
     fun lineRect(line: Int): Rect? = view?.lineRect(line)
 
@@ -116,6 +137,27 @@ class RichEditText(context: Context) : EditText(context) {
     var titleHint = ""
     var calcAnswer: String? = null
     var flashLines: IntRange? = null
+
+    /** Matches for what is being looked for, and the one being shown. */
+    var found: List<IntRange> = emptyList()
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+    var foundCurrent: IntRange? = null
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    /** While true, touching the note only calls [onHeldTouch]: no caret, no box ticked and no link opened. */
+    var holdTouches = false
+    var onHeldTouch: (() -> Unit)? = null
+    private var held = false
     var flashAlpha = 0f
         set(value) {
             if (field != value) {
@@ -390,6 +432,7 @@ class RichEditText(context: Context) : EditText(context) {
             canvas.translate(totalPaddingLeft.toFloat(), totalPaddingTop.toFloat())
             look.rule?.let { drawRuledLines(canvas, layout, it) }
             drawFlash(canvas, layout, look)
+            drawFound(canvas, layout)
             drawLineDecorations(canvas, layout, look)
             drawTitleHint(canvas, layout, look)
             drawCalcHint(canvas, layout, look)
@@ -460,6 +503,34 @@ class RichEditText(context: Context) : EditText(context) {
         rect.set(-pad, top, layout.width + pad, bottom)
         val radius = px(6.dp)
         canvas.drawRoundRect(rect, radius, radius, drawPaint)
+    }
+
+    private fun drawFound(canvas: Canvas, layout: Layout) {
+        val pad = px(2.dp)
+        val radius = px(4.dp)
+        for (range in found) {
+            if (range.last >= doc.text.length) continue
+            val current = range == foundCurrent
+            val size = with(density) { scaledLook(doc.effectiveStyle(doc.lineAt(range.first))).size.toPx() }
+            val first = layout.getLineForOffset(range.first)
+            val last = layout.getLineForOffset(range.last)
+            for (l in first..last) {
+                val from = if (l == first) layout.getPrimaryHorizontal(range.first) else layout.getLineLeft(l)
+                val end = range.last + 1
+                val to = if (l == last && layout.getLineForOffset(end) == l) layout.getPrimaryHorizontal(end) else layout.getLineRight(l)
+                val baseline = layout.getLineBaseline(l).toFloat()
+                rect.set(minOf(from, to) - pad, baseline - size * 1.05f, maxOf(from, to) + pad, baseline + size * 0.4f)
+                drawPaint.style = Paint.Style.FILL
+                drawPaint.color = FindMark.copy(alpha = if (current) FIND_CURRENT_ALPHA else FIND_ALPHA).toArgb()
+                canvas.drawRoundRect(rect, radius, radius, drawPaint)
+                if (current) {
+                    drawPaint.style = Paint.Style.STROKE
+                    drawPaint.strokeWidth = px(1.5.dp)
+                    drawPaint.color = FindMark.toArgb()
+                    canvas.drawRoundRect(rect, radius, radius, drawPaint)
+                }
+            }
+        }
     }
 
     private fun drawLineDecorations(canvas: Canvas, layout: Layout, look: EditorLook) {
@@ -607,6 +678,11 @@ class RichEditText(context: Context) : EditText(context) {
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val x = event.x - totalPaddingLeft
         val y = event.y - totalPaddingTop + scrollY
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            held = holdTouches
+            if (held) onHeldTouch?.invoke()
+        }
+        if (held) return true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
@@ -698,5 +774,8 @@ private fun withAlpha(color: Int, alpha: Float): Int =
     ((color ushr 24) * alpha).roundToInt().coerceIn(0, 255) shl 24 or (color and 0xFFFFFF)
 
 private val CaretInset = 9.dp
+internal val FindMark = Color(0xFFD0A215)
+internal const val FIND_ALPHA = 0.4f
+internal const val FIND_CURRENT_ALPHA = 0.65f
 internal val TextPaddingH = 20.dp
 internal val TextPaddingV = 4.dp

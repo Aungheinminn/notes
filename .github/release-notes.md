@@ -1,10 +1,10 @@
 ## What's new
 
-**No more duplicated notes after a sync or backup:** a note could end up twice, most visibly under Pinned, although you had only changed it on one phone. It could happen after signing out and back in, or when the app was closed in the middle of a sync. If you really edit the same note on two devices, both texts are still kept.
+**Save to Notenest from other apps:** tap Share in your browser or a chat app and pick Notenest. The text or link becomes a new note in your Notes folder, open so you can add to it.
 
-Copies made before this version stay where they are. Open both before deleting one, in case the text differs.
+**Find in note:** open a note and tap the magnifier at the bottom right. Every match lights up, and the arrows go from one to the next. Tap search on the keyboard, or touch the note, to put the keyboard away and keep the search. You can edit a word and carry on to the next match; ✕ ends the search.
 
-**New look for the buttons:** New Folder and Settings share one blue pill at the top of Folders, the same blue in light and dark mode as the round new-note button. The search bar has a blue magnifier.
+**New Note shortcut:** hold the Notenest icon on your home screen and tap New Note. You can also add a New Note button to the panel you swipe down from the top of the screen: open the panel, tap the pencil to edit it, and drag New Note in.
 
 ## Install
 
