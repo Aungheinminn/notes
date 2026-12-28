@@ -41,6 +41,9 @@ interface SyncDao {
     @Query("DELETE FROM synced WHERE kind = :kind AND uid = :uid")
     suspend fun dropSynced(kind: String, uid: String)
 
+    @Query("DELETE FROM synced WHERE kind = :kind")
+    suspend fun dropSyncedKind(kind: String)
+
     @Query("DELETE FROM synced")
     suspend fun clearSynced()
 
