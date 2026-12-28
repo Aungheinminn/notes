@@ -18,6 +18,10 @@ import androidx.compose.ui.unit.TextUnit
 import com.aungheinmin.notes.R
 import com.aungheinmin.notes.data.ThemeMode
 
+/** The filled buttons on the lists keep the dark theme's blue in light mode too, so they look the same in both. */
+val ButtonBlue = Color(0xFF66A0C8)
+val OnButtonBlue = Color.Black
+
 private val LightScheme = lightColorScheme(
     primary = Color(0xFF205EA6),
     onPrimary = Color.White,
@@ -38,8 +42,8 @@ private val LightScheme = lightColorScheme(
 
 private val DarkScheme = darkColorScheme(
     // A step lighter than the light-mode blue so it stays readable on the near-black cards.
-    primary = Color(0xFF66A0C8),
-    onPrimary = Color.Black,
+    primary = ButtonBlue,
+    onPrimary = OnButtonBlue,
     background = Color.Black,
     onBackground = Color(0xFFF2F2F7),
     surface = Color.Black,

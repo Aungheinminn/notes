@@ -202,16 +202,17 @@ fun SearchBottomBar(
             .weight(1f)
             .height(BottomControlSize)
             .floatingPill()
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f), CircleShape)
         if (onSearchClick != null) {
             Row(
-                pill.clickable(onClick = onSearchClick).padding(horizontal = 14.dp),
+                pill.clickable(onClick = onSearchClick).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SearchPlaceholder()
             }
         } else {
             Row(
-                pill.padding(start = 14.dp, end = 4.dp),
+                pill.padding(start = 16.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SearchIcon()
@@ -323,8 +324,8 @@ private fun SearchIcon() {
     Icon(
         NotesIcons.Search,
         contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(end = 6.dp).size(24.dp),
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(end = 8.dp).size(24.dp),
     )
 }
 

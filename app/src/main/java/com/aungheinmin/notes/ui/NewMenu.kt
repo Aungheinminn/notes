@@ -73,7 +73,9 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.aungheinmin.notes.R
+import com.aungheinmin.notes.ui.theme.ButtonBlue
 import com.aungheinmin.notes.ui.theme.LocalDarkTheme
+import com.aungheinmin.notes.ui.theme.OnButtonBlue
 
 private val MenuShape = RoundedCornerShape(24.dp)
 private val ItemShape = RoundedCornerShape(16.dp)
@@ -203,16 +205,16 @@ fun NewMenuButton(
             Modifier
                 .size(size)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
-                .shadow(8.dp, CircleShape, ambientColor = MaterialTheme.colorScheme.primary, spotColor = MaterialTheme.colorScheme.primary)
+                .shadow(8.dp, CircleShape, ambientColor = ButtonBlue, spotColor = ButtonBlue)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
+                .background(ButtonBlue),
             contentAlignment = Alignment.Center,
         ) {
             Crossfade(targetState = open, animationSpec = tween(150), label = "icon") { showClose ->
                 Icon(
                     if (showClose) NotesIcons.CloseBold else main.icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
+                    tint = OnButtonBlue,
                     modifier = Modifier.size(20.dp),
                 )
             }

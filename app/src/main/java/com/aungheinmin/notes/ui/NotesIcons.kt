@@ -46,7 +46,7 @@ object NotesIcons {
             "M6 9h6",
         )
     }
-    val Search by lazy { outline("Search", circle(11f, 11f, 8f), "m21 21-4.3-4.3") }
+    val Search by lazy { outline("Search", circle(11f, 11f, 8f), "m21 21-4.3-4.3", width = 2.3f) }
     val Palette by lazy {
         outline(
             "Palette",
