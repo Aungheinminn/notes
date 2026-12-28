@@ -91,6 +91,25 @@ class DriveMergeTest {
     }
 
     @Test
+    fun signingOutAndInAgainDoesNotCopyNotesEditedSince() = runBlocking {
+        for (restore in listOf(false, true)) {
+            val a = phone("signed-out-$restore")
+            val note = a.repository.createNote(DEFAULT_FOLDER_ID, "Plan")
+            a.repository.setPinned(note, true)
+            a.sync.backUp(drive)
+            a.sync.forgetAccount()
+            a.sync.forgetAccount()
+            a.phone.now = 2_000
+            a.repository.saveContent(note, "Plan v2", null)
+
+            if (restore) a.sync.restore(drive, RestoreMode.MERGE) else a.sync.backUp(drive)
+
+            assertEquals(listOf("Plan v2"), a.phone.notes().map { it.body })
+            drive.files.clear()
+        }
+    }
+
+    @Test
     fun thisPhonesOwnUploadsAreNotTakenForChanges() = runBlocking {
         val a = phone("a")
         a.vault.savePin("1234")
