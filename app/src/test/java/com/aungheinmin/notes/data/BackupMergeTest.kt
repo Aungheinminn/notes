@@ -175,6 +175,43 @@ class BackupMergeTest {
     }
 
     @Test
+    fun versionsThatReadTheSameAreNotKeptAsTwoNotes() = runBlocking {
+        val versions = listOf(
+            Triple("Plan\nsteps", null, "Plan\nsteps \n\n" to null),
+            Triple(
+                "Plan",
+                """{"v":1,"blocks":[{"text":"Plan","marks":[[0,4,1]]}]}""",
+                "Plan" to """{"blocks":[{"marks":[[0,4,1]],"text":"Plan"}], "v":1}""",
+            ),
+        )
+        versions.forEachIndexed { i, (body, doc, other) ->
+            val a = phone("same-a$i.db")
+            val id = a.repository.createNote(DEFAULT_FOLDER_ID, body, doc)
+            a.repository.setPinned(id, true)
+            val old = a.backups.snapshot(null)
+            a.now = 2_000
+            a.repository.saveContent(id, other.first, other.second)
+
+            val summary = a.backups.restore(old, RestoreMode.MERGE, lastSyncAt = 0)
+
+            assertEquals(RestoreSummary(0, 0, 0), summary)
+            assertEquals(listOf(other.first), a.notes().map { it.body })
+        }
+    }
+
+    @Test
+    fun aVersionWithOtherFormattingIsStillKept() = runBlocking {
+        val a = phone("a.db")
+        val id = a.repository.createNote(DEFAULT_FOLDER_ID, "Plan")
+        val old = a.backups.snapshot(null)
+        a.now = 2_000
+        a.repository.saveContent(id, "Plan", """{"v":1,"blocks":[{"text":"Plan","marks":[[0,4,1]]}]}""")
+
+        assertEquals(1, a.backups.restore(old, RestoreMode.MERGE, lastSyncAt = 0).conflicts)
+        assertEquals(2, a.notes().size)
+    }
+
+    @Test
     fun aDeleteOnOnePhoneReachesTheOther() = runBlocking {
         val a = phone("a.db")
         val id = a.repository.createNote(DEFAULT_FOLDER_ID, "Plan")

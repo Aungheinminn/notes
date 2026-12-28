@@ -102,7 +102,7 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
             if (theirs.changedAt == mine.changedAt) continue
             val theirsNewer = theirs.changedAt > mine.changedAt
             val textsDiffer = theirs.uid !in oneSided && mine.deletedAt == null && theirs.deletedAt == null &&
-                (mine.body != theirs.body || mine.doc != theirs.doc)
+                !sameText(mine, note)
             // Sealed text changes when the note is locked or gets a new key, which updatedAt doesn't show.
             val sealed = mine.locked || theirs.locked
             val bothEdited = textsDiffer &&
@@ -138,6 +138,17 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
         }
         RestoreSummary(added, updated, conflicts)
     }
+
+    /** Whether two versions read the same. Blank ends and how the formatting is written down don't show, so they don't count. */
+    private fun sameText(a: Note, b: Note): Boolean =
+        (a.body == b.body && a.doc == b.doc) || (!a.locked && !b.locked && shownLines(a) == shownLines(b))
+
+    private fun shownLines(note: Note): List<RichLine> = loadRichDoc(note.body, note.doc).lines
+        .map { line ->
+            val text = line.text.trimEnd()
+            if (line.embed != null || text.length == line.text.length) line else line.copy(text = text, marks = line.marks.take(text.length))
+        }
+        .dropLastWhile { it.embed == null && it.text.isEmpty() && it.list == null && it.check == null }
 
     /** Runs every locked note's sealed text through [transform], for when the vault's key pair changes. */
     suspend fun reseal(transform: (String) -> String) = database.withTransaction {
