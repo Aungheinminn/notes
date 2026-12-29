@@ -1,14 +1,10 @@
 ## What's new
 
-**Save to Notenest from other apps:** tap Share in your browser or a chat app and pick Notenest. The text or link becomes a new note in your Notes folder, open so you can add to it.
-
-**Find in note:** open a note and tap the magnifier at the bottom right. Every match lights up, and the arrows go from one to the next. Tap search on the keyboard, or touch the note, to put the keyboard away and keep the search. You can edit a word and carry on to the next match; ✕ ends the search.
-
-**New Note shortcut:** hold the Notenest icon on your home screen and tap New Note. You can also add a New Note button to the panel you swipe down from the top of the screen: open the panel, tap the pencil to edit it, and drag New Note in.
+**Clearer backup setting:** Automatic backup in Settings is now called Automatic Drive backup, so it's clear the backup goes to your Google Drive. It works the same as before, and your choice of how often is kept.
 
 ## Install
 
-**From 0.12.0:** tap **Update to …** at the top of Folders.
+**From 0.13.0:** tap **Update to …** at the top of Folders.
 
 **Android, any version:** download the `.apk`, open it, and allow installing from this source when asked. It installs over an earlier Notes or Notenest build without losing your notes.
 
