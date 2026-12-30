@@ -1,10 +1,12 @@
 ## What's new
 
-**Clearer backup setting:** Automatic backup in Settings is now called Automatic Drive backup, so it's clear the backup goes to your Google Drive. It works the same as before, and your choice of how often is kept.
+**Budgets:** the new wallet button gives a note a budget, for a trip or a shopping list. A bar shows how much is left, and each checklist item can show what you paid for it.
+
+What you spend is saved in Kashy, our free money app. You need [Kashy](https://github.com/Aungheinminn/Kashy/releases/latest) 0.10.0 or later. Budgets are in kyat only.
 
 ## Install
 
-**From 0.13.0:** tap **Update to …** at the top of Folders.
+**From 0.13.0 or later:** tap **Update to …** at the top of Folders.
 
 **Android, any version:** download the `.apk`, open it, and allow installing from this source when asked. It installs over an earlier Notes or Notenest build without losing your notes.
 
