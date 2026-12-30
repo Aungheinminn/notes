@@ -26,7 +26,7 @@ data class SyncLabel(val uid: String, val name: String, val changedAt: Long)
 
 /**
  * [doc] is the rich content JSON, carried as an opaque string. A non-null [deletedAt] is Recently Deleted. This app
- * always sends [priority]; it is null only when the server doesn't know it.
+ * always sends [priority] and [budget]; they are null only when the server doesn't know them.
  */
 data class SyncNote(
     val uid: String,
@@ -41,6 +41,7 @@ data class SyncNote(
     val deletedAt: Long?,
     val labelUids: List<String>,
     val priority: Boolean? = null,
+    val budget: Long? = null,
 )
 
 data class SyncDeleted(val kind: String, val uid: String, val deletedAt: Long)
@@ -137,6 +138,7 @@ data class SyncResponse(
             deletedAt = if (o.isNull("deletedAt")) null else o.getLong("deletedAt"),
             labelUids = o.optJSONArray("labelUids")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty(),
             priority = if (o.isNull("priority")) null else o.getBoolean("priority"),
+            budget = if (o.isNull("budget")) null else o.getLong("budget").coerceAtLeast(0),
         )
 
         private fun JSONObject.objects(name: String): List<JSONObject> {
@@ -172,6 +174,7 @@ internal fun SyncNote.toJson(): JSONObject = JSONObject()
     .put("deletedAt", deletedAt ?: JSONObject.NULL)
     .put("labelUids", JSONArray(labelUids))
     .apply { priority?.let { put("priority", it) } }
+    .apply { budget?.let { put("budget", it) } }
 
 internal fun SyncDeleted.toJson(): JSONObject = JSONObject().put("kind", kind).put("uid", uid).put("deletedAt", deletedAt)
 

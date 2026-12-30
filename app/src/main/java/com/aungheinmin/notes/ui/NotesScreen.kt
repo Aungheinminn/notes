@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aungheinmin.notes.R
+import com.aungheinmin.notes.data.Kashy
 import com.aungheinmin.notes.data.Note
 import com.aungheinmin.notes.data.NoteColor
 import com.aungheinmin.notes.data.NoteSort
@@ -78,6 +79,7 @@ import java.time.ZoneId
 @Composable
 fun NotesScreen(
     repository: NotesRepository,
+    kashy: Kashy,
     folderId: Long?,
     labelId: Long?,
     sort: NoteSort,
@@ -419,7 +421,17 @@ fun NotesScreen(
                 repository.scope.launch { repository.setPinned(note.id, !note.pinned) }
             },
             onMove = { moving = note.id },
-            onDelete = { repository.scope.launch { repository.delete(listOf(note.id)) } },
+            onDelete = {
+                repository.scope.launch { repository.delete(listOf(note.id)) }
+                screenScope.launch {
+                    val payments = kashy.paymentCount(note)
+                    if (payments > 0) {
+                        announce(context.resources.getQuantityString(R.plurals.note_deleted_payments, payments, payments)) {
+                            repository.scope.launch { repository.restore(listOf(note.id)) }
+                        }
+                    }
+                }
+            },
             onLabels = { labelsFor = note.id },
             onToggleLock = {
                 val id = note.id

@@ -32,6 +32,8 @@ data class BackupNote(
     val labels: List<String>,
     /** Null when it came from an app version that didn't know priority notes; a merge then keeps this phone's mark. */
     val priority: Boolean? = null,
+    /** As in [Note.budget]; null when it came from an app version that didn't know budgets, as for [priority]. */
+    val budget: Long? = null,
 )
 
 /**
@@ -92,7 +94,9 @@ data class Backup(
         exportedAt = 0,
         folders = folders.sortedBy { it.uid },
         labels = labels.sortedBy { it.uid },
-        notes = notes.sortedBy { it.uid }.map { it.copy(labels = it.labels.sorted(), priority = it.priority.takeIf { p -> p == true }) },
+        notes = notes.sortedBy { it.uid }.map {
+            it.copy(labels = it.labels.sorted(), priority = it.priority.takeIf { p -> p == true }, budget = it.budget.takeIf { b -> b != 0L })
+        },
     )
 
     fun toJson(): String = JSONObject()
@@ -156,6 +160,7 @@ data class Backup(
             .put("deletedAt", deletedAt ?: JSONObject.NULL)
             .put("labels", JSONArray(labels))
             .apply { priority?.let { put("priority", it) } }
+            .apply { budget?.let { put("budget", it) } }
 
         private fun noteFromJson(o: JSONObject) = BackupNote(
             uid = o.getString("uid"),
@@ -171,6 +176,7 @@ data class Backup(
             deletedAt = if (o.isNull("deletedAt")) null else o.getLong("deletedAt"),
             labels = o.getJSONArray("labels").let { a -> (0 until a.length()).map { a.getString(it) } },
             priority = if (o.has("priority")) o.getBoolean("priority") else null,
+            budget = if (o.isNull("budget")) null else o.getLong("budget").coerceAtLeast(0),
         )
 
         private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }

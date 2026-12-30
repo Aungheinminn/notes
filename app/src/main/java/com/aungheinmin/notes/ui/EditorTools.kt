@@ -2,6 +2,7 @@ package com.aungheinmin.notes.ui
 
 import android.view.inputmethod.EditorInfo
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,6 +59,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -73,7 +75,10 @@ import com.aungheinmin.notes.data.LineStyle
 import com.aungheinmin.notes.data.ListKind
 import com.aungheinmin.notes.data.Marks
 
-/** The rounded bar of editor tools: Aa, Checklist, Table and Pen. [compact] shrinks it to half the width, without Aa. */
+/**
+ * The rounded bar of editor tools: Aa, Checklist, Table, Pen and Budget. [compact] shrinks it, without Aa, to leave room
+ * for [FindButton]. [onBudget] null is a note that can't have a budget; [budgetOn] says it has one.
+ */
 @Composable
 fun EditorToolbar(
     onFormat: () -> Unit,
@@ -82,13 +87,16 @@ fun EditorToolbar(
     onDrawing: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    onBudget: (() -> Unit)? = null,
+    budgetOn: Boolean = false,
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    val width by animateFloatAsState(if (compact) 0.5f else 1f, label = "toolbar width")
+    val width by animateFloatAsState(if (compact && onBudget == null) 0.5f else 1f, label = "toolbar width")
+    val end by animateDpAsState(if (compact && onBudget != null) 88.dp else 12.dp, label = "toolbar end")
     Row(
         modifier
             .fillMaxWidth(width)
-            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
+            .padding(start = 12.dp, end = end, top = 6.dp, bottom = 8.dp)
             .height(44.dp)
             .floatingPill()
             .padding(horizontal = 6.dp),
@@ -109,6 +117,15 @@ fun EditorToolbar(
         }
         ToolbarButton(onClick = onDrawing) {
             Icon(NotesIcons.Nib, contentDescription = stringResource(R.string.drawing), tint = accent)
+        }
+        if (onBudget != null) {
+            ToolbarButton(onClick = onBudget, modifier = Modifier.semantics { selected = budgetOn }, on = budgetOn) {
+                Icon(
+                    NotesIcons.Wallet,
+                    contentDescription = stringResource(R.string.budget),
+                    tint = if (budgetOn) MaterialTheme.colorScheme.onPrimary else accent,
+                )
+            }
         }
     }
 }
@@ -215,6 +232,7 @@ fun FindBar(
 private fun RowScope.ToolbarButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    on: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     Box(
@@ -222,6 +240,7 @@ private fun RowScope.ToolbarButton(
             .weight(1f)
             .height(36.dp)
             .clip(RoundedCornerShape(18.dp))
+            .then(if (on) Modifier.background(MaterialTheme.colorScheme.primary) else Modifier)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }

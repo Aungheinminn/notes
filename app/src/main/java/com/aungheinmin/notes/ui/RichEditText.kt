@@ -112,8 +112,12 @@ class RichEditorController {
 
     fun lineRect(line: Int): Rect? = view?.lineRect(line)
 
-    val textWidth: Int? get() = view?.let { it.width - it.totalPaddingLeft - it.totalPaddingRight }?.takeIf { it > 0 }
+    /** How wide a table or drawing is. They run on past the room kept beside checklist items. */
+    val textWidth: Int? get() = view?.let { it.width - 2 * it.totalPaddingLeft }?.takeIf { it > 0 }
 }
+
+/** Where the first row of the checklist item on [line] is, in the view's own coordinates. */
+data class ItemTop(val line: Int, val top: Int, val height: Int)
 
 /**
  * The note editor's text: a platform [EditText] showing the doc's plain text, the same text and offsets the doc
@@ -132,6 +136,7 @@ class RichEditText(context: Context) : EditText(context) {
     var onLink: ((String) -> Unit)? = null
     var onTextTap: (() -> Unit)? = null
     var onEmbedTops: ((List<Int>) -> Unit)? = null
+    var onItemTops: ((List<ItemTop>) -> Unit)? = null
 
     var linksOpen = false
     var titleHint = ""
@@ -176,6 +181,8 @@ class RichEditText(context: Context) : EditText(context) {
     private var pendingSync = false
     private val lineSpans = ArrayList<LineSpans>()
     private var reportedEmbedTops: List<Int>? = null
+    private var reportedItemTops: List<ItemTop> = emptyList()
+    private var itemRoom = 0
 
     private val noto: Typeface? = ResourcesCompat.getFont(context, R.font.noto_sans_myanmar)
     private val drawPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -228,8 +235,12 @@ class RichEditText(context: Context) : EditText(context) {
 
     private fun px(dp: Dp): Float = with(density) { dp.toPx() }
 
-    /** Sizes and colors; call before [show]. Changing them restyles the whole text. */
-    fun configure(look: EditorLook, density: Density, embedHeights: List<Int>, minHeightPx: Int) {
+    /**
+     * Sizes and colors; call before [show]. Changing them restyles the whole text. [itemRoom] is how much is kept free
+     * at the right for what the screen lays over the checklist items, or 0 when it lays nothing. Android can only
+     * narrow a single paragraph from its start, so every line gives up the room, not just the items.
+     */
+    fun configure(look: EditorLook, density: Density, embedHeights: List<Int>, minHeightPx: Int, itemRoom: Int) {
         val restyle = look != this.look || density != this.density || embedHeights != this.embedHeights
         this.look = look
         this.density = density
@@ -246,7 +257,7 @@ class RichEditText(context: Context) : EditText(context) {
             highlightColor = look.highlight
             val padH = px(TextPaddingH).roundToInt()
             val padV = px(TextPaddingV).roundToInt()
-            setPadding(padH, padV, padH, padV)
+            setPadding(padH, padV, maxOf(padH, itemRoom), padV)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val inset = px(CaretInset).roundToInt()
                 val caret = GradientDrawable().apply {
@@ -256,7 +267,10 @@ class RichEditText(context: Context) : EditText(context) {
                 textCursorDrawable = InsetDrawable(caret, 0, inset, 0, inset)
             }
             clearLineSpans()
+        } else if (itemRoom != this.itemRoom) {
+            setPadding(paddingLeft, paddingTop, maxOf(paddingLeft, itemRoom), paddingBottom)
         }
+        this.itemRoom = itemRoom
         if (minHeight != minHeightPx) minHeight = minHeightPx
     }
 
@@ -452,6 +466,7 @@ class RichEditText(context: Context) : EditText(context) {
                 canvas.drawRect(left, top, left + px(2.dp), bottom, drawPaint)
             }
             reportEmbedTops(layout)
+            reportItemTops(layout)
         }
     }
 
@@ -460,6 +475,17 @@ class RichEditText(context: Context) : EditText(context) {
         if (tops == reportedEmbedTops) return
         reportedEmbedTops = tops
         post { onEmbedTops?.invoke(tops) }
+    }
+
+    private fun reportItemTops(layout: Layout) {
+        val tops = if (itemRoom == 0) emptyList() else doc.lines.mapIndexedNotNull { i, line ->
+            if (line.check == null || line.embed != null) return@mapIndexedNotNull null
+            val l = layout.getLineForOffset(doc.lineStart(i))
+            ItemTop(i, totalPaddingTop + layout.getLineTop(l), layout.getLineBottom(l) - layout.getLineTop(l))
+        }
+        if (tops == reportedItemTops) return
+        reportedItemTops = tops
+        post { onItemTops?.invoke(tops) }
     }
 
     private fun lineSpan(layout: Layout, i: Int): IntRange =

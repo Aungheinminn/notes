@@ -46,6 +46,9 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE id = :id")
     suspend fun get(id: Long): Note?
 
+    @Query("SELECT * FROM notes WHERE uid = :uid")
+    suspend fun byUid(uid: String): Note?
+
     @Insert
     suspend fun insert(note: Note): Long
 
@@ -63,6 +66,9 @@ interface NoteDao {
 
     @Query("UPDATE notes SET priority = :priority, changedAt = :at WHERE id = :id")
     suspend fun setPriority(id: Long, priority: Boolean, at: Long)
+
+    @Query("UPDATE notes SET budget = :budget, changedAt = :at WHERE id = :id AND budget != :budget")
+    suspend fun setBudget(id: Long, budget: Long, at: Long)
 
     @Query("UPDATE notes SET color = :color, changedAt = :at WHERE id IN (:ids)")
     suspend fun setColor(ids: List<Long>, color: Int, at: Long)

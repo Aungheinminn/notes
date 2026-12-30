@@ -33,11 +33,22 @@ While approved and switched on, with a live session (the build has `notesApiBase
 
 - **What goes:** normal notes (including Recently Deleted), folders, labels, and the settings that follow the account: theme, language, sort, group by date, ruled lines, note colors and note text size. The Sync notes switch, the automatic backup interval and the collapsed Pinned section stay on the phone.
 - **What never goes:** locked notes, their keys, or anything about the vault. Locking a note the server has deletes it there; unlocking sends it again as a normal note.
-- **How:** each sync first pulls what changed since the last one and merges it the same way a Drive restore merges (the latest change wins, and when both phones edited a note's text both texts are kept, and a pin, color or folder change on one phone joins a text edit on the other), then sends this phone's changes in batches of about 2 MB: settings, folders, labels and deletions first, then priority notes, then every other note. The groups never share a batch, and the server saves each batch on its own, so if it runs out of space part way the priority notes are already in. Notes, folders and labels deleted for good send a deletion so other phones drop them too.
+- **How:** each sync first pulls what changed since the last one and merges it the same way a Drive restore merges (the latest change wins, and when both phones edited a note's text both texts are kept, and a pin, color, budget or folder change on one phone joins a text edit on the other), then sends this phone's changes in batches of about 2 MB: settings, folders, labels and deletions first, then priority notes, then every other note. The groups never share a batch, and the server saves each batch on its own, so if it runs out of space part way the priority notes are already in. Notes, folders and labels deleted for good send a deletion so other phones drop them too.
 - **When:** on opening the app (a small "Syncing…" line at the top of the folders and notes lists, which stay usable; "✓ Synced" for a moment after, or "Couldn't sync" with Retry), on pulling a list down, and silently on leaving the app. There is no periodic sync. A failed sync is retried at most twice (after about 2 and 5 seconds), and only for network errors, timeouts and server errors; Retry makes one more attempt, and the sync on leaving the app makes only one. One sync runs at a time.
 - Settings → Account shows when the phone last synced, or that changes are waiting to sync.
 - What the phone knows the server has is kept through signing out, under that server account, so signing back into the same account sends what was deleted meanwhile; signing into a different account starts sync afresh.
 - **Delete account**, at the bottom of Settings, calls `DELETE /api/me`, which removes the account and everything synced under it from the server; the phone then signs out and drops its sync state, while its notes and the Google Drive backup stay.
+
+### Budget with Kashy
+
+A note can have a budget, in kyat, set with the wallet button in the editor's toolbar. It is a field on the note (`budget`, in hundredths, 0 for none) that syncs and is backed up like the note's color. Setting it also writes a line such as `Budget: 300,000` under the title, but nothing is ever read back from the text.
+
+What is spent is saved only in [Kashy](https://github.com/Aungheinminn/Kashy), our money app, as ordinary expenses carrying the note's random ID and title. Notenest reads and writes them through Kashy's content provider (`com.aungheinmin.kashy.expenses`), which needs no network and never opens Kashy:
+
+- Each side checks the other's signing certificate. Notenest accepts Kashy's release certificate, and the public debug one only in debug builds or below Android 9, where Kashy's rotated key can't be seen. A Kashy that is missing or too old for this makes the note offer **Get Kashy** instead.
+- Payments are read when the note is opened, on coming back to the app, and when Kashy says its entries changed. Nothing polls.
+- A note's new title is sent when leaving it. Locking a note takes its name off its payments, and unlocking puts it back. If Kashy can't be reached then, the note's ID is kept and it is tried again each time the app is opened.
+- Locked and deleted notes show no budget. Deleting a note, or taking off its budget, leaves its payments in Kashy.
 
 ### Updates
 
@@ -53,6 +64,7 @@ Releases before this feature have to be updated by hand once, and pre-releases a
 - The first line of a note is its title. Notes save as you type, and a note left empty is discarded.
 - Pin, move and delete from a long-press on a note, or from the editor toolbar.
 - Priority sync: while sync is on, long-press a note to add it to the Priority sync list, or remove it. Notes in it reach the server before the others, and the list is the same on every phone on the account. A locked note leaves the list until it is unlocked.
+- Budget: the wallet button puts a budget on a note, such as a trip, and a bar shows what is left. Each checklist item gets an Add button, or shows what was paid for it. Expenses are saved in Kashy, which has to be installed.
 - Search within a folder or across all notes.
 - Find in note: the magnifier at the bottom right of an open note lights up every match and steps through them. The keyboard's search key, or touching the note, puts the keyboard away and keeps the search; editing hides the bar until it's done; only the ✕ or leaving the note ends it.
 - Share text or a link from another app to Notenest and it becomes a note in the Notes folder, open for editing.

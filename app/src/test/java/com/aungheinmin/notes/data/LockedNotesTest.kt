@@ -62,6 +62,18 @@ class LockedNotesTest {
     }
 
     @Test
+    fun aBudgetIsKeptThroughLocking() = runBlocking {
+        val id = repository.createNote(DEFAULT_FOLDER_ID, "Trip")
+        repository.setBudget(id, 500)
+        repository.setLocked(listOf(id), true)
+        assertEquals(500L, database.noteDao().get(id)!!.budget)
+
+        vault.unlockWithPin("1234")
+        repository.setLocked(listOf(id), false)
+        assertEquals(500L, repository.get(id)!!.budget)
+    }
+
+    @Test
     fun aLockedNoteIsHiddenFromEveryListCountAndSearch() = runBlocking {
         val folder = repository.createFolder("Personal")
         val label = repository.createLabel("Home")!!

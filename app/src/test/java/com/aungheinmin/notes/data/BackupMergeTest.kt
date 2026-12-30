@@ -65,6 +65,47 @@ class BackupMergeTest {
     }
 
     @Test
+    fun aBudgetComesBackFromABackupAndSurvivesOneWithoutIt() = runBlocking {
+        val a = phone("a.db")
+        val id = a.repository.createNote(DEFAULT_FOLDER_ID, "Bagan trip")
+        a.repository.setBudget(id, 30_000_000)
+        val backup = Backup.decode(a.backups.snapshot(null).encode())
+        assertEquals(30_000_000L, backup.notes.single().budget)
+
+        a.repository.setBudget(id, 0)
+        a.backups.restore(backup, RestoreMode.REPLACE, lastSyncAt = 0)
+        assertEquals(30_000_000L, a.notes().single().budget)
+
+        val older = backup.copy(notes = backup.notes.map { it.copy(body = "Edited", changedAt = 9_000, budget = null) })
+        a.backups.restore(older, RestoreMode.MERGE, lastSyncAt = 5_000)
+        assertEquals("Edited", a.notes().single().body)
+        assertEquals(30_000_000L, a.notes().single().budget)
+
+        // Written even as 0, so taking a budget off isn't read as not knowing about it.
+        val removed = Backup.parse(backup.copy(notes = older.notes.map { it.copy(changedAt = 9_500, budget = 0) }).toJson())
+        assertEquals(0L, removed.notes.single().budget)
+        a.backups.restore(removed, RestoreMode.MERGE, lastSyncAt = 9_000)
+        assertEquals(0L, a.notes().single().budget)
+    }
+
+    @Test
+    fun aBudgetSetOnOnePhoneJoinsATextEditOnTheOther() = runBlocking {
+        val a = phone("a.db")
+        val id = a.repository.createNote(DEFAULT_FOLDER_ID, "Trip")
+        val b = phone("b.db")
+        b.backups.restore(a.backups.snapshot(null), RestoreMode.MERGE, lastSyncAt = 0)
+
+        a.now = 3_000
+        a.repository.saveContent(id, "Trip\nHotel", null)
+        b.now = 4_000
+        b.repository.setBudget(b.notes().single().id, 500)
+        a.backups.restore(b.backups.snapshot(null), RestoreMode.MERGE, lastSyncAt = 2_000)
+
+        val note = a.notes().single()
+        assertEquals("Trip\nHotel" to 500L, note.body to note.budget)
+    }
+
+    @Test
     fun anEmptyPhoneGetsEverythingButTheBackupsDeletedNotes() = runBlocking {
         val a = phone("a.db")
         val work = a.repository.createFolder("Work")

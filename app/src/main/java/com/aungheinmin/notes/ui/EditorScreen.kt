@@ -2,6 +2,7 @@ package com.aungheinmin.notes.ui
 
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -29,6 +31,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -92,10 +95,17 @@ import com.aungheinmin.notes.data.EditKind
 import com.aungheinmin.notes.data.Embed
 import com.aungheinmin.notes.data.FindHit
 import com.aungheinmin.notes.data.InkColor
+import com.aungheinmin.notes.data.ItemPay
+import com.aungheinmin.notes.data.Kashy
+import com.aungheinmin.notes.data.KashyClient
+import com.aungheinmin.notes.data.KashyException
+import com.aungheinmin.notes.data.KashyState
 import com.aungheinmin.notes.data.LineStyle
 import com.aungheinmin.notes.data.ListKind
 import com.aungheinmin.notes.data.NoteColor
 import com.aungheinmin.notes.data.NotesRepository
+import com.aungheinmin.notes.data.PaidItem
+import com.aungheinmin.notes.data.Payment
 import com.aungheinmin.notes.data.RichChange
 import com.aungheinmin.notes.data.RichDoc
 import com.aungheinmin.notes.data.RichLine
@@ -107,6 +117,10 @@ import com.aungheinmin.notes.data.applyLineStyle
 import com.aungheinmin.notes.data.applyTextColor
 import com.aungheinmin.notes.data.applyTextInput
 import com.aungheinmin.notes.data.calcResult
+import com.aungheinmin.notes.data.cleanPaymentName
+import com.aungheinmin.notes.data.itemAtCaret
+import com.aungheinmin.notes.data.itemPays
+import com.aungheinmin.notes.data.kashyTitle
 import com.aungheinmin.notes.data.linkUrl
 import com.aungheinmin.notes.data.changeIndent
 import com.aungheinmin.notes.data.docJsonOrNull
@@ -120,13 +134,16 @@ import com.aungheinmin.notes.data.noteTitle
 import com.aungheinmin.notes.data.parseRichDoc
 import com.aungheinmin.notes.data.quantize
 import com.aungheinmin.notes.data.removeEmbed
+import com.aungheinmin.notes.data.renamePaidItem
 import com.aungheinmin.notes.data.replaceEmbed
+import com.aungheinmin.notes.data.tickPaidItem
 import com.aungheinmin.notes.data.toJson
 import com.aungheinmin.notes.data.toggleCheck
 import com.aungheinmin.notes.data.toggleChecklist
 import com.aungheinmin.notes.data.toggleList
 import com.aungheinmin.notes.data.toggleMark
 import com.aungheinmin.notes.data.toggleQuote
+import com.aungheinmin.notes.data.writeBudgetLine
 import com.aungheinmin.notes.ui.theme.LocalNoteColors
 import com.aungheinmin.notes.ui.theme.label
 import com.aungheinmin.notes.ui.theme.onTint
@@ -144,6 +161,9 @@ private const val FLASH_MS = 1_100
 private val CaretMargin = 56.dp
 // The floating toolbar's height with its margins; the note leaves this much room under its end to scroll clear of it.
 private val ToolbarRoom = 58.dp
+private val BudgetBarGap = 2.dp
+// On a page shorter than this, as with the phone sideways and the keyboard up, the budget bar would hide the text.
+private val BudgetBarMinPage = 220.dp
 private val BlockMargin = 8.dp
 private val DrawingHeight = 220.dp
 
@@ -164,6 +184,7 @@ private val RichValueSaver = listSaver<RichValue, Any>(
 @Composable
 fun EditorScreen(
     repository: NotesRepository,
+    kashy: Kashy,
     draftKey: String,
     noteId: Long?,
     folderId: Long,
@@ -213,12 +234,27 @@ fun EditorScreen(
         repository.scope.launch { draft.save(body, json) }
     }
 
+    // The title Kashy has been told, so leaving a note with the same title doesn't bother it.
+    val toldTitle = remember { arrayOfNulls<String>(1) }
+    LaunchedEffect(loaded) { if (loaded && toldTitle[0] == null) toldTitle[0] = kashyTitle(value.doc.plainText(drawingLabel)) }
+    val tellTitle: suspend (String) -> Unit = tell@{ body ->
+        val title = kashyTitle(body)
+        if (toldTitle[0] == null || title == toldTitle[0]) return@tell
+        val saved = draft.id.value?.let { repository.get(it) } ?: return@tell
+        toldTitle[0] = title
+        kashy.retitled(saved)
+    }
+
     val latestDoc by rememberUpdatedState(value.doc)
     val latestLoaded by rememberUpdatedState(loaded)
     val saveNow = {
         if (latestLoaded) {
             val doc = latestDoc
-            repository.scope.launch { draft.save(doc.plainText(drawingLabel), doc.docJsonOrNull()) }
+            repository.scope.launch {
+                val body = doc.plainText(drawingLabel)
+                draft.save(body, doc.docJsonOrNull())
+                tellTitle(body)
+            }
         }
     }
     // Composition stops after ON_STOP, so a debounced save still waiting then may never run, and onDispose never
@@ -232,7 +268,9 @@ fun EditorScreen(
         if (loaded) {
             val doc = value.doc
             repository.scope.launch {
-                draft.close(doc.plainText(drawingLabel), doc.docJsonOrNull())
+                val body = doc.plainText(drawingLabel)
+                draft.close(body, doc.docJsonOrNull())
+                tellTitle(body)
                 repository.releaseDraft(draftKey)
             }
         } else {
@@ -328,6 +366,8 @@ fun EditorScreen(
     val bringIntoView = remember { BringIntoViewRequester() }
     val scroll = rememberScrollState()
 
+    var barHeight by remember { mutableIntStateOf(0) }
+
     fun show(next: RichValue) {
         value = next
     }
@@ -351,7 +391,7 @@ fun EditorScreen(
         val cursor = editor.caretRect(value.selectionEnd) ?: return
         val margin = with(density) { CaretMargin.toPx() }
         // The toolbar floats over the bottom of the note, so the caret keeps clear of it as well.
-        val below = margin + if (!panelOpen && !drawingOpen) with(density) { ToolbarRoom.toPx() } else 0f
+        val below = margin + if (!panelOpen && !drawingOpen) with(density) { ToolbarRoom.toPx() } + barHeight else 0f
         bringIntoView.bringIntoView(Rect(cursor.left, cursor.top - margin, cursor.right, cursor.bottom + below))
     }
 
@@ -655,6 +695,137 @@ fun EditorScreen(
     val titleHint = stringResource(R.string.style_title)
     var colorSheet by remember { mutableStateOf(false) }
 
+    // A note first saved here has an id a moment before its row arrives, and must not lose its budget meanwhile.
+    val startedHere = remember { noteId == null }
+    val shownNote = note
+    val canBudget = loaded && if (shownNote == null) startedHere && !locked else !shownNote.locked && shownNote.deletedAt == null
+    val budget = if (canBudget) shownNote?.budget ?: unsaved.budget else 0L
+    val noteUid = shownNote?.uid ?: draft.newNoteUid
+    var kashyReads by remember { mutableIntStateOf(0) }
+    // Collected anew on every resume, which looks for Kashy and reads the payments again.
+    val kashyState by remember(noteUid, budget > 0, kashyReads) {
+        if (budget > 0) kashy.state(noteUid) else flowOf<KashyState?>(null)
+    }.collectAsStateWithLifecycle(null, minActiveState = Lifecycle.State.RESUMED)
+    val payments = (kashyState as? KashyState.Ready)?.payments
+    val pays = remember(value.doc, payments, budget > 0) {
+        if (budget > 0 && payments != null) itemPays(value.doc, payments) else emptyList()
+    }
+    var itemTops by remember { mutableStateOf<List<ItemTop>>(emptyList()) }
+    val budgetWord = stringResource(R.string.budget)
+    val expenseWord = stringResource(R.string.expense)
+    var budgetSheet by rememberSaveable { mutableStateOf<BudgetSheet?>(null) }
+    var kashyBusy by remember { mutableStateOf(false) }
+    var kashyError by remember { mutableStateOf<Int?>(null) }
+
+    fun openSheet(sheet: BudgetSheet?) {
+        kashyError = null
+        budgetSheet = sheet
+    }
+
+    fun say(message: String) {
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(message, duration = SnackbarDuration.Short)
+        }
+    }
+
+    fun openBudget() {
+        scope.launch { openSheet(if (kashy.isInstalled()) BudgetSheet.Amount else BudgetSheet.GetKashy) }
+    }
+
+    fun getKashy() {
+        openSheet(null)
+        runCatching { uriHandler.openUri(KashyClient.DOWNLOAD_URL) }
+    }
+
+    fun saveBudget(amount: Long) {
+        openSheet(null)
+        commit(writeBudgetLine(value, budgetWord, amount))
+        val doc = value.doc
+        repository.scope.launch {
+            draft.setBudget(amount)
+            draft.save(doc.plainText(drawingLabel), doc.docJsonOrNull())
+        }
+    }
+
+    fun removeBudget() {
+        val left = payments?.size ?: 0
+        openSheet(null)
+        repository.scope.launch { draft.setBudget(0) }
+        say(if (left > 0) context.resources.getQuantityString(R.plurals.budget_removed_payments, left, left) else context.getString(R.string.budget_removed))
+    }
+
+    /** Without an [item], the one the caret is on, but like the other tools never a caret left from before editing ended. */
+    fun addExpense(item: PaidItem? = null) =
+        openSheet(newExpense(item ?: if (focused) itemAtCaret(value, payments.orEmpty()) else null))
+
+    fun openItem(pay: ItemPay) {
+        val paid = payments.orEmpty().filter { it.name == pay.name }
+        when (paid.size) {
+            0 -> addExpense(PaidItem(pay.line, pay.name))
+            1 -> openSheet(editExpense(paid.single()))
+            else -> openSheet(BudgetSheet.Payments)
+        }
+    }
+
+    /** Runs [write] against Kashy for [sheet], which closes when it returns null or stays with the error it returns. */
+    fun withKashy(sheet: BudgetSheet, failed: Int, write: suspend () -> Int?) {
+        if (kashyBusy) return
+        kashyBusy = true
+        kashyError = null
+        scope.launch {
+            val error = try {
+                write()
+            } catch (e: KashyException) {
+                failed
+            } finally {
+                kashyBusy = false
+            }
+            if (budgetSheet == sheet) {
+                if (error == null) budgetSheet = null else kashyError = error
+            } else if (error != null) {
+                say(context.getString(error))
+            }
+        }
+    }
+
+    fun saveExpense(sheet: BudgetSheet.Expense, typedName: String, amount: Long, walletUid: String) =
+        withKashy(sheet, R.string.kashy_save_failed) {
+            val name = cleanPaymentName(typedName).ifEmpty { expenseWord }
+            if (sheet.editing) {
+                val newName = name.takeIf { typedName != sheet.name }
+                val found = kashy.update(
+                    sheet.uid,
+                    amount = amount.takeIf { it != sheet.amount },
+                    name = newName,
+                    walletUid = walletUid.takeIf { it != sheet.walletUid },
+                )
+                if (!found) return@withKashy R.string.kashy_payment_gone
+                if (newName != null) {
+                    val others = payments.orEmpty().filter { it.uid != sheet.uid }
+                    renamePaidItem(value, sheet.name, newName, others, budgetWord)?.let(::commit)
+                }
+                say(context.getString(R.string.kashy_updated))
+            } else {
+                kashy.add(
+                    Payment(sheet.uid, name, amount, walletUid, System.currentTimeMillis()),
+                    noteUid,
+                    kashyTitle(value.doc.plainText(drawingLabel)),
+                )
+                kashy.lastWallet = walletUid
+                commit(tickPaidItem(value, name, sheet.item, budgetWord))
+                say(context.getString(R.string.kashy_saved))
+            }
+            null
+        }
+
+    fun deleteExpense(sheet: BudgetSheet.Expense) = withKashy(sheet, R.string.kashy_delete_failed) {
+        // Already gone is what was asked for.
+        kashy.delete(sheet.uid)
+        say(context.getString(R.string.kashy_deleted))
+        null
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -716,6 +887,11 @@ fun EditorScreen(
                                     draft.save(doc.plainText(drawingLabel), doc.docJsonOrNull())
                                     draft.id.value?.let { repository.delete(listOf(it)) }
                                     repository.releaseDraft(draftKey)
+                                    val count = kashy.paymentCount(current)
+                                    if (count > 0) {
+                                        val message = context.resources.getQuantityString(R.plurals.note_deleted_payments, count, count)
+                                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                    }
                                 }
                                 onClose()
                             }) {
@@ -738,7 +914,13 @@ fun EditorScreen(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor),
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = {
+            // Clear of the budget bar, which would otherwise be covered just as its amount changes.
+            val modifier = if (barHeight == 0) Modifier else Modifier
+                .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars))
+                .padding(bottom = ToolbarRoom + with(density) { barHeight.toDp() })
+            SnackbarHost(snackbar, modifier)
+        },
         containerColor = background,
     ) { padding ->
         Column(
@@ -750,10 +932,16 @@ fun EditorScreen(
                 .imePadding(),
         ) {
             val toolbarShown = !panelOpen && loaded && !drawingOpen
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            var pageHeight by remember { mutableIntStateOf(Int.MAX_VALUE) }
+            val barState = kashyState.takeIf {
+                toolbarShown && !findBarShown && budget > 0 && pageHeight >= with(density) { BudgetBarMinPage.roundToPx() }
+            }
+            LaunchedEffect(barState == null) { if (barState == null) barHeight = 0 }
+            Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { pageHeight = it.height }) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val tagsRoom = if (labelNames.isEmpty()) 0.dp else with(density) { (tagsHeight + if (note != null) dateHeight else 0).toDp() }
-                    val toolbarRoom = if (toolbarShown) ToolbarRoom else 0.dp
+                    val toolbarRoom = if (toolbarShown) ToolbarRoom + with(density) { barHeight.toDp() } else 0.dp
+                    val itemRoom = if (budget > 0 && payments != null) itemPayRoom(pays, maxWidth) else 0.dp
                     val viewport = maxHeight - tagsRoom - toolbarRoom
                     Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                         note?.let {
@@ -770,7 +958,7 @@ fun EditorScreen(
                             AndroidView(
                                 factory = { RichEditText(it).also { view -> editor.view = view } },
                                 update = { view ->
-                                    view.configure(look, density, heights, viewportPx)
+                                    view.configure(look, density, heights, viewportPx, with(density) { itemRoom.roundToPx() })
                                     view.titleHint = titleHint
                                     view.calcAnswer = calcAnswer
                                     view.linksOpen = linksOpen
@@ -788,6 +976,7 @@ fun EditorScreen(
                                     view.onLink = { onLinkTap(it) }
                                     view.onTextTap = { onTextTap() }
                                     view.onEmbedTops = { embedTops = it }
+                                    view.onItemTops = { itemTops = it }
                                     view.setOnFocusChangeListener { _, hasFocus ->
                                         focused = hasFocus
                                         if (hasFocus) finishDrawing(removeEmpty = false)
@@ -797,6 +986,18 @@ fun EditorScreen(
                                 onRelease = { if (editor.view === it) editor.view = null },
                                 modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoView),
                             )
+                            for (pay in pays) {
+                                val place = itemTops.firstOrNull { it.line == pay.line } ?: continue
+                                key("item", pay.line) {
+                                    ItemPayButton(
+                                        pay = pay,
+                                        room = itemRoom,
+                                        height = with(density) { place.height.toDp() },
+                                        onClick = { openItem(pay) },
+                                        modifier = Modifier.align(Alignment.TopEnd).offset { IntOffset(0, place.top) },
+                                    )
+                                }
+                            }
                             embedLines.forEachIndexed { ordinal, line ->
                                 val top = embedTops.getOrNull(ordinal) ?: return@forEachIndexed
                                 key(ordinal) {
@@ -906,6 +1107,8 @@ fun EditorScreen(
                         onDrawing = ::insertDrawing,
                         // Out of typing the tools take less of the page.
                         compact = !imeVisible,
+                        onBudget = if (canBudget) ::openBudget else null,
+                        budgetOn = budget > 0,
                         modifier = Modifier.align(Alignment.BottomStart),
                     )
                     if (!editing && !finding && value.doc.text.isNotBlank()) {
@@ -917,6 +1120,21 @@ fun EditorScreen(
                             modifier = Modifier.align(Alignment.BottomEnd),
                         )
                     }
+                }
+                if (barState != null) {
+                    BudgetBar(
+                        budget = budget,
+                        state = barState,
+                        onPayments = { openSheet(BudgetSheet.Payments) },
+                        onExpense = { addExpense() },
+                        onGetKashy = ::getKashy,
+                        onRetry = { kashyReads++ },
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(bottom = ToolbarRoom)
+                            .onSizeChanged { barHeight = it.height }
+                            .padding(bottom = BudgetBarGap),
+                    )
                 }
             }
             if (panelOpen) {
@@ -939,6 +1157,30 @@ fun EditorScreen(
                 repository.scope.launch { repository.createLabel(name)?.let { draft.setLabel(it, true) } }
             },
             onDismiss = { labelSheet = false },
+        )
+    }
+
+    if (canBudget) when (val sheet = budgetSheet) {
+        null -> Unit
+        BudgetSheet.Amount -> BudgetAmountSheet(budget, ::saveBudget, ::removeBudget, onDismiss = { openSheet(null) })
+        BudgetSheet.GetKashy -> GetKashySheet(::getKashy, onDismiss = { openSheet(null) })
+        BudgetSheet.Payments -> PaymentsSheet(
+            budget = budget,
+            payments = payments,
+            onOpen = { openSheet(editExpense(it)) },
+            onAdd = { addExpense() },
+            onRetry = { kashyReads++ },
+            onDismiss = { openSheet(null) },
+        )
+        is BudgetSheet.Expense -> ExpenseSheet(
+            expense = sheet,
+            loadWallets = kashy::wallets,
+            lastWallet = kashy.lastWallet,
+            busy = kashyBusy,
+            error = kashyError,
+            onSave = { name, amount, wallet -> saveExpense(sheet, name, amount, wallet) },
+            onDelete = { deleteExpense(sheet) },
+            onDismiss = { openSheet(null) },
         )
     }
 

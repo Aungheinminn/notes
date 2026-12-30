@@ -154,6 +154,7 @@ class ServerSync(
                     deletedAt = n.deletedAt,
                     labelUids = labelsOf[n.id].orEmpty().filterNotNull().sorted(),
                     priority = n.priority,
+                    budget = n.budget,
                 )
             },
             deleted = deleted,
@@ -224,6 +225,7 @@ class ServerSync(
                     deletedAt = n.deletedAt,
                     labels = n.labelUids,
                     priority = n.priority,
+                    budget = n.budget,
                 )
             },
         )
@@ -244,11 +246,13 @@ class ServerSync(
             oneSided = oneSided,
         )
 
-        // An app version from before priority notes stores a note without its mark, which the server still has. The
-        // merge skips the note, since nothing else about it differs.
+        // An app version from before priority notes or budgets stores a note without them, which the server still has.
+        // The merge skips the note, since nothing else about it differs. A budget of 0 is never taken this way: taking
+        // one off moves changedAt, so a server with 0 at the same version is one that didn't know budgets back then.
         notes.forEach { n ->
             val mine = localNotes[n.uid] ?: return@forEach
             if (n.priority != null && n.priority != mine.priority && n.changedAt == mine.changedAt) dao.takePriority(mine.id, n.priority)
+            if (n.budget != null && n.budget > 0 && n.budget != mine.budget && n.changedAt == mine.changedAt) dao.takeBudget(mine.id, n.budget)
         }
 
         // Only what is on this phone now counts as had: a deleted note a merge skipped must not read as deleted here.

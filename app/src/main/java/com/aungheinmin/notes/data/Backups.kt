@@ -51,6 +51,7 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
                     deletedAt = n.deletedAt,
                     labels = labelsOf[n.id].orEmpty().filterNotNull(),
                     priority = n.priority,
+                    budget = n.budget,
                 )
             },
         )
@@ -59,7 +60,7 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
     /**
      * Notes are matched by uid. When both copies exist, the one changed last wins. If the text was edited in both
      * since this phone last synced ([lastSyncAt]), the losing text is kept as a separate note so neither edit is
-     * lost. If one has the later text and the other a later pin, color, folder or the like, the note gets both.
+     * lost. If one has the later text and the other a later pin, color, budget, folder or the like, the note gets both.
      * Notes in the backup's Recently deleted that this phone never had are skipped
      * when merging. Folders and labels are matched by uid, then by name; a merge keeps this phone's names.
      *
@@ -92,7 +93,11 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
             val folderId = folderIds[theirs.folder] ?: DEFAULT_FOLDER_ID
             val labels = theirs.labels.mapNotNull { labelIds[it] }
             val mine = local[theirs.uid]
-            val note = theirs.toNote(folderId, priority = theirs.priority ?: mine?.priority ?: false)
+            val note = theirs.toNote(
+                folderId,
+                priority = theirs.priority ?: mine?.priority ?: false,
+                budget = theirs.budget ?: mine?.budget ?: 0L,
+            )
             if (mine == null) {
                 if (mode == RestoreMode.MERGE && theirs.deletedAt != null) continue
                 insert(note, labels)
@@ -227,7 +232,7 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
         return ids
     }
 
-    private fun BackupNote.toNote(folderId: Long, priority: Boolean) = Note(
+    private fun BackupNote.toNote(folderId: Long, priority: Boolean, budget: Long) = Note(
         folderId = folderId,
         body = body,
         doc = doc,
@@ -240,5 +245,6 @@ class Backups(private val database: NotesDatabase, private val clock: () -> Long
         uid = uid,
         changedAt = changedAt,
         priority = priority,
+        budget = budget,
     )
 }
