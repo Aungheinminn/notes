@@ -275,14 +275,14 @@ fun SearchBottomBar(
 
 /** A pill floating over a list or note that scrolls on under it: a shadow, and white over a light page. */
 @Composable
-fun Modifier.floatingPill(): Modifier = this
-    .shadow(6.dp, CircleShape)
+fun Modifier.floatingPill(shape: Shape = CircleShape): Modifier = this
+    .shadow(6.dp, shape)
     .background(
         // Dark mode needs a step lighter than the page to stand off it.
         if (LocalDarkTheme.current) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest,
-        CircleShape,
+        shape,
     )
-    .clip(CircleShape)
+    .clip(shape)
 
 /** A filter shown inside the search field: an [icon], or a [dot] of a note color, then [text]. */
 class SearchToken(val text: String, val dot: Color? = null, val icon: ImageVector = NotesIcons.Tag)

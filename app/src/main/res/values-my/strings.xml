@@ -338,4 +338,42 @@
     <string name="find_none">မတွေ့ပါ</string>
     <string name="saved_in_folder">%1$s ဖိုင်တွဲတွင် သိမ်းပြီးပါပြီ</string>
     <string name="nothing_to_save">သိမ်းရန် စာသားမရှိပါ</string>
+    <string name="budget">ဘတ်ဂျက်</string>
+    <string name="amount_kyat">ပမာဏ (ကျပ်)</string>
+    <string name="budget_hint">ဤမှတ်စုတွင် သုံးရန် ကျန်ငွေကို ပြပါမည်။ အသုံးစရိတ်များကို Kashy တွင် သိမ်းပါသည်</string>
+    <string name="remove_budget">ဘတ်ဂျက် ဖယ်ရှားမည်</string>
+    <string name="budget_left">%1$s ကျန်</string>
+    <string name="budget_over">ဘတ်ဂျက်ထက် %1$s ပိုသုံးထား</string>
+    <string name="budget_spent_of">%2$s အနက် %1$s သုံးပြီး</string>
+    <string name="budget_spent">သုံးပြီး</string>
+    <string name="budget_total">ဘတ်ဂျက် %1$s</string>
+    <string name="budget_expense">+ အသုံးစရိတ်</string>
+    <string name="budget_item_add">+ ထည့်</string>
+    <string name="budget_removed">ဘတ်ဂျက် ဖယ်ရှားပြီးပါပြီ</string>
+    <plurals name="budget_removed_payments">
+        <item quantity="other">ဘတ်ဂျက် ဖယ်ရှားပြီးပါပြီ။ ပေးချေမှု %d ခုသည် Kashy တွင် ဆက်ရှိနေပါမည်။</item>
+    </plurals>
+    <plurals name="note_deleted_payments">
+        <item quantity="other">မှတ်စု ဖျက်ပြီးပါပြီ။ ပေးချေမှု %d ခုသည် Kashy တွင် ဆက်ရှိနေပါမည်။</item>
+    </plurals>
+    <string name="add_expense">အသုံးစရိတ် ထည့်မည်</string>
+    <string name="edit_expense">အသုံးစရိတ် ပြင်မည်</string>
+    <string name="expense">အသုံးစရိတ်</string>
+    <string name="expense_for">ဘာအတွက်</string>
+    <string name="kashy_wallet">Kashy ပိုက်ဆံအိတ်</string>
+    <string name="payments">ပေးချေမှုများ</string>
+    <string name="no_payments">ပေးချေမှု မရှိသေးပါ</string>
+    <string name="kashy_saved">Kashy တွင် သိမ်းပြီးပါပြီ</string>
+    <string name="kashy_updated">Kashy တွင် ပြင်ပြီးပါပြီ</string>
+    <string name="kashy_deleted">Kashy ၏ မကြာသေးမီက ဖျက်ထားသည် ထဲသို့ ရွှေ့ပြီးပါပြီ</string>
+    <string name="kashy_title">Kashy ဖြင့် အသုံးစရိတ် မှတ်ပါ</string>
+    <string name="kashy_message">ဘတ်ဂျက်သည် သင်သုံးသမျှကို သိမ်းရန် ကျွန်ုပ်တို့၏ အခမဲ့ ငွေစာရင်းအက်ပ် Kashy ကို သုံးပါသည်။ ဤမှတ်စုတွင် ဘတ်ဂျက်ထည့်ရန် ၎င်းကို ထည့်သွင်းပါ။</string>
+    <string name="get_kashy">Kashy ရယူမည်</string>
+    <string name="not_now">ယခုမဟုတ်သေးပါ</string>
+    <string name="get_kashy_to_track">အသုံးစရိတ်မှတ်ရန် Kashy ရယူပါ</string>
+    <string name="kashy_unreachable">Kashy ကို ချိတ်ဆက်၍မရပါ</string>
+    <string name="kashy_save_failed">Kashy တွင် သိမ်း၍မရပါ။ ထပ်စမ်းပါ။</string>
+    <string name="kashy_delete_failed">Kashy တွင် ဖျက်၍မရပါ။ ထပ်စမ်းပါ။</string>
+    <string name="kashy_payment_gone">ဤပေးချေမှုသည် Kashy တွင် မရှိတော့ပါ။</string>
+    <string name="kashy_no_wallet">ကျပ် ပိုက်ဆံအိတ် လိုအပ်ပါသည်။ Kashy တွင် အရင်ထည့်ပါ။</string>
 </resources>

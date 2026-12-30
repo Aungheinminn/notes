@@ -92,6 +92,9 @@ interface SyncDao {
     @Query("UPDATE notes SET priority = :priority WHERE id = :id")
     suspend fun takePriority(id: Long, priority: Boolean)
 
+    @Query("UPDATE notes SET budget = :budget WHERE id = :id")
+    suspend fun takeBudget(id: Long, budget: Long)
+
     @Query("UPDATE notes SET folderId = $DEFAULT_FOLDER_ID WHERE folderId = :folderId")
     suspend fun moveNotesToDefault(folderId: Long)
 

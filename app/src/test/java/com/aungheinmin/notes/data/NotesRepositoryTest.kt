@@ -224,6 +224,19 @@ class NotesRepositoryTest {
     }
 
     @Test
+    fun aBudgetChosenBeforeTheFirstSaveIsKeptAndTheUidIsTheOnePromised() = runBlocking {
+        val draft = repository.draft("bud", null, DEFAULT_FOLDER_ID)
+        draft.setBudget(500)
+        draft.save("Trip", null)
+
+        val note = repository.get(draft.id.value!!)!!
+        assertEquals(500L, note.budget)
+        assertEquals(draft.newNoteUid, note.uid)
+        draft.setBudget(0)
+        assertEquals(0L, repository.get(note.id)!!.budget)
+    }
+
+    @Test
     fun closingAnEmptiedDraftDiscardsItWithoutRecentlyDeleted() = runBlocking {
         val draft = repository.draft("b", null, DEFAULT_FOLDER_ID)
         draft.save("Temporary", null)

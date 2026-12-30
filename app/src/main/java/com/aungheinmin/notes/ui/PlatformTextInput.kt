@@ -8,6 +8,8 @@ import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -25,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.res.ResourcesCompat
 import com.aungheinmin.notes.R
+import com.aungheinmin.notes.data.groupKyat
+import com.aungheinmin.notes.data.groupedCaret
 
 /** Lets a caller move focus into a [PlatformTextInput], or take it away along with the keyboard. */
 class PlatformTextInputController {
@@ -52,7 +56,8 @@ class PlatformTextInputController {
  * EditText is what keyboards are built against. Kashy hit the same bug and took the same way out.
  *
  * [wrap] lets the text run onto more lines while Enter still acts as the IME action. [onEmptyBackspace] fires on
- * backspace with the field already empty, and [onTab] on a hardware Tab, with Shift as back.
+ * backspace with the field already empty, and [onTab] on a hardware Tab, with Shift as back. [amount] takes only digits
+ * and groups them with commas as they are typed. [label] is what TalkBack calls the field.
  */
 @Composable
 fun PlatformTextInput(
@@ -62,6 +67,8 @@ fun PlatformTextInput(
     cursorColor: Color,
     modifier: Modifier = Modifier,
     wrap: Boolean = false,
+    amount: Boolean = false,
+    label: String? = null,
     imeAction: Int = EditorInfo.IME_ACTION_DONE,
     onImeAction: (() -> Unit)? = null,
     onFocusChange: (Boolean) -> Unit = {},
@@ -86,7 +93,7 @@ fun PlatformTextInput(
                 background = null
                 setPadding(0, 0, 0, 0)
                 gravity = Gravity.CENTER_VERTICAL or Gravity.START
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                inputType = if (amount) InputType.TYPE_CLASS_NUMBER else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 if (wrap) {
                     // Not TYPE_TEXT_FLAG_MULTI_LINE, so Enter stays the IME action rather than a line break.
                     isSingleLine = false
@@ -101,7 +108,15 @@ fun PlatformTextInput(
                 addTextChangedListener(object : TextWatcher {
                     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                     override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-                    override fun afterTextChanged(s: Editable?) = currentOnValueChange(s?.toString().orEmpty())
+                    override fun afterTextChanged(s: Editable?) {
+                        val typed = s?.toString().orEmpty()
+                        val grouped = if (amount) groupKyat(typed) else typed
+                        if (grouped == typed) return currentOnValueChange(typed)
+                        val caret = groupedCaret(typed, selectionEnd.coerceAtLeast(0), grouped)
+                        // Comes back here with the commas in; editing [s] itself would run them through the digits filter.
+                        setText(grouped)
+                        setSelection(caret)
+                    }
                 })
                 setOnFocusChangeListener { _, hasFocus -> currentOnFocusChange(hasFocus) }
                 setOnEditorActionListener { _, actionId, _ ->
@@ -125,6 +140,14 @@ fun PlatformTextInput(
         },
         update = { view ->
             controller?.editText = view
+            if (label != null) {
+                view.setAccessibilityDelegate(object : View.AccessibilityDelegate() {
+                    override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                        super.onInitializeAccessibilityNodeInfo(host, info)
+                        info.hintText = label
+                    }
+                })
+            }
             view.imeOptions = imeAction
             view.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSizePx)
             view.setTextColor(textColor.toArgb())

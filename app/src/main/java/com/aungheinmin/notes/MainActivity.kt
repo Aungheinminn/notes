@@ -180,6 +180,7 @@ class MainActivity : ComponentActivity() {
         val account = app.account
         val vault = app.vault
         val drive = app.drive
+        val kashy = app.kashy
         setContent {
             val themeMode by settings.themeMode.collectAsStateWithLifecycle()
             val sort by settings.sort.collectAsStateWithLifecycle()
@@ -296,6 +297,7 @@ class MainActivity : ComponentActivity() {
                     )
                     is Screen.Notes -> NotesScreen(
                         repository = repository,
+                        kashy = kashy,
                         folderId = screen.folderId,
                         labelId = screen.labelId,
                         priority = screen.priority,
@@ -319,6 +321,7 @@ class MainActivity : ComponentActivity() {
                     )
                     is Screen.LockedNotes -> NotesScreen(
                         repository = repository,
+                        kashy = kashy,
                         folderId = null,
                         labelId = null,
                         sort = sort,
@@ -389,6 +392,7 @@ class MainActivity : ComponentActivity() {
                     is Screen.Editor -> key(screen.draftKey) {
                         EditorScreen(
                             repository = repository,
+                            kashy = kashy,
                             draftKey = screen.draftKey,
                             noteId = screen.noteId,
                             folderId = screen.folderId,

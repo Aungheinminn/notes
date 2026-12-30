@@ -713,6 +713,67 @@ class ServerSyncTest {
         assertEquals(1, a.phone.notes().size)
     }
 
+    @Test
+    fun aBudgetReachesTheOtherPhoneAndSoDoesTakingItOff() = runBlocking {
+        val a = phone("a")
+        val id = a.repository.createNote(DEFAULT_FOLDER_ID, "Trip")
+        a.repository.setBudget(id, 30_000_000)
+        a.sync()
+        assertEquals(30_000_000L, JSONObject(server.bodies.last()).getJSONArray("notes").getJSONObject(0).getLong("budget"))
+        val b = phone("b")
+        b.phone.now = 2_000
+        b.sync()
+        assertEquals(30_000_000L, b.phone.notes().single().budget)
+
+        b.phone.now = 3_000
+        b.repository.setBudget(b.phone.notes().single().id, 0)
+        b.sync()
+        assertEquals(0L, JSONObject(server.bodies.last()).getJSONArray("notes").getJSONObject(0).getLong("budget"))
+        a.phone.now = 4_000
+        a.sync()
+        assertEquals(0L, a.repository.get(id)!!.budget)
+    }
+
+    @Test
+    fun aServerThatDoesNotKnowBudgetsNeverTakesOneAway() = runBlocking {
+        server.knowsBudgets = false
+        val a = phone("a")
+        val id = a.repository.createNote(DEFAULT_FOLDER_ID, "Trip")
+        a.repository.setBudget(id, 500)
+        a.sync()
+        assertEquals(500L, a.repository.get(id)!!.budget)
+
+        val b = phone("b")
+        b.phone.now = 2_000
+        b.sync()
+        b.phone.now = 3_000
+        b.repository.saveContent(b.phone.notes().single().id, "Trip\nHotel", null)
+        b.sync()
+        a.phone.now = 4_000
+        a.sync()
+        assertEquals("Trip\nHotel" to 500L, a.repository.get(id)!!.let { it.body to it.budget })
+    }
+
+    @Test
+    fun aBudgetMissedByAnOlderAppVersionIsPickedUpButANewServersZeroIsNot() = runBlocking {
+        val a = phone("a")
+        val id = a.repository.createNote(DEFAULT_FOLDER_ID, "Trip")
+        a.repository.setBudget(id, 500)
+        a.sync()
+
+        val dao = a.phone.database.syncDao()
+        dao.takeBudget(id, 0)
+        dao.putMeta(dao.meta()!!.copy(cursor = 0))
+        a.phone.now = 2_000
+        a.sync()
+        assertEquals(500L, a.repository.get(id)!!.budget)
+
+        // The same version of the note, from a server that learned about budgets only after it was sent.
+        val zero = server.notes.single().copy(budget = 0)
+        a.sync.applyItems(SyncResponse(cursor = 1, more = false, notes = listOf(zero)), lastSyncAt = 0)
+        assertEquals(500L, a.repository.get(id)!!.budget)
+    }
+
     private fun note(uid: String, body: String) = SyncNote(
         uid = uid,
         folderUid = DEFAULT_FOLDER_UID,

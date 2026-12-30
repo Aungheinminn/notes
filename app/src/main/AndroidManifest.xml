@@ -11,6 +11,11 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
+    <!-- Kashy keeps the payments of notes with a budget. Without this Android 11+ hides it from this app. -->
+    <queries>
+        <package android:name="com.aungheinmin.kashy" />
+    </queries>
+
     <application
         android:name=".NotesApp"
         android:allowBackup="true"

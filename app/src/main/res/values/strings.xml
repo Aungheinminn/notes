@@ -347,4 +347,44 @@
     <string name="find_none">No matches</string>
     <string name="saved_in_folder">Saved in your %1$s folder</string>
     <string name="nothing_to_save">There was no text to save</string>
+    <string name="budget">Budget</string>
+    <string name="amount_kyat">Amount in kyat</string>
+    <string name="budget_hint">This note will show how much is left to spend. Expenses are saved in Kashy.</string>
+    <string name="remove_budget">Remove budget</string>
+    <string name="budget_left">%1$s left</string>
+    <string name="budget_over">%1$s over budget</string>
+    <string name="budget_spent_of">Spent %1$s of %2$s</string>
+    <string name="budget_spent">Spent</string>
+    <string name="budget_total">Budget %1$s</string>
+    <string name="budget_expense">+ Expense</string>
+    <string name="budget_item_add">+ Add</string>
+    <string name="budget_removed">Budget removed</string>
+    <plurals name="budget_removed_payments">
+        <item quantity="one">Budget removed. %d payment stays in Kashy.</item>
+        <item quantity="other">Budget removed. %d payments stay in Kashy.</item>
+    </plurals>
+    <plurals name="note_deleted_payments">
+        <item quantity="one">Note deleted. Its %d payment stays in Kashy.</item>
+        <item quantity="other">Note deleted. Its %d payments stay in Kashy.</item>
+    </plurals>
+    <string name="add_expense">Add expense</string>
+    <string name="edit_expense">Edit expense</string>
+    <string name="expense">Expense</string>
+    <string name="expense_for">For</string>
+    <string name="kashy_wallet">Kashy wallet</string>
+    <string name="payments">Payments</string>
+    <string name="no_payments">No payments yet</string>
+    <string name="kashy_saved">Saved in Kashy</string>
+    <string name="kashy_updated">Updated in Kashy</string>
+    <string name="kashy_deleted">Moved to Recently deleted in Kashy</string>
+    <string name="kashy_title">Track spending with Kashy</string>
+    <string name="kashy_message">Budgets use Kashy, our free money app, to save what you spend. Install it to add a budget to this note.</string>
+    <string name="get_kashy">Get Kashy</string>
+    <string name="not_now">Not now</string>
+    <string name="get_kashy_to_track">Get Kashy to track spending</string>
+    <string name="kashy_unreachable">Couldn’t reach Kashy</string>
+    <string name="kashy_save_failed">Couldn’t save in Kashy. Try again.</string>
+    <string name="kashy_delete_failed">Couldn’t delete it in Kashy. Try again.</string>
+    <string name="kashy_payment_gone">This payment is no longer in Kashy.</string>
+    <string name="kashy_no_wallet">You need a kyat wallet for this. Add one in Kashy first.</string>
 </resources>

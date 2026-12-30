@@ -30,12 +30,13 @@ fun likePattern(query: String): String =
 /**
  * [scope] outlives any screen, so a note still saves when its editor is closed mid-write or the activity is
  * recreated. With a [vault], locked notes are stored sealed and come out of here readable only while it is open;
- * without one (in tests) they are only hidden.
+ * without one (in tests) they are only hidden. [kashyNames] takes a note's name off its payments in Kashy while it is locked.
  */
 class NotesRepository(
     database: NotesDatabase,
     val scope: CoroutineScope,
     private val vault: Vault? = null,
+    private val kashyNames: KashyNames? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val notes = database.noteDao()
@@ -96,11 +97,11 @@ class NotesRepository(
 
     suspend fun get(id: Long): Note? = notes.get(id)?.let(::reveal)
 
-    suspend fun createNote(folderId: Long, body: String, doc: String? = null, locked: Boolean = false): Long {
+    suspend fun createNote(folderId: Long, body: String, doc: String? = null, locked: Boolean = false, uid: String = newUid()): Long {
         val now = clock()
         val sealed = if (locked) vault?.seal(body, doc) else null
         return notes.insert(
-            Note(folderId = folderId, body = sealed?.body ?: body, doc = sealed?.doc ?: doc, createdAt = now, updatedAt = now, locked = locked),
+            Note(folderId = folderId, body = sealed?.body ?: body, doc = sealed?.doc ?: doc, createdAt = now, updatedAt = now, locked = locked, uid = uid),
         )
     }
 
@@ -127,6 +128,7 @@ class NotesRepository(
     }
     suspend fun setPinned(id: Long, pinned: Boolean) = notes.setPinned(id, pinned, clock())
     suspend fun setPriority(id: Long, priority: Boolean) = notes.setPriority(id, priority, clock())
+    suspend fun setBudget(id: Long, budget: Long) = notes.setBudget(id, budget, clock())
     suspend fun setColor(ids: List<Long>, color: NoteColor) = notes.setColor(ids, color.ordinal, clock())
     /**
      * Seals and hides the notes. Needs no PIN: sealing only takes the vault's public key. Returns the notes as they
@@ -134,22 +136,35 @@ class NotesRepository(
      */
     suspend fun lock(ids: List<Long>): List<Note> {
         val before = ids.mapNotNull { notes.get(it) }.filter { !it.locked }
+        // Noted down first, so being killed part way can't leave a locked note's name readable in Kashy for good.
+        kashyNames?.remember(before.map { it.uid }, locked = true)
         before.forEach { note ->
             val sealed = vault?.seal(note.body, note.doc)
             notes.writeLocked(note.id, sealed?.body ?: note.body, sealed?.doc ?: note.doc, true, clock())
         }
+        kashyNames?.update(before.map { it.uid }, locked = true)
         return before
     }
 
-    suspend fun undoLock(before: List<Note>) = before.forEach { notes.writeLocked(it.id, it.body, it.doc, false, clock()) }
+    suspend fun undoLock(before: List<Note>) {
+        before.forEach { notes.writeLocked(it.id, it.body, it.doc, false, clock()) }
+        kashyNames?.update(before.map { it.uid }, locked = false)
+    }
 
     /** Only works while the vault is open; false if a note couldn't be opened. */
     suspend fun unlock(ids: List<Long>): Boolean {
         var all = true
+        val unlocked = mutableListOf<String>()
         ids.mapNotNull { notes.get(it) }.filter { it.locked }.forEach { raw ->
             val note = reveal(raw)
-            if (note == null) all = false else notes.writeLocked(note.id, note.body, note.doc, false, clock())
+            if (note == null) {
+                all = false
+            } else {
+                notes.writeLocked(note.id, note.body, note.doc, false, clock())
+                unlocked += note.uid
+            }
         }
+        kashyNames?.update(unlocked, locked = false)
         return all
     }
 
@@ -200,15 +215,19 @@ class NoteDraft internal constructor(
     private val priority: Boolean = false,
 ) {
     private val mutex = Mutex()
+    /** The uid a note started here gets when it is first saved. */
+    val newNoteUid: String = newUid()
+
     private val _id = MutableStateFlow(noteId)
     val id: StateFlow<Long?> = _id.asStateFlow()
 
     /**
-     * Pin, color and labels chosen before the note has been saved; they are applied when it is first inserted. A
+     * Pin, budget, color and labels chosen before the note has been saved; they are applied when it is first inserted. A
      * note started from a label's list starts with that label.
      */
     data class Unsaved(
         val pinned: Boolean = false,
+        val budget: Long = 0,
         val color: NoteColor = NoteColor.DEFAULT,
         val labels: Set<Long> = emptySet(),
     )
@@ -219,6 +238,11 @@ class NoteDraft internal constructor(
     suspend fun setPinned(pinned: Boolean) = mutex.withLock {
         val current = _id.value
         if (current != null) repository.setPinned(current, pinned) else _unsaved.value = _unsaved.value.copy(pinned = pinned)
+    }
+
+    suspend fun setBudget(budget: Long) = mutex.withLock {
+        val current = _id.value
+        if (current != null) repository.setBudget(current, budget) else _unsaved.value = _unsaved.value.copy(budget = budget)
     }
 
     suspend fun setColor(color: NoteColor) = mutex.withLock {
@@ -255,10 +279,11 @@ class NoteDraft internal constructor(
         if (current != null) {
             repository.saveContent(current, body, doc)
         } else if (body.isNotBlank()) {
-            val created = repository.createNote(folderId, body, doc, locked)
+            val created = repository.createNote(folderId, body, doc, locked, newNoteUid)
             val unsaved = _unsaved.value
             if (priority) repository.setPriority(created, true)
             if (unsaved.pinned) repository.setPinned(created, true)
+            if (unsaved.budget > 0) repository.setBudget(created, unsaved.budget)
             if (unsaved.color != NoteColor.DEFAULT) repository.setColor(listOf(created), unsaved.color)
             unsaved.labels.forEach { repository.setLabel(created, it, true) }
             _id.value = created

@@ -16,6 +16,9 @@ class FakeSyncServer(var pageSize: Int = 500) : SyncTransport {
     /** Requests it answers with an error, storing nothing from them. */
     var refuses: (SyncRequest) -> Boolean = { false }
 
+    /** False is a server from before budgets, which drops them. */
+    var knowsBudgets = true
+
     val notes: List<SyncNote> get() = rows.values.mapNotNull { it.item as? SyncNote }
     val folders: List<SyncFolder> get() = rows.values.mapNotNull { it.item as? SyncFolder }
     val labels: List<SyncLabel> get() = rows.values.mapNotNull { it.item as? SyncLabel }
@@ -43,7 +46,11 @@ class FakeSyncServer(var pageSize: Int = 500) : SyncTransport {
         request.labels.forEach { upsert(SyncKind.LABEL, it.uid, it.changedAt, it) }
         request.notes.forEach { note ->
             val stored = rows["${SyncKind.NOTE}:${note.uid}"]?.item as? SyncNote
-            upsert(SyncKind.NOTE, note.uid, note.changedAt, note.copy(priority = note.priority ?: stored?.priority ?: false))
+            val kept = note.copy(
+                priority = note.priority ?: stored?.priority ?: false,
+                budget = if (knowsBudgets) note.budget ?: stored?.budget ?: 0L else null,
+            )
+            upsert(SyncKind.NOTE, note.uid, note.changedAt, kept)
         }
         request.deleted.forEach { delete(it) }
         request.settings?.let { s ->

@@ -11,6 +11,8 @@ import com.aungheinmin.notes.data.Backups
 import com.aungheinmin.notes.data.DriveSync
 import com.aungheinmin.notes.data.HttpAuthApi
 import com.aungheinmin.notes.data.HttpSyncTransport
+import com.aungheinmin.notes.data.Kashy
+import com.aungheinmin.notes.data.KashyClient
 import com.aungheinmin.notes.data.NotesDatabase
 import com.aungheinmin.notes.data.NotesRepository
 import com.aungheinmin.notes.data.ServerSync
@@ -33,7 +35,9 @@ import kotlinx.coroutines.launch
 class NotesApp : Application() {
     val vault: Vault by lazy { Vault.create(this) }
     private val database: NotesDatabase by lazy { NotesDatabase.create(this) }
-    val repository: NotesRepository by lazy { NotesRepository(database, MainScope(), vault) }
+    private val scope = MainScope()
+    val kashy: Kashy by lazy { Kashy.create(this, KashyClient(this, BuildConfig.DEBUG), database.noteDao(), scope) }
+    val repository: NotesRepository by lazy { NotesRepository(database, scope, vault, kashy) }
     private val driveSync: DriveSync by lazy { DriveSync(this, Backups(database), vault) }
     val drive: DriveBackupController by lazy {
         DriveBackupController(driveSync, vault, account.state, repository.scope)
@@ -78,8 +82,12 @@ class NotesApp : Application() {
         if (BuildConfig.DEBUG) null else Updater(this, repository.scope, BuildConfig.VERSION_CODE)
     }
 
-    /** Looks for an update, then syncs, or finds out whether an account that can't yet has been approved; if so, [canSync] starts a sync. */
+    /**
+     * Looks for an update, sends Kashy the note names it hasn't taken yet, then syncs, or finds out whether an account
+     * that can't yet has been approved; if so, [canSync] starts a sync.
+     */
     fun onOpened() {
+        repository.scope.launch { kashy.sendNames() }
         updater?.checkQuietly()
         if (account.syncAccess.value == SyncAccess.APPROVED) sync.sync() else repository.scope.launch { account.refresh() }
     }
